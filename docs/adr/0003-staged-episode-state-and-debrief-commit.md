@@ -1,0 +1,3 @@
+# Staged Episode state committed at Episode Debrief with Recap Selector fallback
+
+All narrative choices, artifact recoveries, and alliance changes made during an Episode are staged in transient `missionNamespace` variables and only flushed to persistent `profileNamespace` storage (the Season Dossier) when the player completes return Gate Transit and finishes the Episode Debrief in the SGC Hub. If a player launches Episode 2 or later without a committed prior Episode in their Season Dossier (or activates the Briefing Room archive terminal), a Recap Selector dialog lets them configure prior Episode outcomes. This prevents mid-mission save/reload checkpoints from corrupting cross-episode state while supporting standalone Episode releases and rapid branch playtesting.

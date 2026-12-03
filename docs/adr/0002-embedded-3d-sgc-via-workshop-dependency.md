@@ -1,0 +1,3 @@
+# Embedded 3D SGC Hub via Stargate Workshop dependency
+
+We will depend on the existing Stargate Workshop mod for the 3D Stargate Command (SGC) facility (Briefing Room, Control Room, Gate Room, working Stargate, DHD, and Iris) and place that 3D SGC structure in an isolated coordinates box within each Episode's mission file. Players physically walk around the 3D SGC to attend briefings, gear up, and step through the active Stargate wormhole (seamlessly teleporting to the planet's Stargate on the same terrain without loading screens), while interacting with NPCs in the 3D Briefing Room or base opens the 2D Portrait Dialogue overlay.
