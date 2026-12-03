@@ -1,0 +1,532 @@
+/**
+ * Deterministic 4-Gate Static & Build Verification Audit for arma3-sg2-mod.
+ * Enforces Gate 1 (hygiene/symlinks/budgets), Gate 2 (upstream read-only parity),
+ * Gate 3 (SQF/HPP compiler/brackets/state/TTS parity), and Gate 4 (Thin Spatial Map).
+ */
+
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  collectManifestLines,
+  loadEpisodeManifest,
+} from '../src/compiler/manifest-loader.ts';
+import {
+  compileEpisodeToFiles,
+  validateMissionSqmThinContract,
+  validateSqfBracketBalance,
+} from '../src/compiler/sqf-codegen.ts';
+
+const ROOT_DIR = process.cwd();
+const STORY_REPO_DIR = path.resolve(ROOT_DIR, '../arma3-sg2-story');
+const PORTAL_REPO_DIR = path.resolve(ROOT_DIR, '../arma3-sg2-portal');
+const IGNORED_DIRS = new Set(['node_modules', '.git', '.astro']);
+const TEXT_EXTENSIONS = new Set([
+  '.ts',
+  '.js',
+  '.mjs',
+  '.md',
+  '.sqf',
+  '.hpp',
+  '.ext',
+  '.sqm',
+  '.json',
+  '.yaml',
+  '.txt',
+]);
+const EM_DASH = '\u2014';
+const EM_DASH_ENTITY = '&' + 'mdash;';
+
+const violations = [];
+
+function addViolation(gate, rule, file, detail, line) {
+  violations.push({ gate, rule, file, detail, line });
+}
+
+function rel(absPath) {
+  return path.relative(ROOT_DIR, absPath);
+}
+
+function walkFiles(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (IGNORED_DIRS.has(entry.name)) continue;
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkFiles(fullPath, out);
+    } else if (entry.isFile()) {
+      out.push(fullPath);
+    }
+  }
+  return out;
+}
+
+const allRepoFiles = walkFiles(ROOT_DIR);
+
+// ============================================================================
+// Gate 1: Symlinks, Budgets, Zero .yml, Zero Em-Dashes & Clean Sibling Repos
+// ============================================================================
+for (const linkName of ['CLAUDE.md', 'GEMINI.md']) {
+  const linkPath = path.join(ROOT_DIR, linkName);
+  if (!fs.existsSync(linkPath) || !fs.lstatSync(linkPath).isSymbolicLink()) {
+    addViolation(
+      'Gate 1',
+      'Root Agent Symlinks',
+      linkName,
+      `${linkName} must exist as a symlink pointing to AGENTS.md`,
+    );
+  } else if (fs.readlinkSync(linkPath) !== 'AGENTS.md') {
+    addViolation(
+      'Gate 1',
+      'Root Agent Symlinks',
+      linkName,
+      `${linkName} points to "${fs.readlinkSync(linkPath)}" instead of "AGENTS.md"`,
+    );
+  }
+}
+
+const REQUIRED_AGENT_GUIDES = [
+  'ARMA-RESEARCHER.md',
+  'TECH-DOCUMENTER.md',
+  'ENGINE-TTS.md',
+  'MISSION-INTEGRATOR.md',
+  'TECH-VALIDATOR.md',
+];
+const MAX_AGENT_DOC_LINES = 140;
+const MAX_AGENT_DOC_BYTES = 10240;
+
+for (const guideName of REQUIRED_AGENT_GUIDES) {
+  const guidePath = path.join(ROOT_DIR, 'docs/agents', guideName);
+  const r = rel(guidePath);
+  if (!fs.existsSync(guidePath)) {
+    addViolation('Gate 1', 'Required Agent Guides', r, `Missing ${r}`);
+    continue;
+  }
+  const content = fs.readFileSync(guidePath, 'utf8');
+  const lineCount = content.split('\n').length;
+  const byteSize = Buffer.byteLength(content, 'utf8');
+  if (lineCount > MAX_AGENT_DOC_LINES || byteSize > MAX_AGENT_DOC_BYTES) {
+    addViolation(
+      'Gate 1',
+      'Agent Guide Size Budget',
+      r,
+      `Exceeds ceiling (${lineCount} lines / ${byteSize} bytes; max ${MAX_AGENT_DOC_LINES} lines / ${MAX_AGENT_DOC_BYTES} bytes)`,
+    );
+  }
+}
+
+const ep00WiringPath = path.join(ROOT_DIR, 'docs/episodes/ep00-wiring.md');
+const ep00WiringRel = rel(ep00WiringPath);
+const ep00WiringContent = fs.existsSync(ep00WiringPath)
+  ? fs.readFileSync(ep00WiringPath, 'utf8')
+  : '';
+if (!fs.existsSync(ep00WiringPath)) {
+  addViolation('Gate 1', 'Episode Wiring Spec', ep00WiringRel, `Missing ${ep00WiringRel}`);
+} else {
+  const wiringLines = ep00WiringContent.split('\n').length;
+  if (wiringLines > 220) {
+    addViolation(
+      'Gate 1',
+      'Episode Wiring Spec Budget',
+      ep00WiringRel,
+      `Exceeds ceiling (${wiringLines} lines; max 220 lines)`,
+    );
+  }
+}
+
+if (fs.existsSync(path.join(ROOT_DIR, 'TEMP-HANDOFF.md'))) {
+  addViolation(
+    'Gate 1',
+    'Temporary Handoff Cleanup',
+    'TEMP-HANDOFF.md',
+    'Remove TEMP-HANDOFF.md after syncing changes into HANDOFF.md',
+  );
+}
+
+for (const file of allRepoFiles) {
+  const r = rel(file);
+  if (r.endsWith('.yml')) {
+    addViolation('Gate 1', 'Strict .yaml Extension', r, 'Found .yml file; rename to .yaml');
+  }
+
+  const ext = path.extname(r);
+  const inTextDir =
+    r.startsWith('src/') ||
+    r.startsWith('docs/') ||
+    r.startsWith('scripts/') ||
+    r.startsWith('tests/') ||
+    r.startsWith('build/missions/') ||
+    !r.includes('/');
+
+  if (inTextDir && TEXT_EXTENSIONS.has(ext)) {
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    lines.forEach((lineText, idx) => {
+      if (lineText.includes(EM_DASH) || lineText.includes(EM_DASH_ENTITY)) {
+        addViolation(
+          'Gate 1',
+          'Zero Em-Dashes',
+          r,
+          'Line contains an em-dash character or HTML em-dash entity',
+          idx + 1,
+        );
+      }
+    });
+  }
+}
+
+for (const [label, repoDir] of [
+  ['../arma3-sg2-story', STORY_REPO_DIR],
+  ['../arma3-sg2-portal', PORTAL_REPO_DIR],
+]) {
+  if (fs.existsSync(path.join(repoDir, '.git'))) {
+    try {
+      const status = execFileSync('git', ['-C', repoDir, 'status', '--porcelain'], {
+        encoding: 'utf8',
+      }).trim();
+      if (status.length > 0) {
+        addViolation(
+          'Gate 1',
+          'Read-Only Sibling Boundaries',
+          label,
+          `Sibling repo has dirty working tree:\n${status}`,
+        );
+      }
+    } catch (err) {
+      addViolation(
+        'Gate 1',
+        'Read-Only Sibling Boundaries',
+        label,
+        `Failed checking git status: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+}
+
+// ============================================================================
+// Gate 2: Upstream Read-Only Parity (CONTEXT.md, ADRs, README & ep00-manifest)
+// ============================================================================
+const localContextPath = path.join(ROOT_DIR, 'CONTEXT.md');
+const upstreamContextPath = path.join(STORY_REPO_DIR, 'CONTEXT.md');
+if (!fs.existsSync(localContextPath)) {
+  addViolation('Gate 2', 'Glossary Existence', 'CONTEXT.md', 'Missing CONTEXT.md');
+} else {
+  const localContext = fs.readFileSync(localContextPath, 'utf8');
+  const termCount = [...localContext.matchAll(/^\*\*([^*]+)\*\*:/gm)].length;
+  if (termCount < 25) {
+    addViolation(
+      'Gate 2',
+      'Canonical Glossary Completeness',
+      'CONTEXT.md',
+      `Expected >= 25 canonical **Term**: headings, found ${termCount}`,
+    );
+  }
+  if (!fs.existsSync(upstreamContextPath)) {
+    addViolation(
+      'Gate 2',
+      'Upstream Glossary Missing',
+      '../arma3-sg2-story/CONTEXT.md',
+      'Missing upstream CONTEXT.md for parity check',
+    );
+  } else {
+    const upstreamContext = fs.readFileSync(upstreamContextPath);
+    if (!Buffer.from(localContext, 'utf8').equals(upstreamContext)) {
+      addViolation(
+        'Gate 2',
+        'CONTEXT.md Byte Parity',
+        'CONTEXT.md',
+        'CONTEXT.md differs from ../arma3-sg2-story/CONTEXT.md',
+      );
+    }
+  }
+}
+
+const localAdrDir = path.join(ROOT_DIR, 'docs/adr');
+const upstreamAdrDir = path.join(STORY_REPO_DIR, 'docs/adr');
+const localAdrs = fs.existsSync(localAdrDir)
+  ? fs.readdirSync(localAdrDir).filter((f) => f.endsWith('.md')).sort()
+  : [];
+const upstreamAdrs = fs.existsSync(upstreamAdrDir)
+  ? fs.readdirSync(upstreamAdrDir).filter((f) => f.endsWith('.md')).sort()
+  : [];
+
+for (const prefix of ['0001-', '0002-', '0003-', '0004-', '0005-']) {
+  if (!localAdrs.some((f) => f.startsWith(prefix))) {
+    addViolation('Gate 2', 'Required ADRs', 'docs/adr/', `Missing ADR starting with "${prefix}"`);
+  }
+}
+
+if (JSON.stringify(localAdrs) !== JSON.stringify(upstreamAdrs)) {
+  addViolation(
+    'Gate 2',
+    'ADR Directory Parity',
+    'docs/adr/',
+    `ADR file set [${localAdrs.join(', ')}] does not match upstream [${upstreamAdrs.join(', ')}]`,
+  );
+} else {
+  for (const adrFile of localAdrs) {
+    const localBytes = fs.readFileSync(path.join(localAdrDir, adrFile));
+    const upstreamBytes = fs.readFileSync(path.join(upstreamAdrDir, adrFile));
+    if (!localBytes.equals(upstreamBytes)) {
+      addViolation(
+        'Gate 2',
+        'ADR Byte Parity',
+        `docs/adr/${adrFile}`,
+        `docs/adr/${adrFile} differs from upstream ../arma3-sg2-story/docs/adr/${adrFile}`,
+      );
+    }
+  }
+}
+
+const readmePath = path.join(ROOT_DIR, 'README.md');
+if (!fs.existsSync(readmePath)) {
+  addViolation('Gate 2', 'README ADR Index', 'README.md', 'Missing README.md');
+} else {
+  const readmeText = fs.readFileSync(readmePath, 'utf8');
+  for (const adrFile of localAdrs) {
+    if (!readmeText.includes(adrFile)) {
+      addViolation(
+        'Gate 2',
+        'README ADR Index',
+        'README.md',
+        `ADR "${adrFile}" is not indexed in README.md`,
+      );
+    }
+  }
+}
+
+let ep00Manifest = null;
+try {
+  ep00Manifest = loadEpisodeManifest('ep00', STORY_REPO_DIR);
+} catch (err) {
+  addViolation(
+    'Gate 2',
+    'Upstream Episode Manifest',
+    '../arma3-sg2-story/dist/episodes/ep00-manifest.json',
+    err instanceof Error ? err.message : String(err),
+  );
+}
+
+// ============================================================================
+// Gate 3: SQF/HPP Compiler, Bracket Balance, Staged State & CfgSounds/TTS Parity
+// ============================================================================
+const missionBuildDir = path.join(ROOT_DIR, 'build/missions/ep00.sgc_hub');
+const missionBuildRel = 'build/missions/ep00.sgc_hub';
+
+if (ep00Manifest) {
+  if (!fs.existsSync(missionBuildDir)) {
+    addViolation(
+      'Gate 3',
+      'Compiled Mission Directory',
+      missionBuildRel,
+      'Missing compiled output directory; run "npm run build"',
+    );
+  } else {
+    const expectedFiles = compileEpisodeToFiles(ep00Manifest);
+    for (const [relFile, expectedContent] of Object.entries(expectedFiles)) {
+      const diskPath = path.join(missionBuildDir, relFile);
+      const displayPath = `${missionBuildRel}/${relFile}`;
+      if (!fs.existsSync(diskPath)) {
+        addViolation(
+          'Gate 3',
+          'Compiled Output Existence',
+          displayPath,
+          `Missing compiled artifact ${displayPath}; run "npm run build"`,
+        );
+      } else {
+        const diskContent = fs.readFileSync(diskPath, 'utf8');
+        if (diskContent !== expectedContent) {
+          addViolation(
+            'Gate 3',
+            'Compiler Determinism Parity',
+            displayPath,
+            `${displayPath} diverges from fresh compileEpisodeToFiles output; run "npm run build"`,
+          );
+        }
+      }
+    }
+
+    // Verify runtime UI & function copies match src/runtime/ byte-for-byte
+    for (const [srcSubdir, buildSubdir, ext] of [
+      ['src/runtime/ui', 'ui', '.hpp'],
+      ['src/runtime/functions', 'functions', '.sqf'],
+    ]) {
+      const srcDir = path.join(ROOT_DIR, srcSubdir);
+      const destDir = path.join(missionBuildDir, buildSubdir);
+      const srcFiles = fs.existsSync(srcDir)
+        ? fs.readdirSync(srcDir).filter((f) => f.endsWith(ext)).sort()
+        : [];
+      for (const fileName of srcFiles) {
+        const srcBytes = fs.readFileSync(path.join(srcDir, fileName));
+        const destFile = path.join(destDir, fileName);
+        const displayDest = `${missionBuildRel}/${buildSubdir}/${fileName}`;
+        if (!fs.existsSync(destFile)) {
+          addViolation(
+            'Gate 3',
+            'Runtime Copy Parity',
+            displayDest,
+            `Missing copied runtime file ${displayDest}; run "npm run build"`,
+          );
+        } else if (!srcBytes.equals(fs.readFileSync(destFile))) {
+          addViolation(
+            'Gate 3',
+            'Runtime Copy Parity',
+            displayDest,
+            `${displayDest} differs from ${srcSubdir}/${fileName}; run "npm run build"`,
+          );
+        }
+      }
+    }
+
+    // Verify bracket/quote balance across src/runtime and build/missions/ep00.sgc_hub
+    const syntaxFiles = [
+      ...walkFiles(path.join(ROOT_DIR, 'src/runtime')),
+      ...walkFiles(missionBuildDir),
+    ].filter((f) => ['.sqf', '.hpp', '.ext'].includes(path.extname(f)));
+
+    for (const filePath of syntaxFiles) {
+      const content = fs.readFileSync(filePath, 'utf8');
+      const errors = validateSqfBracketBalance(content, rel(filePath));
+      for (const err of errors) {
+        addViolation('Gate 3', 'SQF/HPP Bracket & Quote Balance', rel(filePath), err);
+      }
+    }
+
+    // Verify CfgSounds and .ogg cache parity for every dialogue line
+    const cfgSoundsPath = path.join(missionBuildDir, 'generated/ep00_cfg_sounds.hpp');
+    const cfgSoundsContent = fs.existsSync(cfgSoundsPath)
+      ? fs.readFileSync(cfgSoundsPath, 'utf8')
+      : '';
+    const indexedLines = collectManifestLines(ep00Manifest);
+
+    for (const { line } of indexedLines) {
+      const classRe = new RegExp(`\\bclass\\s+${line.id}\\b`);
+      if (!classRe.test(cfgSoundsContent)) {
+        addViolation(
+          'Gate 3',
+          'CfgSounds Line Parity',
+          `${missionBuildRel}/generated/ep00_cfg_sounds.hpp`,
+          `Missing CfgSounds class for line "${line.id}"`,
+        );
+      }
+      if (!cfgSoundsContent.includes(`sound\\${line.ttsCacheKey}.ogg`)) {
+        addViolation(
+          'Gate 3',
+          'CfgSounds Hash Path Parity',
+          `${missionBuildRel}/generated/ep00_cfg_sounds.hpp`,
+          `Missing sound\\${line.ttsCacheKey}.ogg reference for line "${line.id}"`,
+        );
+      }
+
+      for (const [scopeLabel, oggPath] of [
+        ['mission sound', path.join(missionBuildDir, 'sound', `${line.ttsCacheKey}.ogg`)],
+        ['tts cache', path.join(ROOT_DIR, 'build/tts-cache', `${line.ttsCacheKey}.ogg`)],
+      ]) {
+        const displayOgg = rel(oggPath);
+        if (!fs.existsSync(oggPath)) {
+          addViolation(
+            'Gate 3',
+            'TTS Ogg Cache Parity',
+            displayOgg,
+            `Missing ${scopeLabel} asset for line "${line.id}" (${line.ttsCacheKey}.ogg)`,
+          );
+        } else {
+          const buf = fs.readFileSync(oggPath);
+          if (buf.length < 4 || buf.subarray(0, 4).toString('ascii') !== 'OggS') {
+            addViolation(
+              'Gate 3',
+              'TTS Ogg Container Validity',
+              displayOgg,
+              `Invalid or empty .ogg container for line "${line.id}" (expected OggS magic bytes)`,
+            );
+          }
+        }
+      }
+    }
+  }
+}
+
+// Verify staged state implementation enforces ADR-0003
+const stagedStatePath = path.join(ROOT_DIR, 'src/runtime/functions/fn_stagedState.sqf');
+if (!fs.existsSync(stagedStatePath)) {
+  addViolation(
+    'Gate 3',
+    'Staged State Runtime',
+    'src/runtime/functions/fn_stagedState.sqf',
+    'Missing fn_stagedState.sqf',
+  );
+} else {
+  const stagedSqf = fs.readFileSync(stagedStatePath, 'utf8');
+  for (const requiredToken of [
+    'SG2_fnc_initStagedState',
+    'SG2_fnc_stageFlag',
+    'SG2_fnc_commitSeasonDossier',
+    'missionNamespace',
+    'sg2_staged_',
+    'profileNamespace',
+    'sg2_dossier_season1',
+    'saveProfileNamespace',
+  ]) {
+    if (!stagedSqf.includes(requiredToken)) {
+      addViolation(
+        'Gate 3',
+        'ADR-0003 Staged State Contract',
+        'src/runtime/functions/fn_stagedState.sqf',
+        `Missing required ADR-0003 symbol/namespace "${requiredToken}"`,
+      );
+    }
+  }
+}
+
+// ============================================================================
+// Gate 4: Thin Spatial Map (mission.sqm) Entity Parity & Zero Inline Multi-Line SQF
+// ============================================================================
+const sqmRel = 'src/episodes/ep00/mission.sqm';
+const sqmPath = path.join(ROOT_DIR, sqmRel);
+
+if (!fs.existsSync(sqmPath)) {
+  addViolation(
+    'Gate 4',
+    'Thin Spatial Map Existence',
+    sqmRel,
+    'Missing src/episodes/ep00/mission.sqm (pending Stage 2b MISSION-INTEGRATOR)',
+  );
+} else if (ep00Manifest) {
+  const sqmContent = fs.readFileSync(sqmPath, 'utf8');
+  const sqmErrors = validateMissionSqmThinContract(
+    sqmContent,
+    ep00Manifest,
+    ep00WiringContent,
+    sqmRel,
+  );
+  for (const err of sqmErrors) {
+    addViolation('Gate 4', 'Thin Spatial Map Contract', sqmRel, err);
+  }
+
+  const builtSqmPath = path.join(missionBuildDir, 'mission.sqm');
+  if (!fs.existsSync(builtSqmPath)) {
+    addViolation(
+      'Gate 4',
+      'Mission Build Map Copy',
+      `${missionBuildRel}/mission.sqm`,
+      'Missing mission.sqm copy in build/missions/ep00.sgc_hub/; run "npm run build"',
+    );
+  } else if (!fs.readFileSync(sqmPath).equals(fs.readFileSync(builtSqmPath))) {
+    addViolation(
+      'Gate 4',
+      'Mission Build Map Parity',
+      `${missionBuildRel}/mission.sqm`,
+      'build/missions/ep00.sgc_hub/mission.sqm differs from src/episodes/ep00/mission.sqm; run "npm run build"',
+    );
+  }
+}
+
+if (violations.length > 0) {
+  console.error(`\n[audit:gates] FAILED with ${violations.length} violation(s):\n`);
+  for (const v of violations) {
+    const loc = v.line ? `${v.file}:${v.line}` : v.file;
+    console.error(`  - [${v.gate} | ${v.rule}] ${loc} -> ${v.detail}`);
+  }
+  process.exit(1);
+}
+
+console.log('[audit:gates] PASS: All Gates (1-4) passed cleanly.');

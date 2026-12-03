@@ -9,7 +9,7 @@ An overarching narrative arc spanning a sequence of individually released Episod
 _Avoid_: Campaign, expansion, mod pack
 
 **Episode**:
-A self-contained, releasable unit of story and tactical gameplay centered on a single off-world mission that resolves a local plot while feeding choices into the Season arc.
+A self-contained, releasable unit of story and tactical gameplay (including the SGC Hub Prologue and each off-world mission) that resolves a local plot while feeding choices into the Season arc.
 _Avoid_: Level, map, chapter, scenario
 
 **Canon Timeline Ledger**:
@@ -89,7 +89,7 @@ The persistent cross-episode record storing all committed World State Flags, SGC
 _Avoid_: Save file, profile state, global DB
 
 **Episode Debrief**:
-The concluding interaction in the SGC Hub after SG-2 completes return Gate Transit, where mission outcomes are reviewed and staged Episode choices are permanently committed to the Season Dossier.
+The concluding interaction in the SGC Hub after SG-2 completes return Gate Transit from an off-world mission, where mission outcomes are reviewed and staged Episode choices are permanently committed to the Season Dossier (whereas the SGC-only Prologue commits its staged choices upon outbound Gate Transit).
 _Avoid_: Level end screen, mission summary, victory trigger
 
 **Recap Selector**:

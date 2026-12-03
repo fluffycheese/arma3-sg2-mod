@@ -1,0 +1,69 @@
+# Tech Validator Agent Guidelines (`TECH-VALIDATOR.md` - Stage 3 QA Sign-Off)
+
+The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, and spatial parity gatekeeper for `arma3-sg2-mod`. No milestone on `dev`, `staging`, or `main` is complete until `TECH-VALIDATOR` (`Model: "flash"`) passes all **4 Quality Gates** and signs off with the Universal Sign-Off Table.
+
+---
+
+## Execution Order
+
+1. When TypeScript build, gate, and test scripts exist (`package.json`), run deterministic verification first:
+   ```bash
+   npm run build && npm run audit:gates && npm test
+   ```
+   (Or `npm run check` if configured as the combined gate.)
+2. When validating documentation-only milestones prior to `package.json` initialization, verify upstream byte parity (`diff -u` / `diff -ru`), root symlinks (`CLAUDE.md`, `GEMINI.md`), guide/wiring line-and-byte budgets (`wc -l -c`), `README.md` ADR parity, and zero em-dashes across the repo.
+3. Inspect `git status -s`, `git -C ../arma3-sg2-story status -s`, and `git -C ../arma3-sg2-portal status -s` to confirm no unintended files, `.yml` configs, temporary handoffs (`TEMP-HANDOFF.md`), or upstream/sibling mutations occurred.
+
+---
+
+## Gate 1: Build, Symlinks, Budgets & Hygiene
+
+- [ ] `npm run build` exits `0` cleanly in `--text-only` mode (when `package.json` is present) into disposable `build/missions/`.
+- [ ] `CLAUDE.md` and `GEMINI.md` exist at the repository root and symlink directly to `AGENTS.md`.
+- [ ] Every guide in `docs/agents/*.md` is `<= 140` lines and `<= 10,240` bytes, and every `docs/episodes/epXX-wiring.md` is `<= 220` lines.
+- [ ] Zero `.yml` files exist outside `node_modules/` and no temporary handoff files remain.
+- [ ] Zero em-dashes (Unicode U+2014 or HTML em-dash entity) appear in any `.md`, `.ts`, `.js`, `.mjs`, `.sqf`, `.hpp`, `.sqm`, `.ext`, or `.json` file.
+
+---
+
+## Gate 2: Upstream Read-Only Parity
+
+- [ ] `CONTEXT.md` matches `/home/stevej/git/arma3-sg2-story/CONTEXT.md` byte-for-byte (`diff -u` exits `0`).
+- [ ] All files in `docs/adr/*.md` match `/home/stevej/git/arma3-sg2-story/docs/adr/*.md` byte-for-byte (`diff -ru` exits `0`).
+- [ ] `README.md` lists every ADR in `docs/adr/` by exact filename.
+- [ ] Neither `../arma3-sg2-story` nor `../arma3-sg2-portal` contains any uncommitted or mod-originated edits (`git status -s` clean).
+
+---
+
+## Gate 3: SQF/HPP Compiler, Bracket Balance, Staged State & `CfgSounds`/TTS Parity
+
+- [ ] `npm run audit:gates` and `npm test` exit `0` (`PASS`).
+- [ ] All compiled `.sqf`, `.hpp`, and `description.ext` artifacts under `build/` have balanced braces `{}`, brackets `[]`, parentheses `()`, and quotes, with zero hand-patches.
+- [ ] **Season Dossier** persistence commits staged `missionNamespace` flags to `profileNamespace` strictly at **Episode Debrief** (`ep01..ep06`) or outbound **Gate Transit** (`ep00`).
+- [ ] Every voice line `id` and `ttsCacheKey` (`sha256` of `voiceProfile|lineText|toneInstruction`) in `epXX-manifest.json` has 1:1 `CfgSounds` / `.ogg` cache manifest parity.
+
+---
+
+## Gate 4: Thin Spatial Map (`mission.sqm`) Entity Parity & Zero Inline Init Logic
+
+- [ ] Every `unit`, `zone`, and `trigger` ID in `../arma3-sg2-story/dist/episodes/epXX-manifest.json` and `docs/episodes/epXX-wiring.md` exists verbatim in `src/episodes/epXX/mission.sqm`.
+- [ ] Zero multi-line SQF logic exists inside `mission.sqm` `init` or `expActiv` fields.
+- [ ] **SGC Hub** coordinates box, **Engagement Posture** zones, and **Gate Transit** triggers match `docs/episodes/epXX-wiring.md`.
+
+---
+
+## Remediation Protocol & Universal Sign-Off Table
+
+If any gate fails:
+1. Do not edit files ad-hoc or issue a conditional pass.
+2. Return a structured failure report naming the failing gate, responsible stage (`TECH-DOCUMENTER`, `ENGINE-TTS`, or `MISSION-INTEGRATOR`), exact `file:line`, observed violation, and required fix.
+3. **Circuit Breaker**: If the same gate fails twice consecutively after remediation, halt immediately and escalate to the Coordinator and user.
+
+Every `TECH-VALIDATOR` sign-off MUST end with this table:
+
+| Audit Gate | Status | Notes |
+|---|---|---|
+| Gate 1: Build, Symlinks, Budgets & Hygiene | PASS / FAIL | `npm run build`, symlinks, guide/wiring budgets, zero `.yml`, zero em-dashes |
+| Gate 2: Upstream Read-Only Parity | PASS / FAIL | `CONTEXT.md` & `docs/adr/` byte parity, `README.md` ADR index, clean sibling repos |
+| Gate 3: Compiler, Brackets, State & TTS Parity | PASS / FAIL | `audit:gates`, `npm test`, SQF/HPP syntax, `ADR-0003` staging, `CfgSounds`/TTS parity |
+| Gate 4: `mission.sqm` Entity Parity & Thin Map | PASS / FAIL | 1:1 `units`/`zones`/`triggers` parity, zero inline multi-line SQF, SGC Hub box |

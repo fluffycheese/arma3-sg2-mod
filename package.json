@@ -1,0 +1,13 @@
+{
+  "name": "arma3-sg2-mod",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node src/compiler/build-episodes.ts",
+    "tts:sync": "node src/tts/synthesize-tts.ts --text-only",
+    "audit:gates": "node scripts/audit-gates.mjs",
+    "test": "node --test tests/compiler.test.ts",
+    "check": "npm run build && npm run audit:gates && npm test"
+  }
+}
