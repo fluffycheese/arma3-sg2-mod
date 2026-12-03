@@ -1,0 +1,3 @@
+# Arma 3 host engine with 2D Portrait Dialogue overlay
+
+We are building the mod on Arma 3 rather than a native RPG engine (such as Fallout 4 or Fallout: New Vegas), and presenting all RPG conversations through a Fallout 1/2-style 2D static portrait dialogue interface rather than 3D close-up animations and lip-syncing. Arma 3's Eden Editor, tactical squad combat, and existing Stargate/terrain Workshop mods eliminate the 3D world-building bottleneck for planet-of-the-week episodes, while a custom 2D SQF dialogue overlay plays to our software engineering strengths and completely avoids Arma's uncanny 3D facial animation and lip-sync pipeline.
