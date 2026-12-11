@@ -36,6 +36,8 @@ SG2_fnc_attachSquadmates = {
                 [_unit] joinSilent (group player);
             };
             _unit enableAI "MOVE";
+            _unit enableAI "PATH";
+            _unit doFollow player;
             _unit setVariable ["sg2_attached_to_squad", true, true];
             _attachedCount = _attachedCount + 1;
         };
@@ -133,6 +135,13 @@ SG2_fnc_openDialogueNode = {
     private _node = _nodes get _nodeId;
     missionNamespace setVariable ["sg2_active_dialogue_node_id", _nodeId];
 
+    private _nodeZoneId = _node getOrDefault ["zoneId", ""];
+    private _nodeTriggerId = _node getOrDefault ["triggerId", ""];
+    private _nodeIsTerminal = _node getOrDefault ["isTerminal", false];
+    if (!_nodeIsTerminal && {_nodeZoneId != ""} && {_nodeTriggerId != "trig_gate_transit_abydos"}) then {
+        missionNamespace setVariable [format ["sg2_last_node_%1", _nodeZoneId], _nodeId];
+    };
+
     private _posture = _node getOrDefault ["engagementPosture", ""];
     if (_posture != "") then {
         [_node getOrDefault ["zoneId", ""], _posture] call SG2_fnc_setZonePosture;
@@ -151,7 +160,7 @@ SG2_fnc_openDialogueNode = {
     private _speakerTitle = _vp getOrDefault ["characterName", _speakerId];
     private _portraitId = _node getOrDefault ["portraitId", "portrait_mercer"];
 
-    (_display displayCtrl 5201) ctrlSetText format ["portraits\%1.paa", _portraitId];
+    (_display displayCtrl 5201) ctrlSetText format ["portraits\%1.jpg", _portraitId];
     (_display displayCtrl 5202) ctrlSetText format ["%1  [%2]", _speakerTitle, _speakerId];
 
     private _lines = _node getOrDefault ["lines", []];
@@ -236,10 +245,80 @@ SG2_fnc_selectDialogueChoice = {
         [_attachUnits] call SG2_fnc_attachSquadmates;
     };
 
+    private _currentNodeId = missionNamespace getVariable ["sg2_active_dialogue_node_id", ""];
     private _nextNodeId = _choice getOrDefault ["nextNodeId", ""];
     if (_nextNodeId == "") exitWith {
         if (!isNull (findDisplay 5200)) then {
             closeDialog 0;
+        };
+        true
+    };
+
+    private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
+    private _currentNode = _nodes getOrDefault [_currentNodeId, createHashMap];
+    private _nextNode = _nodes getOrDefault [_nextNodeId, createHashMap];
+    private _currentZone = _currentNode getOrDefault ["zoneId", ""];
+    private _currentTrigger = _currentNode getOrDefault ["triggerId", ""];
+    private _nextZone = _nextNode getOrDefault ["zoneId", ""];
+    private _nextTrigger = _nextNode getOrDefault ["triggerId", ""];
+
+    // Zone-Boundary Walk Mode (ep00 SGC Hub): transition across rooms on foot.
+    if (_currentZone == "zone_sgc_briefing" && {_nextZone != ""} && {_nextZone != "zone_sgc_briefing"}) exitWith {
+        missionNamespace setVariable ["sg2_briefing_done", true];
+        ["sg2_sterling"] call SG2_fnc_attachSquadmates;
+        if (!isNil "SG2_fnc_setSgcObjectiveWaypoint") then {
+            [_nextZone, _nextNodeId] call SG2_fnc_setSgcObjectiveWaypoint;
+        };
+        if (!isNull (findDisplay 5200)) then {
+            closeDialog 0;
+        };
+        private _destLabel = switch (_nextZone) do {
+            case "zone_sgc_infirmary": {"the SGC Infirmary (West Wing)"};
+            case "zone_sgc_armory": {"the SGC Armory (East Wing)"};
+            case "zone_sgc_gateroom": {"the Gate Room Ramp (South Wing)"};
+            default {_nextZone};
+        };
+        if (hasInterface) then {
+            hintSilent format ["Dr. Sterling joined SG-2. Walk through the SGC corridor to %1.", _destLabel];
+        };
+        true
+    };
+
+    if (_currentZone in ["zone_sgc_infirmary", "zone_sgc_armory"] && {_nextZone != ""} && {_nextZone != _currentZone}) exitWith {
+        if (_currentZone == "zone_sgc_infirmary") then {
+            missionNamespace setVariable ["sg2_infirmary_done", true];
+        };
+        if (_currentZone == "zone_sgc_armory") then {
+            missionNamespace setVariable ["sg2_armory_done", true];
+        };
+        if (!isNil "SG2_fnc_setSgcObjectiveWaypoint") then {
+            [_nextZone, _nextNodeId] call SG2_fnc_setSgcObjectiveWaypoint;
+        };
+        if (!isNull (findDisplay 5200)) then {
+            closeDialog 0;
+        };
+        private _destLabel = switch (_nextZone) do {
+            case "zone_sgc_armory": {"the SGC Armory (East Wing)"};
+            case "zone_sgc_gateroom": {"the Gate Room Ramp (South Wing)"};
+            default {_nextZone};
+        };
+        if (hasInterface) then {
+            hintSilent format ["Follow the SGC corridor to %1.", _destLabel];
+        };
+        true
+    };
+
+    if (_nextTrigger == "trig_gate_transit_abydos" && {_currentTrigger != "trig_gate_transit_abydos"}) exitWith {
+        missionNamespace setVariable ["sg2_gateroom_done", true];
+        missionNamespace setVariable ["sg2_ready_for_gate_transit", true];
+        if (!isNil "SG2_fnc_setSgcObjectiveWaypoint") then {
+            ["trig_gate_transit_abydos", _nextNodeId] call SG2_fnc_setSgcObjectiveWaypoint;
+        };
+        if (!isNull (findDisplay 5200)) then {
+            closeDialog 0;
+        };
+        if (hasInterface) then {
+            hintSilent "SG-2 cleared for departure. Walk up the Gate Room ramp into the Stargate Event Horizon.";
         };
         true
     };

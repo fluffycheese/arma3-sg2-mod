@@ -14,6 +14,11 @@ import {
   validateSqfBracketBalance,
 } from '../src/compiler/sqf-codegen.ts';
 import {
+  inspectJpegMarkers,
+  validateBaselineJpeg512,
+} from '../src/compiler/jpeg-validator.ts';
+import { buildEpisode } from '../src/compiler/build-episodes.ts';
+import {
   createTtsStubOggBuffer,
   syncEpisodeTtsAssets,
 } from '../src/tts/synthesize-tts.ts';
@@ -169,6 +174,9 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
     const classMatches = [...cfgSounds.matchAll(/^\s*class\s+(ep00_l\d{3})\b/gm)];
     assert.equal(classMatches.length, 37);
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initStagedState;'));
+    assert.ok(files['init.sqf'].includes('functions\\fn_sgcHub.sqf'));
+    assert.ok(files['init.sqf'].includes('[] call SG2_fnc_buildSgcHubFacility;'));
+    assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initSgcZoneTriggers;'));
     assert.ok(files['description.ext'].includes('#include "ui\\portrait_dialogue.hpp"'));
     assert.ok(files['description.ext'].includes('#include "ui\\recap_selector.hpp"'));
     assert.ok(files['description.ext'].includes('#include "generated\\ep00_cfg_sounds.hpp"'));
@@ -182,10 +190,90 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
       'src/runtime/functions/fn_portraitDialogue.sqf',
       'src/runtime/functions/fn_engagementPosture.sqf',
       'src/runtime/functions/fn_gateTransit.sqf',
+      'src/runtime/functions/fn_sgcHub.sqf',
     ];
     for (const relPath of runtimeFiles) {
       const content = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
       assert.deepEqual(validateSqfBracketBalance(content, relPath), []);
+    }
+  });
+});
+
+describe('512x512 Baseline JPEG portraits and buildEpisode packaging', () => {
+  const EXPECTED_PORTRAITS = [
+    'portrait_mercer.jpg',
+    'portrait_sterling.jpg',
+    'portrait_hale.jpg',
+    'portrait_boone.jpg',
+    'portrait_talia.jpg',
+    'portrait_hammond.jpg',
+    'portrait_fraiser.jpg',
+  ];
+
+  it('verifies all 7 portraits in src/runtime/portraits/ are valid 512x512 baseline JPEGs', () => {
+    for (const fileName of EXPECTED_PORTRAITS) {
+      const fullPath = path.join(ROOT_DIR, 'src/runtime/portraits', fileName);
+      assert.ok(fs.existsSync(fullPath), `Missing portrait ${fileName}`);
+      const buf = fs.readFileSync(fullPath);
+      assert.equal(buf[0], 0xff);
+      assert.equal(buf[1], 0xd8);
+      assert.equal(buf[2], 0xff);
+      const info = inspectJpegMarkers(buf, fileName);
+      assert.equal(info.valid, true, `${fileName} errors: ${info.errors.join('; ')}`);
+      assert.equal(info.hasSof0, true);
+      assert.equal(info.hasSof2, false);
+      assert.equal(info.width, 512);
+      assert.equal(info.height, 512);
+    }
+  });
+
+  it('rejects progressive (0xFFC2) and non-512x512 JPEG headers', () => {
+    const progressiveBuf = Buffer.from([
+      0xff, 0xd8,
+      0xff, 0xc2, 0x00, 0x08, 0x08, 0x02, 0x00, 0x02, 0x00,
+      0xff, 0xd9,
+    ]);
+    const progErrors = validateBaselineJpeg512(progressiveBuf, 'prog.jpg');
+    assert.ok(progErrors.some((e) => e.includes('0xFFC2')));
+
+    const wrongSizeBuf = Buffer.from([
+      0xff, 0xd8,
+      0xff, 0xc0, 0x00, 0x08, 0x08, 0x01, 0x00, 0x01, 0x00,
+      0xff, 0xd9,
+    ]);
+    const sizeErrors = validateBaselineJpeg512(wrongSizeBuf, 'small.jpg');
+    assert.ok(sizeErrors.some((e) => e.includes('256x256')));
+  });
+
+  it('packages portraits/, functions/fn_sgcHub.sqf, ui/, generated/, and mission.sqm via buildEpisode', async () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sg2-build-test-'));
+    try {
+      fs.cpSync(path.join(ROOT_DIR, 'src/runtime'), path.join(tmpRoot, 'src/runtime'), {
+        recursive: true,
+      });
+      fs.cpSync(path.join(ROOT_DIR, 'src/episodes'), path.join(tmpRoot, 'src/episodes'), {
+        recursive: true,
+      });
+
+      const summary = await buildEpisode('ep00', {
+        rootDir: tmpRoot,
+        storyRepoDir: STORY_REPO_DIR,
+        textOnly: true,
+      });
+
+      assert.equal(summary.episodeId, 'ep00');
+      assert.equal(summary.missionSqmCopied, true);
+      assert.equal(summary.lineCount, 37);
+      assert.ok(summary.runtimeFilesCopied.includes('functions/fn_sgcHub.sqf'));
+      assert.equal(summary.portraitsCopied.length, 7);
+      for (const fileName of EXPECTED_PORTRAITS) {
+        assert.ok(summary.portraitsCopied.includes(`portraits/${fileName}`));
+        const builtJpg = path.join(summary.missionBuildDir, 'portraits', fileName);
+        assert.deepEqual(validateBaselineJpeg512(fs.readFileSync(builtJpg), fileName), []);
+      }
+      assert.ok(fs.existsSync(path.join(summary.missionBuildDir, 'functions/fn_sgcHub.sqf')));
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
 });

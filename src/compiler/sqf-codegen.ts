@@ -215,7 +215,6 @@ function generateDescriptionExt(manifest: EpisodeManifest): string {
 
 function generateInitSqf(manifest: EpisodeManifest): string {
   const epId = manifest.episodeId;
-  const entryNodeId = manifest.dialogueGraph.entryNodeId;
   const sqfUnits = toSqfValue(manifest.spatialEntities.units, 0);
 
   return [
@@ -226,6 +225,7 @@ function generateInitSqf(manifest: EpisodeManifest): string {
     'call compile preprocessFileLineNumbers "functions\\fn_portraitDialogue.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_engagementPosture.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_gateTransit.sqf";',
+    'call compile preprocessFileLineNumbers "functions\\fn_sgcHub.sqf";',
     '',
     `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_dialogue_graph.sqf`)};`,
     `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_recap_selector.sqf`)};`,
@@ -240,15 +240,9 @@ function generateInitSqf(manifest: EpisodeManifest): string {
     '    };',
     `} forEach ${sqfUnits};`,
     '',
-    'if (hasInterface) then {',
-    '    if (!isNull (missionNamespace getVariable ["npc_hammond", objNull])) then {',
-    '        npc_hammond addAction [',
-    '            "Report for SGC Briefing",',
-    `            {[${escapeSqfString(entryNodeId)}] call SG2_fnc_openDialogueNode;},`,
-    '            nil, 1.5, true, true, "", "_this distance _target < 5"',
-    '        ];',
-    '    };',
-    '};',
+    '// Build 3D SGC Hub facility, HUD waypoints, and 4.2m proximity zone triggers',
+    '[] call SG2_fnc_buildSgcHubFacility;',
+    '[] call SG2_fnc_initSgcZoneTriggers;',
     '',
   ].join('\n');
 }

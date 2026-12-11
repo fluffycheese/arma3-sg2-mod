@@ -23,28 +23,53 @@ SG2_fnc_executeGateTransit = {
 
 SG2_fnc_onGateTransit = {
     if (missionNamespace getVariable ["sg2_gate_transit_fired", false]) exitWith {false};
-    missionNamespace setVariable ["sg2_gate_transit_fired", true];
 
     private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
     private _episodeId = _meta getOrDefault ["episodeId", "ep00"];
     private _commitTrigger = _meta getOrDefault ["commitTrigger", "outbound_gate_transit"];
 
     if (_commitTrigger == "outbound_gate_transit") then {
+        if !(missionNamespace getVariable ["sg2_ready_for_gate_transit", false]) exitWith {
+            if (hasInterface) then {
+                hintSilent "Complete your SGC Briefing and Ramp Readiness check before stepping through the Stargate.";
+            };
+            false
+        };
+
+        missionNamespace setVariable ["sg2_gate_transit_fired", true];
+
         private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
         private _terminalNodeId = format ["%1_gate_transit_commit", _episodeId];
+        private _openedDialog = false;
 
         if (_terminalNodeId in _nodes) then {
-            [_terminalNodeId] call SG2_fnc_openDialogueNode;
+            _openedDialog = [_terminalNodeId] call SG2_fnc_openDialogueNode;
         } else {
             ["outbound_gate_transit"] call SG2_fnc_commitSeasonDossier;
         };
 
-        cutText ["Stepping through the Event Horizon to Abydos...", "BLACK IN", 1.5];
-        if (!isNil "BIS_fnc_endMission") then {
-            ["END1", true, true] call BIS_fnc_endMission;
+        [_openedDialog] spawn {
+            params [["_hadDialog", false, [true]]];
+            if (_hadDialog && {hasInterface}) then {
+                private _deadline = diag_tickTime + 8;
+                waitUntil {
+                    sleep 0.2;
+                    (isNull (findDisplay 5200)) || {diag_tickTime > _deadline}
+                };
+                if (!isNull (findDisplay 5200)) then {
+                    closeDialog 0;
+                };
+            };
+
+            cutText ["Stepping through the Event Horizon to Abydos...", "BLACK OUT", 1.2];
+            sleep 1.4;
+            if (!isNil "BIS_fnc_endMission") then {
+                ["END1", true, true] call BIS_fnc_endMission;
+            };
         };
         true
     } else {
+        missionNamespace setVariable ["sg2_gate_transit_fired", true];
         // Off-world return transit places SG-2 back on the SGC Hub Gate Room ramp for Episode Debrief.
         [[1000, 970, 0], 0] call SG2_fnc_executeGateTransit;
         true
