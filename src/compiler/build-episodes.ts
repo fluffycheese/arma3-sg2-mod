@@ -14,6 +14,7 @@ import {
   compileEpisodeToFiles,
   validateSqfBracketBalance,
 } from './sqf-codegen.ts';
+import { validateBaselineJpeg512 } from './jpeg-validator.ts';
 import { syncEpisodeTtsAssets } from '../tts/synthesize-tts.ts';
 
 export const EPISODE_BUILD_TARGETS: Record<string, { mapSuffix: string }> = {
@@ -31,6 +32,7 @@ export interface BuildEpisodeSummary {
   missionBuildDir: string;
   generatedFiles: string[];
   runtimeFilesCopied: string[];
+  portraitsCopied: string[];
   missionSqmCopied: boolean;
   lineCount: number;
 }
@@ -95,6 +97,7 @@ export async function buildEpisode(
 
   const runtimeUiDir = path.join(rootDir, 'src', 'runtime', 'ui');
   const runtimeFunctionsDir = path.join(rootDir, 'src', 'runtime', 'functions');
+  const runtimePortraitsDir = path.join(rootDir, 'src', 'runtime', 'portraits');
 
   const copiedUi = copyMatchingFiles(runtimeUiDir, path.join(missionBuildDir, 'ui'), '.hpp').map(
     (name) => `ui/${name}`,
@@ -104,6 +107,11 @@ export async function buildEpisode(
     path.join(missionBuildDir, 'functions'),
     '.sqf',
   ).map((name) => `functions/${name}`);
+  const copiedPortraits = copyMatchingFiles(
+    runtimePortraitsDir,
+    path.join(missionBuildDir, 'portraits'),
+    '.jpg',
+  ).map((name) => `portraits/${name}`);
 
   for (const relRuntimeFile of [...copiedUi, ...copiedFunctions]) {
     const absRuntimeFile = path.join(missionBuildDir, relRuntimeFile);
@@ -112,6 +120,16 @@ export async function buildEpisode(
     if (bracketErrors.length > 0) {
       throw new Error(
         `Runtime file failed syntax validation:\n${bracketErrors.map((e) => `  - ${e}`).join('\n')}`,
+      );
+    }
+  }
+
+  for (const relPortrait of copiedPortraits) {
+    const absPortrait = path.join(missionBuildDir, relPortrait);
+    const jpegErrors = validateBaselineJpeg512(fs.readFileSync(absPortrait), relPortrait);
+    if (jpegErrors.length > 0) {
+      throw new Error(
+        `Portrait asset failed baseline JPEG validation:\n${jpegErrors.map((e) => `  - ${e}`).join('\n')}`,
       );
     }
   }
@@ -133,6 +151,7 @@ export async function buildEpisode(
     missionBuildDir,
     generatedFiles: generatedFiles.sort(),
     runtimeFilesCopied: [...copiedUi, ...copiedFunctions].sort(),
+    portraitsCopied: copiedPortraits.sort(),
     missionSqmCopied,
     lineCount: ttsResult.totalLines || collectManifestLines(manifest).length,
   };
@@ -147,7 +166,7 @@ if (isMainEntry) {
     const epArg = process.argv[2] && !process.argv[2].startsWith('-') ? process.argv[2] : 'ep00';
     const summary = await buildEpisode(epArg, { textOnly: true });
     console.log(
-      `[build] Built ${summary.episodeId} -> ${path.relative(process.cwd(), summary.missionBuildDir)} (${summary.generatedFiles.length} generated, ${summary.runtimeFilesCopied.length} runtime, ${summary.lineCount} TTS assets, mission.sqm=${summary.missionSqmCopied})`,
+      `[build] Built ${summary.episodeId} -> ${path.relative(process.cwd(), summary.missionBuildDir)} (${summary.generatedFiles.length} generated, ${summary.runtimeFilesCopied.length} runtime, ${summary.portraitsCopied.length} portraits, ${summary.lineCount} TTS assets, mission.sqm=${summary.missionSqmCopied})`,
     );
   })().catch((err) => {
     const message = err instanceof Error ? err.message : String(err);

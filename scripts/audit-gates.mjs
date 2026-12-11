@@ -16,6 +16,7 @@ import {
   validateMissionSqmThinContract,
   validateSqfBracketBalance,
 } from '../src/compiler/sqf-codegen.ts';
+import { validateBaselineJpeg512 } from '../src/compiler/jpeg-validator.ts';
 
 const ROOT_DIR = process.cwd();
 const STORY_REPO_DIR = path.resolve(ROOT_DIR, '../arma3-sg2-story');
@@ -345,10 +346,11 @@ if (ep00Manifest) {
       }
     }
 
-    // Verify runtime UI & function copies match src/runtime/ byte-for-byte
+    // Verify runtime UI, function, and portrait copies match src/runtime/ byte-for-byte
     for (const [srcSubdir, buildSubdir, ext] of [
       ['src/runtime/ui', 'ui', '.hpp'],
       ['src/runtime/functions', 'functions', '.sqf'],
+      ['src/runtime/portraits', 'portraits', '.jpg'],
     ]) {
       const srcDir = path.join(ROOT_DIR, srcSubdir);
       const destDir = path.join(missionBuildDir, buildSubdir);
@@ -375,6 +377,87 @@ if (ep00Manifest) {
           );
         }
       }
+    }
+
+    // Verify 512x512 baseline JPEG portraits in src/runtime/portraits and build output
+    const requiredPortraits = new Set([
+      ...Object.values(ep00Manifest.dialogueGraph.nodes).map((n) => n.portraitId),
+      'portrait_boone',
+      'portrait_talia',
+    ]);
+    for (const portraitId of [...requiredPortraits].sort()) {
+      for (const [scopeLabel, jpgRel] of [
+        ['runtime source', `src/runtime/portraits/${portraitId}.jpg`],
+        ['mission build', `${missionBuildRel}/portraits/${portraitId}.jpg`],
+      ]) {
+        const jpgAbs = path.join(ROOT_DIR, jpgRel);
+        if (!fs.existsSync(jpgAbs)) {
+          addViolation(
+            'Gate 3',
+            'Portrait Asset Parity',
+            jpgRel,
+            `Missing ${scopeLabel} 512x512 baseline JPEG for "${portraitId}"`,
+          );
+        } else {
+          const jpegErrors = validateBaselineJpeg512(fs.readFileSync(jpgAbs), jpgRel);
+          for (const err of jpegErrors) {
+            addViolation('Gate 3', 'Baseline 512x512 JPEG Validity', jpgRel, err);
+          }
+        }
+      }
+    }
+
+    // Verify fn_portraitDialogue.sqf loads .jpg portraits and fn_sgcHub.sqf provides SGC Hub functions
+    const portraitDialoguePath = path.join(ROOT_DIR, 'src/runtime/functions/fn_portraitDialogue.sqf');
+    if (fs.existsSync(portraitDialoguePath)) {
+      const portraitSqf = fs.readFileSync(portraitDialoguePath, 'utf8');
+      if (!portraitSqf.includes('portraits\\%1.jpg')) {
+        addViolation(
+          'Gate 3',
+          'Portrait Format Contract',
+          'src/runtime/functions/fn_portraitDialogue.sqf',
+          'IDC 5201 must load bundled .jpg textures via "portraits\\%1.jpg"',
+        );
+      }
+      if (portraitSqf.includes('portraits\\%1.paa')) {
+        addViolation(
+          'Gate 3',
+          'Portrait Format Contract',
+          'src/runtime/functions/fn_portraitDialogue.sqf',
+          'Found stale .paa portrait loader instead of .jpg',
+        );
+      }
+    }
+
+    const sgcHubRel = 'src/runtime/functions/fn_sgcHub.sqf';
+    const sgcHubPath = path.join(ROOT_DIR, sgcHubRel);
+    const builtSgcHubPath = path.join(missionBuildDir, 'functions/fn_sgcHub.sqf');
+    if (!fs.existsSync(sgcHubPath)) {
+      addViolation('Gate 3', 'SGC Hub Runtime', sgcHubRel, 'Missing fn_sgcHub.sqf');
+    } else {
+      const sgcHubSqf = fs.readFileSync(sgcHubPath, 'utf8');
+      for (const requiredFn of [
+        'SG2_fnc_buildSgcHubFacility',
+        'SG2_fnc_setSgcObjectiveWaypoint',
+        'SG2_fnc_initSgcZoneTriggers',
+      ]) {
+        if (!sgcHubSqf.includes(requiredFn)) {
+          addViolation(
+            'Gate 3',
+            'SGC Hub Function Contract',
+            sgcHubRel,
+            `Missing required function "${requiredFn}"`,
+          );
+        }
+      }
+    }
+    if (!fs.existsSync(builtSgcHubPath)) {
+      addViolation(
+        'Gate 3',
+        'SGC Hub Build Copy',
+        `${missionBuildRel}/functions/fn_sgcHub.sqf`,
+        'Missing fn_sgcHub.sqf in mission build; run "npm run build"',
+      );
     }
 
     // Verify bracket/quote balance across src/runtime and build/missions/ep00.sgc_hub
