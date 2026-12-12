@@ -12,7 +12,7 @@ The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, an
    ```
    (Or `npm run check` if configured as the combined gate.)
 2. When validating documentation-only milestones prior to `package.json` initialization, verify upstream byte parity (`diff -u` / `diff -ru`), root symlinks (`CLAUDE.md`, `GEMINI.md`), guide/wiring line-and-byte budgets (`wc -l -c`), `README.md` ADR parity, and zero em-dashes across the repo.
-3. Inspect `git status -s`, `git -C ../arma3-sg2-story status -s`, and `git -C ../arma3-sg2-portal status -s` to confirm no unintended files, `.yml` configs, temporary handoffs (`TEMP-HANDOFF.md`), or upstream/sibling mutations occurred.
+3. Inspect `git status -s`, `git branch --show-current`, `git rev-list --left-right --count origin/dev...HEAD`, `git -C ../arma3-sg2-story status -s`, and `git -C ../arma3-sg2-portal status -s` to confirm `dev` is clean and synced (`0\t0`), and no unintended files, `.yml` configs, temporary handoffs (`TEMP-HANDOFF.md`), or upstream/sibling mutations occurred.
 
 ---
 
@@ -23,6 +23,7 @@ The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, an
 - [ ] Every guide in `docs/agents/*.md` is `<= 140` lines and `<= 10,240` bytes, and every `docs/episodes/epXX-wiring.md` is `<= 220` lines.
 - [ ] Zero `.yml` files exist outside `node_modules/` and no temporary handoff files remain.
 - [ ] Zero em-dashes (Unicode U+2014 or HTML em-dash entity) appear in any `.md`, `.ts`, `.js`, `.mjs`, `.sqf`, `.hpp`, `.sqm`, `.ext`, or `.json` file.
+- [ ] After write stages complete, `git status -s` is clean on `dev` and `dev` is pushed to `origin/dev` (`git rev-list --left-right --count origin/dev...HEAD` outputs `0\t0`, zero uncommitted or unpushed changes).
 
 ---
 
