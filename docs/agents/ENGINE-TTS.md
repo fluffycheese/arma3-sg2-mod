@@ -10,10 +10,11 @@
 ## 1. File Ownership Boundary
 
 1. **Files You Own (Stage 2a Scope)**:
+   - `src/assets/` (Cloudflare R2 **Media Asset Vault** 3-tier sync/push CLI & deterministic 512x512 baseline JPEG portrait stubs)
    - `src/compiler/` (TypeScript compiler consuming `../arma3-sg2-story/dist/episodes/epXX-manifest.json`)
    - `src/runtime/` (2D **Portrait Dialogue** GUI `.hpp` + SQF, **Recap Selector** `.hpp` + SQF, **Season Dossier** commit helpers, **Engagement Posture** & **Yielded State** handlers)
    - `src/tts/` (SHA-256 content-addressed OpenAI TTS `.ogg` synthesizer & `--text-only` stub generator)
-   - `scripts/audit-gates.mjs`, `tests/`, and `package.json`
+   - `scripts/audit-gates.mjs`, `tests/`, `package.json`, and `example.env`
 2. **Files You Must NOT Touch**:
    - Never modify `../arma3-sg2-story` or `../arma3-sg2-portal`.
    - Never modify `CONTEXT.md`, `docs/adr/*.md`, `docs/episodes/*.md`, `docs/agents/*.md`, `README.md`, or `src/episodes/epXX/mission.sqm`.
@@ -36,15 +37,19 @@
 
 ---
 
-## 3. Provider-Agnostic TTS Cache & Hygiene Rules (`ADR-0004` & `ADR-0007`)
+## 3. Media Asset Vault, Hybrid TTS & Hygiene (`ADR-0004`, `ADR-0007`, `ADR-0008`)
 
-1. **Deterministic SHA-256 Cache Key & `audioEffect` Extension**:
+1. **3-Tier Media Asset Vault Lookup (`ADR-0008`)**:
+   - Resolve `assetLock` entries in order: (1) local gitignored `.sg2-vault/` cache -> (2) private Cloudflare R2 bucket `sg2-media-vault` via `npm run assets:sync` using S3 SigV4 credentials from repo-local `.env` (`CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SG2_R2_BUCKET`, never Wrangler global OAuth) -> (3) deterministic offline stubs (512x512 baseline JPEG portrait stubs and `--text-only` audio stubs) with zero credentials required.
+   - Keep `src/` 100% pure text and code (zero committed binary media files under `src/`).
+2. **Deterministic SHA-256 Cache Key, Hybrid Overrides & Ogg Vorbis DSP**:
    - Consume provider-agnostic `VoiceProfileSpec` (`castingTier`, `cultureVoiceId`, acoustic descriptors, likeness-safe `actorPrompt`, optional `openaiVoice` adapter hint).
    - Compute `sha256("${voiceProfile}|${lineText}|${toneInstruction}")` when `audioEffect` is omitted or `'none'`, appending `|${audioEffect}` only when non-`'none'`, matching upstream `ttsCacheKey`.
-   - Cache synthesized audio by hash (e.g. `cache/tts/<sha256>.ogg`) so unchanged lines never re-burn TTS audio tokens.
-2. **Default Zero-Token `--text-only` Mode**:
-   - `npm run build` MUST run in `--text-only` mode by default, emitting valid `CfgSounds` / subtitle runtime hooks without requiring `OPENAI_API_KEY` or spending tokens; require explicit `npm run tts:sync` for live synthesis.
-3. **Code & Copy Hygiene**:
+   - Honor hybrid `curatedAudioSha256` overrides from `assetLock` before falling back to OpenAI TTS (`cache/tts/<sha256>.ogg`).
+   - Request lossless `'wav'` from OpenAI TTS (never `'opus'`) and transcode to Arma 3-native **Ogg Vorbis** (`.ogg`) alongside configured `audioEffect` DSP (`goauld_symbiote`, `radio_comms`, `sgc_intercom`).
+3. **Default Zero-Token `--text-only` Mode**:
+   - `npm run build` MUST run in `--text-only` mode by default, emitting valid `CfgSounds` / subtitle runtime hooks without requiring `OPENAI_API_KEY` or R2 credentials; require explicit `npm run tts:sync` or `npm run assets:sync` for live synthesis or remote hydration.
+4. **Code & Copy Hygiene**:
    - Verify bracket/quote balance on every generated `.sqf` and `.hpp`, use `.yaml` (never `.yml`), insert zero em-dashes anywhere, and run `npm run check` (`npm run build && npm run audit:gates && npm test`) before reporting completion.
-4. **Per-File Commit & Push (`dev`)**:
+5. **Per-File Commit & Push (`dev`)**:
    - After completing Stage 2a verification (`npm run check`), verify `git branch --show-current` is `dev`, commit each created/modified/deleted file individually (`git add <file> && git commit -m "..."`) with a clear descriptive message (zero em-dashes), and run `git push origin dev` automatically (never touching `../arma3-sg2-story` or `../arma3-sg2-portal`).
