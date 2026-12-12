@@ -87,10 +87,13 @@ SG2_fnc_playLineAudio = {
 };
 
 SG2_fnc_buildTelemetrySummary = {
-    private _specialists = [
-        ["Sterling", "sg2_sterling"],
-        ["Hale", "sg2_hale"],
-        ["Boone", "sg2_boone"]
+    private _specialists = missionNamespace getVariable [
+        "SG2_EP_SQUAD_ROSTER",
+        [
+            ["Sterling", "sg2_sterling"],
+            ["Hale", "sg2_hale"],
+            ["Boone", "sg2_boone"]
+        ]
     ];
     private _parts = [];
 

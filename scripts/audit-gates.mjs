@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   collectManifestLines,
+  computeTtsCacheKey,
   loadEpisodeManifest,
 } from '../src/compiler/manifest-loader.ts';
 import {
@@ -213,12 +214,12 @@ if (!fs.existsSync(localContextPath)) {
 } else {
   const localContext = fs.readFileSync(localContextPath, 'utf8');
   const termCount = [...localContext.matchAll(/^\*\*([^*]+)\*\*:/gm)].length;
-  if (termCount < 25) {
+  if (termCount < 30) {
     addViolation(
       'Gate 2',
       'Canonical Glossary Completeness',
       'CONTEXT.md',
-      `Expected >= 25 canonical **Term**: headings, found ${termCount}`,
+      `Expected >= 30 canonical **Term**: headings, found ${termCount}`,
     );
   }
   if (!fs.existsSync(upstreamContextPath)) {
@@ -250,7 +251,7 @@ const upstreamAdrs = fs.existsSync(upstreamAdrDir)
   ? fs.readdirSync(upstreamAdrDir).filter((f) => f.endsWith('.md')).sort()
   : [];
 
-for (const prefix of ['0001-', '0002-', '0003-', '0004-', '0005-']) {
+for (const prefix of ['0001-', '0002-', '0003-', '0004-', '0005-', '0006-', '0007-']) {
   if (!localAdrs.some((f) => f.startsWith(prefix))) {
     addViolation('Gate 2', 'Required ADRs', 'docs/adr/', `Missing ADR starting with "${prefix}"`);
   }
@@ -427,6 +428,14 @@ if (ep00Manifest) {
           'Found stale .paa portrait loader instead of .jpg',
         );
       }
+      if (!portraitSqf.includes('SG2_EP_SQUAD_ROSTER')) {
+        addViolation(
+          'Gate 3',
+          'Dynamic Squad Roster Contract',
+          'src/runtime/functions/fn_portraitDialogue.sqf',
+          'SG2_fnc_buildTelemetrySummary must read SG2_EP_SQUAD_ROSTER from missionNamespace',
+        );
+      }
     }
 
     const sgcHubRel = 'src/runtime/functions/fn_sgcHub.sqf';
@@ -449,6 +458,14 @@ if (ep00Manifest) {
             `Missing required function "${requiredFn}"`,
           );
         }
+      }
+      if (!sgcHubSqf.includes('protagonistUnitId')) {
+        addViolation(
+          'Gate 3',
+          'Dynamic Protagonist Contract',
+          sgcHubRel,
+          'SG2_fnc_buildSgcHubFacility must resolve protagonistUnitId from SG2_EP_MANIFEST_META',
+        );
       }
     }
     if (!fs.existsSync(builtSgcHubPath)) {
@@ -479,9 +496,64 @@ if (ep00Manifest) {
     const cfgSoundsContent = fs.existsSync(cfgSoundsPath)
       ? fs.readFileSync(cfgSoundsPath, 'utf8')
       : '';
+    const ttsIndexRel = 'build/tts-cache/index.json';
+    const ttsIndexPath = path.join(ROOT_DIR, ttsIndexRel);
+    let ttsIndexEntries = null;
+    if (!fs.existsSync(ttsIndexPath)) {
+      addViolation(
+        'Gate 3',
+        'TTS Cache Index Existence',
+        ttsIndexRel,
+        `Missing ${ttsIndexRel}; run "npm run build"`,
+      );
+    } else {
+      try {
+        const parsedIndex = JSON.parse(fs.readFileSync(ttsIndexPath, 'utf8'));
+        ttsIndexEntries = parsedIndex?.entries ?? null;
+      } catch (err) {
+        addViolation(
+          'Gate 3',
+          'TTS Cache Index JSON',
+          ttsIndexRel,
+          `Failed parsing ${ttsIndexRel}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    }
     const indexedLines = collectManifestLines(ep00Manifest);
 
     for (const { line } of indexedLines) {
+      const expectedTtsKey = computeTtsCacheKey(
+        line.voiceProfile,
+        line.text,
+        line.toneInstruction,
+        line.audioEffect,
+      );
+      if (line.ttsCacheKey !== expectedTtsKey) {
+        addViolation(
+          'Gate 3',
+          'TTS Cache Key Parity',
+          `ep00-manifest.json (${line.id})`,
+          `Line "${line.id}" ttsCacheKey "${line.ttsCacheKey}" does not match computeTtsCacheKey (${expectedTtsKey})`,
+        );
+      }
+      if (ttsIndexEntries) {
+        const indexEntry = ttsIndexEntries[line.ttsCacheKey];
+        if (!indexEntry) {
+          addViolation(
+            'Gate 3',
+            'TTS Cache Index Entry Parity',
+            ttsIndexRel,
+            `Missing cache index entry for line "${line.id}" (${line.ttsCacheKey})`,
+          );
+        } else if ((indexEntry.audioEffect ?? 'none') !== (line.audioEffect ?? 'none')) {
+          addViolation(
+            'Gate 3',
+            'TTS Cache Index AudioEffect Parity',
+            ttsIndexRel,
+            `Cache index entry "${line.id}" has audioEffect "${String(indexEntry.audioEffect)}" (expected "${line.audioEffect ?? 'none'}")`,
+          );
+        }
+      }
       const classRe = new RegExp(`\\bclass\\s+${line.id}\\b`);
       if (!classRe.test(cfgSoundsContent)) {
         addViolation(
@@ -524,6 +596,127 @@ if (ep00Manifest) {
           }
         }
       }
+    }
+  }
+}
+
+// Verify Approved Mod Catalog schema and guardrails (ADR-0006)
+const modCatalogRel = 'docs/mod-catalog.json';
+const modCatalogPath = path.join(ROOT_DIR, modCatalogRel);
+const VALID_MOD_CATEGORIES = new Set(['terrain', 'faction', 'creature', 'props', 'utility']);
+const VALID_MODPACK_TIERS = new Set(['season_core', 'episode_addon']);
+const VALID_MOD_STATUSES = new Set(['scouted', 'verified']);
+
+if (!fs.existsSync(modCatalogPath)) {
+  addViolation(
+    'Gate 3',
+    'Approved Mod Catalog Existence',
+    modCatalogRel,
+    `Missing ${modCatalogRel}`,
+  );
+} else {
+  let catalog = null;
+  try {
+    catalog = JSON.parse(fs.readFileSync(modCatalogPath, 'utf8'));
+  } catch (err) {
+    addViolation(
+      'Gate 3',
+      'Approved Mod Catalog JSON',
+      modCatalogRel,
+      `Failed parsing ${modCatalogRel}: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+
+  if (catalog && typeof catalog === 'object') {
+    if (typeof catalog.schemaVersion !== 'string' || catalog.schemaVersion.trim().length === 0) {
+      addViolation(
+        'Gate 3',
+        'Approved Mod Catalog Schema',
+        modCatalogRel,
+        'schemaVersion must be a non-empty string',
+      );
+    }
+    if (catalog.guardrails?.armoryMustUseSeasonCoreOnly !== true) {
+      addViolation(
+        'Gate 3',
+        'Approved Mod Catalog Guardrails',
+        modCatalogRel,
+        'guardrails.armoryMustUseSeasonCoreOnly must be strictly true',
+      );
+    }
+    if (!Array.isArray(catalog.mods) || catalog.mods.length === 0) {
+      addViolation(
+        'Gate 3',
+        'Approved Mod Catalog Mods',
+        modCatalogRel,
+        'mods must be a non-empty array',
+      );
+    } else {
+      const seenModIds = new Set();
+      catalog.mods.forEach((mod, index) => {
+        const modCtx = `mods[${index}]`;
+        if (!mod || typeof mod !== 'object') {
+          addViolation(
+            'Gate 3',
+            'Approved Mod Catalog Entry',
+            modCatalogRel,
+            `${modCtx} must be an object`,
+          );
+          return;
+        }
+        if (typeof mod.id !== 'string' || mod.id.trim().length === 0) {
+          addViolation(
+            'Gate 3',
+            'Approved Mod Catalog Entry',
+            modCatalogRel,
+            `${modCtx}.id must be a non-empty string`,
+          );
+        } else if (seenModIds.has(mod.id)) {
+          addViolation(
+            'Gate 3',
+            'Approved Mod Catalog Unique IDs',
+            modCatalogRel,
+            `Duplicate mod id "${mod.id}"`,
+          );
+        } else {
+          seenModIds.add(mod.id);
+        }
+        if (!VALID_MOD_CATEGORIES.has(mod.category)) {
+          addViolation(
+            'Gate 3',
+            'Approved Mod Catalog Category',
+            modCatalogRel,
+            `Mod "${String(mod.id)}" has invalid category "${String(mod.category)}"`,
+          );
+        }
+        if (!VALID_MODPACK_TIERS.has(mod.modpackTier)) {
+          addViolation(
+            'Gate 3',
+            'Approved Mod Catalog Tier',
+            modCatalogRel,
+            `Mod "${String(mod.id)}" has invalid modpackTier "${String(mod.modpackTier)}"`,
+          );
+        }
+        if (!VALID_MOD_STATUSES.has(mod.status)) {
+          addViolation(
+            'Gate 3',
+            'Approved Mod Catalog Status',
+            modCatalogRel,
+            `Mod "${String(mod.id)}" has invalid status "${String(mod.status)}"`,
+          );
+        }
+        if (
+          mod.status === 'verified' &&
+          (typeof mod.workshopId !== 'string' || mod.workshopId.trim().length === 0)
+        ) {
+          addViolation(
+            'Gate 3',
+            'Approved Mod Catalog Verified Workshop ID',
+            modCatalogRel,
+            `Verified mod "${String(mod.id)}" must declare a non-empty string workshopId`,
+          );
+        }
+      });
     }
   }
 }

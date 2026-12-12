@@ -10,8 +10,10 @@ import {
   collectManifestLines,
   computeTtsCacheKey,
   loadEpisodeManifest,
+  type AudioEffect,
   type DialogueLineSpec,
   type EpisodeManifest,
+  type VoiceProfileSpec,
 } from '../compiler/manifest-loader.ts';
 
 export { computeTtsCacheKey };
@@ -21,6 +23,7 @@ export interface TtsCacheIndexEntry {
   episodeId: string;
   lineId: string;
   voiceProfile: string;
+  audioEffect?: AudioEffect;
   mode: 'text-only-stub' | 'live-openai';
   bytes: number;
   tokensBurned: number;
@@ -118,9 +121,26 @@ function readCacheIndex(indexPath: string): TtsCacheIndexFile {
   return { schemaVersion: '1.0.0', entries: {} };
 }
 
+/**
+ * Builds combined provider-agnostic synthesis instructions from optional VoiceProfile actorPrompt
+ * and line-level toneInstruction.
+ */
+export function buildTtsInstructions(
+  line: Pick<DialogueLineSpec, 'toneInstruction'>,
+  voiceProfile?: Pick<VoiceProfileSpec, 'actorPrompt'>,
+): string {
+  const actorPrompt = voiceProfile?.actorPrompt?.trim();
+  const toneInstruction = line.toneInstruction.trim();
+  if (actorPrompt) {
+    return `${actorPrompt} Delivery: ${toneInstruction}`;
+  }
+  return toneInstruction;
+}
+
 async function synthesizeLiveLine(
   line: DialogueLineSpec,
   voice: string,
+  instructions: string,
   apiKey: string,
   model: string,
   fetchImpl: typeof fetch,
@@ -135,7 +155,7 @@ async function synthesizeLiveLine(
       model,
       voice,
       input: line.text,
-      instructions: line.toneInstruction,
+      instructions,
       response_format: 'opus',
     }),
   });
@@ -185,6 +205,7 @@ export async function syncEpisodeTtsAssets(
       line.voiceProfile,
       line.text,
       line.toneInstruction,
+      line.audioEffect,
     );
     if (line.ttsCacheKey !== expectedKey) {
       throw new Error(
@@ -213,9 +234,16 @@ export async function syncEpisodeTtsAssets(
       cacheHits += 1;
     } else {
       const vp = manifest.voiceProfiles[line.voiceProfile];
+      if (!vp?.openaiVoice || vp.openaiVoice.trim().length === 0) {
+        throw new Error(
+          `Live OpenAI TTS synthesis requires "openaiVoice" on voiceProfile "${line.voiceProfile}" (line "${line.id}")`,
+        );
+      }
+      const instructions = buildTtsInstructions(line, vp);
       const audioBuffer = await synthesizeLiveLine(
         line,
-        vp?.openaiVoice ?? 'onyx',
+        vp.openaiVoice,
+        instructions,
         apiKey,
         model,
         fetchImpl,
@@ -235,6 +263,7 @@ export async function syncEpisodeTtsAssets(
       episodeId: manifest.episodeId,
       lineId: line.id,
       voiceProfile: line.voiceProfile,
+      audioEffect: line.audioEffect ?? 'none',
       mode,
       bytes,
       tokensBurned: mode === 'live-openai' ? existingEntry?.tokensBurned ?? Math.ceil(line.text.length / 4) : 0,

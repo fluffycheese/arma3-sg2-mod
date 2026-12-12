@@ -9,18 +9,30 @@ import path from 'node:path';
 
 export type CommitTrigger = 'outbound_gate_transit' | 'episode_debrief';
 export type DialogueLane = 'sardonic' | 'diplomatic' | 'pragmatic';
-export type SpecialistId = 'sterling' | 'talia' | 'hale' | 'boone';
+export type SpecialistId = string;
 export type NodeKind = 'narrative' | 'player_lanes' | 'specialist_bottleneck' | 'terminal';
 export type EngagementPosture = 'First Contact' | 'Covert' | 'Hostile';
 export type FlagKind = 'world_state_flag' | 'sgc_research_unlock' | 'off_world_alliance';
 export type FlagValue = boolean | string;
+export type CastingTier = 'regular' | 'recurring_guest' | 'one_off_guest';
+export type AudioEffect = 'none' | 'goauld_symbiote' | 'radio_comms' | 'sgc_intercom';
+export type ModVerificationStatus = 'verified' | 'core_only';
 
 export interface VoiceProfileSpec {
   id: string;
   characterName: string;
   unitId: string;
   role: string;
-  openaiVoice: string;
+  castingTier?: CastingTier;
+  cultureVoiceId?: string;
+  ageRange?: string;
+  gender?: string;
+  timbre?: string;
+  accent?: string;
+  cadence?: string;
+  deliveryTraits?: string[];
+  actorPrompt?: string;
+  openaiVoice?: string;
   persona: string;
   defaultTone: string;
 }
@@ -71,6 +83,7 @@ export interface DialogueLineSpec {
   speakerName: string;
   text: string;
   toneInstruction: string;
+  audioEffect?: AudioEffect;
   ttsCacheKey: string;
 }
 
@@ -113,6 +126,8 @@ export interface EpisodeManifest {
   title: string;
   canonAnchor: string;
   destination: string;
+  protagonistUnitId?: string;
+  modVerificationStatus?: ModVerificationStatus;
   commitTrigger: CommitTrigger;
   voiceProfiles: Record<string, VoiceProfileSpec>;
   spatialEntities: SpatialEntitiesSpec;
@@ -127,21 +142,61 @@ export interface IndexedDialogueLine {
 }
 
 const CANONICAL_LANES: readonly DialogueLane[] = ['sardonic', 'diplomatic', 'pragmatic'];
+const VALID_CASTING_TIERS: readonly CastingTier[] = ['regular', 'recurring_guest', 'one_off_guest'];
+const VALID_AUDIO_EFFECTS: readonly AudioEffect[] = [
+  'none',
+  'goauld_symbiote',
+  'radio_comms',
+  'sgc_intercom',
+];
+const VALID_MOD_VERIFICATION_STATUSES: readonly ModVerificationStatus[] = ['verified', 'core_only'];
+const FORBIDDEN_LIKENESS_PATTERNS: readonly RegExp[] = [
+  /\bdon\s+s\.?\s+davis\b/i,
+  /\brichard\s+dean\s+anderson\b/i,
+  /\bamanda\s+tapping\b/i,
+  /\bmichael\s+shanks\b/i,
+  /\bteryl\s+rothery\b/i,
+  /\bchristopher\s+judge\b/i,
+  /\bsuanne\s+braun\b/i,
+  /\bpeter\s+williams\b/i,
+  /\btom\s+mcbeath\b/i,
+  /\bsounds\s+like\b/i,
+  /\bimpersonate\b/i,
+];
 const SHA256_HEX_RE = /^[a-f0-9]{64}$/;
 const EM_DASH = '\u2014';
 const EM_DASH_ENTITY = '&' + 'mdash;';
 
+function checkLikenessHygiene(
+  text: string | undefined,
+  context: string,
+  errors: string[],
+): void {
+  if (!text) return;
+  for (const pattern of FORBIDDEN_LIKENESS_PATTERNS) {
+    if (pattern.test(text)) {
+      errors.push(
+        `${context}: contains forbidden actor name or likeness-impersonation phrasing (${pattern.source})`,
+      );
+    }
+  }
+}
+
 /**
- * Computes the deterministic SHA-256 cache key for OpenAI TTS synthesis per ADR-0004.
+ * Computes the deterministic SHA-256 cache key for TTS synthesis per ADR-0004 and ADR-0007.
+ * Preserves exact 3-part key format when audioEffect is omitted or "none".
  */
 export function computeTtsCacheKey(
   voiceProfile: string,
   lineText: string,
   toneInstruction: string,
+  audioEffect?: AudioEffect,
 ): string {
-  return createHash('sha256')
-    .update(`${voiceProfile}|${lineText}|${toneInstruction}`, 'utf8')
-    .digest('hex');
+  const payload =
+    audioEffect && audioEffect !== 'none'
+      ? `${voiceProfile}|${lineText}|${toneInstruction}|${audioEffect}`
+      : `${voiceProfile}|${lineText}|${toneInstruction}`;
+  return createHash('sha256').update(payload, 'utf8').digest('hex');
 }
 
 function validateFlagAssignment(
@@ -183,6 +238,17 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
       errors.push(`Metadata: "${field}" must be a non-empty string`);
     }
   }
+  if (manifest.protagonistUnitId !== undefined && manifest.protagonistUnitId.trim().length === 0) {
+    errors.push('Metadata: "protagonistUnitId" must be a non-empty string when provided');
+  }
+  if (
+    manifest.modVerificationStatus !== undefined &&
+    !VALID_MOD_VERIFICATION_STATUSES.includes(manifest.modVerificationStatus)
+  ) {
+    errors.push(
+      `Metadata: invalid modVerificationStatus "${String(manifest.modVerificationStatus)}" (expected "verified" or "core_only")`,
+    );
+  }
   if (
     manifest.commitTrigger !== 'outbound_gate_transit' &&
     manifest.commitTrigger !== 'episode_debrief'
@@ -192,26 +258,53 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
     );
   }
 
-  const voiceProfiles = manifest.voiceProfiles ?? {};
-  if (Object.keys(voiceProfiles).length === 0) {
-    errors.push('voiceProfiles: manifest must declare at least one Voice Profile');
-  }
-  for (const [key, vp] of Object.entries(voiceProfiles)) {
-    if (vp.id !== key) {
-      errors.push(`voiceProfiles["${key}"]: id "${vp.id}" must match key "${key}"`);
-    }
-    if (!vp.characterName || !vp.unitId || !vp.openaiVoice || !vp.persona || !vp.defaultTone) {
-      errors.push(
-        `voiceProfiles["${key}"]: missing required characterName, unitId, openaiVoice, persona, or defaultTone`,
-      );
-    }
-  }
-
   const units = new Set(manifest.spatialEntities?.units ?? []);
   const zones = new Set(manifest.spatialEntities?.zones ?? []);
   const triggers = new Set(manifest.spatialEntities?.triggers ?? []);
   if (units.size === 0 || zones.size === 0 || triggers.size === 0) {
     errors.push('spatialEntities: units, zones, and triggers must each be non-empty');
+  }
+  const resolvedProtagonistUnitId = manifest.protagonistUnitId ?? 'sg2_mercer';
+  if (resolvedProtagonistUnitId.trim().length > 0 && !units.has(resolvedProtagonistUnitId)) {
+    errors.push(
+      `Metadata: protagonistUnitId "${resolvedProtagonistUnitId}" does not exist in spatialEntities.units`,
+    );
+  }
+
+  const voiceProfiles = manifest.voiceProfiles ?? {};
+  if (Object.keys(voiceProfiles).length === 0) {
+    errors.push('voiceProfiles: manifest must declare at least one Voice Profile');
+  }
+  const seenRegularOpenaiVoices = new Map<string, string>();
+  for (const [key, vp] of Object.entries(voiceProfiles)) {
+    const vpCtx = `voiceProfiles["${key}"]`;
+    if (vp.id !== key) {
+      errors.push(`${vpCtx}: id "${vp.id}" must match key "${key}"`);
+    }
+    if (!vp.characterName || !vp.unitId || !vp.persona || !vp.defaultTone) {
+      errors.push(
+        `${vpCtx}: missing required characterName, unitId, persona, or defaultTone`,
+      );
+    }
+    if (vp.castingTier !== undefined && !VALID_CASTING_TIERS.includes(vp.castingTier)) {
+      errors.push(`${vpCtx}: invalid castingTier "${String(vp.castingTier)}"`);
+    }
+    if (vp.actorPrompt !== undefined && vp.actorPrompt.trim().length === 0) {
+      errors.push(`${vpCtx}: actorPrompt must be non-empty when provided`);
+    }
+    if (vp.castingTier === 'regular' && vp.openaiVoice) {
+      const priorProfile = seenRegularOpenaiVoices.get(vp.openaiVoice);
+      if (priorProfile) {
+        errors.push(
+          `${vpCtx}: Tier 1 openaiVoice hint "${vp.openaiVoice}" collides with "${priorProfile}"`,
+        );
+      } else {
+        seenRegularOpenaiVoices.set(vp.openaiVoice, key);
+      }
+    }
+    checkLikenessHygiene(vp.actorPrompt, `${vpCtx}.actorPrompt`, errors);
+    checkLikenessHygiene(vp.persona, `${vpCtx}.persona`, errors);
+    checkLikenessHygiene(vp.defaultTone, `${vpCtx}.defaultTone`, errors);
   }
 
   const flags = manifest.worldStateFlags ?? {};
@@ -306,10 +399,15 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
         if (!line.toneInstruction || line.toneInstruction.trim().length === 0) {
           errors.push(`${lineCtx}: toneInstruction must be non-empty`);
         }
+        checkLikenessHygiene(line.toneInstruction, `${lineCtx}.toneInstruction`, errors);
+        if (line.audioEffect !== undefined && !VALID_AUDIO_EFFECTS.includes(line.audioEffect)) {
+          errors.push(`${lineCtx}: invalid audioEffect "${String(line.audioEffect)}"`);
+        }
         const expectedHash = computeTtsCacheKey(
           line.voiceProfile,
           line.text,
           line.toneInstruction,
+          line.audioEffect,
         );
         if (!SHA256_HEX_RE.test(line.ttsCacheKey) || line.ttsCacheKey !== expectedHash) {
           errors.push(

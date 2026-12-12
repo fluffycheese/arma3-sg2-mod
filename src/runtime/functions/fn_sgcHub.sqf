@@ -78,11 +78,13 @@ SG2_fnc_buildSgcHubFacility = {
         private _wallLong = ["Land_CncWall4_F", "Land_CncWall1_F"];
         private _wallShort = ["Land_CncWall1_F", "Land_CncWall4_F"];
 
-        // Ensure Mercer spawns in the central corridor facing north toward Briefing Room doorway.
-        private _mercer = missionNamespace getVariable ["sg2_mercer", objNull];
-        if (!isNull _mercer && {(_mercer distance2D [1000, 1002.5, 0]) < 6.0}) then {
-            _mercer setPosATL [1000, 992, 0];
-            _mercer setDir 0;
+        // Ensure protagonist spawns in the central corridor facing north toward Briefing Room doorway.
+        private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
+        private _protagonistId = _meta getOrDefault ["protagonistUnitId", "sg2_mercer"];
+        private _protagonist = missionNamespace getVariable [_protagonistId, objNull];
+        if (!isNull _protagonist && {(_protagonist distance2D [1000, 1002.5, 0]) < 6.0}) then {
+            _protagonist setPosATL [1000, 992, 0];
+            _protagonist setDir 0;
         };
 
         // Anchor SGC NPCs and unattached squadmates cleanly at their hub stations.
