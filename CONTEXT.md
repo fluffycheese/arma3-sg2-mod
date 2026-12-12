@@ -109,7 +109,7 @@ The `arma3-sg2-mod`-owned registry of Steam Workshop mods verified against tiere
 _Avoid_: Mod list, workshop sheet, asset dump
 
 **Season Core Modpack**:
-The shared baseline of Steam Workshop mods (`CBA_A3`, Stargate mod, core terrains and factions) subscribed for the duration of a Season.
+The shared baseline of core SG-2 runtime and Armory content plus Steam Workshop mods (such as `CBA_A3`, Stargate assets, and core terrains and factions) subscribed for the duration of a Season.
 _Avoid_: Base pack, master modlist
 
 **Episode Add-On Modpack**:
@@ -123,3 +123,7 @@ _Avoid_: Race prompt, accent note
 **Guest Detachment**:
 A temporary mission squad led by an alternate playable protagonist (capped at one Alternate-POV Episode per Season, such as Talia leading an all-female SGC squad in the Hathor pursuit) that uses the same Specialist Interjection and Brute-Force Fallback mechanics as SG-2.
 _Avoid_: B-team, cameo squad, temp party
+
+**Media Asset Vault**:
+The external shared store holding approved character design references, portraits, Episode backdrops, and pre-recorded voice acting addressed by content hash so repositories remain pure text and code.
+_Avoid_: Repo binaries, asset folder, media dump
