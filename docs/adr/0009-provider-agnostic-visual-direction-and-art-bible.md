@@ -1,0 +1,12 @@
+# Provider-Agnostic Visual Direction and Art Bible
+
+Extending [`ADR-0005`](0005-three-repo-architecture-story-mod-and-portal.md), [`ADR-0007`](0007-provider-agnostic-voice-design-and-alternate-pov-manifest.md), and [`ADR-0008`](0008-external-media-asset-vault-and-hybrid-voice-overrides.md), visual direction separates upstream prompts from downstream rendering while preserving Portrait-to-3D continuity:
+
+1. **Stage 2c (`ART-DIRECTOR`):** Adds a 6th specialist (`docs/agents/ART-DIRECTOR.md`), selectively invoked via [`AGENTS.md`](../../AGENTS.md)'s Dynamic Stage Selection Matrix when visuals or shot-lists are in scope.
+2. **Prompts-Only & Vault Binaries:** Plain-text prompts live in `docs/ART-BIBLE.md` across **Still Specs** (`portrait`, `backdrop`, `character_ref`) and **Motion Shot-Lists** (start/end keyframes + camera/motion cues); approved binaries stay in R2 **Media Asset Vault** pinned via `assetLock`.
+3. **Lean `EpisodeManifest`:** Downstream repos never synthesize images at runtime, so manifests carry only `portraitId` (`portrait_*`) and `assetLock`, omitting `visualProfiles`.
+4. **3-Layer Prompts & 7 Armory Kits:** Each **Visual Profile** composes Immutable Identity, 1 of 7 Armory Kits (`On-Base Blue`, `Temperate Dark Flat Green`, `Desert Recon`, `Arctic Cold-Weather`, `Black Ops Stealth`, `Service Dress & Civilian Formal`, `Off-Duty Casual`) + SG-1 Weapons Palette, and Scene/Lighting/Framing.
+5. **Zero-Likeness Hygiene:** `scripts/audit-gates.mjs` rejects actor names, impersonation phrasing, living-artist names, and baked HUD text.
+6. **Neutral-Lit Cutouts & Zone Backdrops:** Default 2D **Portrait Dialogue** pairs neutral-lit transparent character cutouts (alpha PNG -> Arma 3 `.paa`/web PNG, zero environmental casts) with blank swappable `zoneId` location backdrops; `16:9` scenes and motion keyframes reuse approved cutouts as multi-image references for environmental relighting.
+7. **Same-Agent 2-Pass Lock (`1:1 Portrait -> 2:3 Full-Frame`):** `ART-DIRECTOR` locks `1:1` portrait first, then continues via `send_message` to author `2:3` full-frame standing cutouts anchored to that portrait (R2 `character_ref`, zero schema changes).
+8. **Optional Local Render CLI (`npm run art:render`):** Keeps lore context in `ART-DIRECTOR`, sending only a distilled prompt + `--ref` images to `OPENAI_IMAGE_MODEL` via repo-local `OPENAI_API_KEY` (`--dry-run` default, explicit `--live` after user confirmation, outputs in `.sg2-vault/drafts/`).
