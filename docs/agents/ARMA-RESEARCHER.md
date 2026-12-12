@@ -33,7 +33,13 @@ Scouts public Steam Workshop candidates for the **Approved Mod Catalog** (`docs/
 1. **Public Steam Workshop Only**: Capture exact Workshop ID and download footprint (`MB`), rejecting private/delisted items.
 2. **Tiered Stability Check**: Confirm maintenance within `<= 24` months or verified Arma 3 `2.18+` stability for scripted/AI/creature mods; verify static terrains/props are error-free.
 3. **Dependency & Conflict Screening**: Reject hidden `ACE3` dependencies or unapproved paid Creator DLCs (CDLCs), and verify `CBA_A3` and Stargate Workshop compatibility.
-4. **Catalog Handoff**: Emit `GO / ADAPT / REJECT` with `Scouted` metadata (`id`, `title`, `workshopId`, `category`, `modpackTier`, `targetEpisodes`, `dependencies`, `downloadFootprintMb`, `lastUpdated`, `arma218Compatible`, `notes`) for Stage 1 (`TECH-DOCUMENTER`) to record in `docs/mod-catalog.json`.
+4. **SG-1 Visual, Wardrobe & Armory Recon**:
+   - Scout compact, modular Steam Workshop packs (zero custom terrain/texture authoring unless unavoidable; ~1 to 2 GB **Season Core Modpack** ceiling for weapons, gear, and uniforms).
+   - Verify Arma 3 `2.18+` stability and zero hidden `ACE3` or unapproved paid CDLCs across all wardrobe, identity, and weapon candidates.
+   - Check female head/face compatibility with standard modular uniforms (for Talia, Dr. Fraiser, and `ep06` **Guest Detachment**).
+   - Check Portrait-to-3D visual continuity (including a Teryl Rothery-style Dr. Fraiser and Abydonian Talia, while never putting real actor names into **Voice Profiles**).
+   - Emit a **Manual Review Shortlist** markdown table (`Slot ID`, `Candidate Title`, `Workshop URL & ID`, `Size (MB)`, `2.18+ / Deps Check`, `Visual & Lore Fit`) for human approval in Eden Editor.
+5. **Catalog Handoff**: Emit `GO / ADAPT / REJECT` with `Scouted` metadata (`id`, `title`, `workshopId`, `category`, `modpackTier`, `targetEpisodes`, `dependencies`, `downloadFootprintMb`, `lastUpdated`, `arma218Compatible`, `notes`) for Stage 1 (`TECH-DOCUMENTER`) to record in `docs/mod-catalog.json`.
 
 ### Mode 2: Standalone Cross-Repo Drift Audit
 
