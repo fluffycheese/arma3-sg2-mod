@@ -735,13 +735,22 @@ describe('ADR-0006 workshopDependencies & ADR-0008 assetLock / curatedAudioSha25
       ),
     );
 
+    const scoutedCatalog = structuredClone(catalog);
+    for (const mod of scoutedCatalog.mods) {
+      if (mod.id === 'cba_a3' || mod.id === 'ep03_infected_creatures') {
+        mod.status = 'scouted';
+      }
+    }
     const verifiedUsesScouted = createGuestDetachmentManifest();
     verifiedUsesScouted.modVerificationStatus = 'verified';
     verifiedUsesScouted.workshopDependencies = {
       seasonCore: ['cba_a3'],
       episodeAddon: ['ep03_infected_creatures'],
     };
-    const statusErrors = validateWorkshopDependenciesAgainstCatalog(verifiedUsesScouted, catalog);
+    const statusErrors = validateWorkshopDependenciesAgainstCatalog(
+      verifiedUsesScouted,
+      scoutedCatalog,
+    );
     assert.ok(statusErrors.some((e) => e.includes('cba_a3') && e.includes('scouted')));
     assert.ok(
       statusErrors.some((e) => e.includes('ep03_infected_creatures') && e.includes('scouted')),
