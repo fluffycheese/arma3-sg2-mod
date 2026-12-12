@@ -34,13 +34,13 @@ This document captures deferred feature ideas, core mod polish items, and archit
   - Enforce at build/gate validation time against [`docs/mod-catalog.json`](mod-catalog.json) (`armoryMustUseSeasonCoreOnly: true`) that **SGC Research Unlocks** and recurring **SG-2** loadouts only reference vanilla Arma 3 or **Season Core Modpack** assets, never disposable **Episode Add-On Modpack** mods, so players can safely unsubscribe from past Episodes without breaking their **Season Dossier**.
 
 ### `B-003` · Cloudflare R2 Media Asset Vault Sync (`npm run assets:sync`) & Hybrid Ogg Vorbis Voice Pipeline
-- **Status**: Unblocked / Ready (`ADR-0008` synced and `assetLock` / `curatedAudioSha256` manifest schema validated)
+- **Status**: Implemented (`ADR-0008` 3-tier `.sg2-vault/` -> Cloudflare R2 S3 SigV4 sync, offline 512x512 baseline JPEG portrait stubs, zero committed binaries in `src/`, and hybrid `curatedAudioSha256` + Ogg Vorbis `audioEffect` DSP voice pipeline)
 - **Target Slice**: Media Pipeline & Multi-PC Asset Sync
 - **Context & Design**:
   - Store binary media assets (character design sheets, portraits, Episode backdrops, pre-recorded voice audio) in a private Cloudflare R2 **Media Asset Vault** bucket (`sg2-media-vault`, within the 10 GB / $0 egress always-free tier, consumed by both `arma3-sg2-mod` and `arma3-sg2-portal`), pinned via a SHA-256 `assetLock` in Git.
   - Implement a 3-tier asset lookup across all branches (`dev`, `staging`, `main`):
     1. Gitignored local `.sg2-vault/` checked first for instant local iteration outside disposable `build/`.
-    2. Private Cloudflare R2 bucket `sg2-media-vault` fetched on cache miss via `npm run assets:sync` using repo-local `.env` credentials (`CLOUDFLARE_ACCOUNT_ID` + bucket-scoped `CLOUDFLARE_API_TOKEN`, refusing global Wrangler OAuth fallback to prevent cross-account mistakes; no `wrangler.toml` in `arma3-sg2-mod`).
+    2. Private Cloudflare R2 bucket `sg2-media-vault` fetched on cache miss via `npm run assets:sync` using Cloudflare R2's S3-compatible endpoint (`https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com`) signed with pure Node `node:crypto` AWS SigV4 using repo-local `.env` (`CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `SG2_R2_BUCKET`), avoiding any Wrangler CLI dependency or global OAuth cross-account risk.
     3. Credential-free offline `--text-only` stubs when neither `.sg2-vault/` nor R2 credentials are present.
   - Migrate the 7 interim `src/runtime/portraits/*.jpg` placeholders into the **Media Asset Vault** with deterministic 512x512 offline JPEG stub generation so Git becomes 100% pure text and code.
   - Extend `src/tts/synthesize-tts.ts` for `ADR-0007` provider-agnostic `VoiceProfileSpec` + `audioEffect` DSP (`|${audioEffect}` cache-key suffix when non-`'none'`) and hybrid voice production (zero-token stubs or API synthesis during drafting + drop-in `curatedAudioSha256` specialist voice overrides), transcoded to Arma-native **Ogg Vorbis** `.ogg` (fixing the current `response_format: 'opus'` mismatch).
