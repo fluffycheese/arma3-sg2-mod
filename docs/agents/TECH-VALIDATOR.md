@@ -28,19 +28,20 @@ The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, an
 
 ## Gate 2: Upstream Read-Only Parity
 
-- [ ] `CONTEXT.md` matches `/home/stevej/git/arma3-sg2-story/CONTEXT.md` byte-for-byte (`diff -u` exits `0`).
-- [ ] All files in `docs/adr/*.md` match `/home/stevej/git/arma3-sg2-story/docs/adr/*.md` byte-for-byte (`diff -ru` exits `0`).
+- [ ] `CONTEXT.md` matches `../arma3-sg2-story/CONTEXT.md` byte-for-byte (`diff -u` exits `0`, 30 canonical terms).
+- [ ] All files in `docs/adr/*.md` (`0001..0007-*.md`) match `../arma3-sg2-story/docs/adr/*.md` byte-for-byte (`diff -ru` exits `0`).
 - [ ] `README.md` lists every ADR in `docs/adr/` by exact filename.
 - [ ] Neither `../arma3-sg2-story` nor `../arma3-sg2-portal` contains any uncommitted or mod-originated edits (`git status -s` clean).
 
 ---
 
-## Gate 3: SQF/HPP Compiler, Bracket Balance, Staged State & `CfgSounds`/TTS Parity
+## Gate 3: SQF/HPP Compiler, Bracket Balance, Staged State, Mod Catalog & TTS Parity
 
 - [ ] `npm run audit:gates` and `npm test` exit `0` (`PASS`).
 - [ ] All compiled `.sqf`, `.hpp`, and `description.ext` artifacts under `build/` have balanced braces `{}`, brackets `[]`, parentheses `()`, and quotes, with zero hand-patches.
-- [ ] **Season Dossier** persistence commits staged `missionNamespace` flags to `profileNamespace` strictly at **Episode Debrief** (`ep01..ep06`) or outbound **Gate Transit** (`ep00`).
-- [ ] Every voice line `id` and `ttsCacheKey` (`sha256` of `voiceProfile|lineText|toneInstruction`) in `epXX-manifest.json` has 1:1 `CfgSounds` / `.ogg` cache manifest parity.
+- [ ] **Season Dossier** persistence commits staged `missionNamespace` flags to `profileNamespace` strictly at **Episode Debrief** (`ep01..ep10`) or outbound **Gate Transit** (`ep00`).
+- [ ] Every voice line `id` and `ttsCacheKey` (`sha256` of `${voiceProfile}|${lineText}|${toneInstruction}`, appending `|${audioEffect}` only when non-`'none'` per `ADR-0007`) in `epXX-manifest.json` has 1:1 `CfgSounds` / `.ogg` cache manifest parity.
+- [ ] `docs/mod-catalog.json` parses cleanly, honors `ADR-0006` guardrails (no `verified` entries lacking `workshopId`, no hidden `ACE3`/unapproved paid CDLCs, Armory/SG-2 loadouts limited to vanilla or `season_core`).
 
 ---
 
@@ -64,6 +65,6 @@ Every `TECH-VALIDATOR` sign-off MUST end with this table:
 | Audit Gate | Status | Notes |
 |---|---|---|
 | Gate 1: Build, Symlinks, Budgets & Hygiene | PASS / FAIL | `npm run build`, symlinks, guide/wiring budgets, zero `.yml`, zero em-dashes |
-| Gate 2: Upstream Read-Only Parity | PASS / FAIL | `CONTEXT.md` & `docs/adr/` byte parity, `README.md` ADR index, clean sibling repos |
-| Gate 3: Compiler, Brackets, State & TTS Parity | PASS / FAIL | `audit:gates`, `npm test`, SQF/HPP syntax, `ADR-0003` staging, `CfgSounds`/TTS parity |
+| Gate 2: Upstream Read-Only Parity | PASS / FAIL | 30-term `CONTEXT.md` & `0001..0007` ADR byte parity, `README.md` ADR index, clean sibling repos |
+| Gate 3: Compiler, Brackets, State, Catalog & TTS | PASS / FAIL | `audit:gates`, `npm test`, SQF/HPP syntax, `ADR-0003` staging, `docs/mod-catalog.json`, `ADR-0007` TTS parity |
 | Gate 4: `mission.sqm` Entity Parity & Thin Map | PASS / FAIL | 1:1 `units`/`zones`/`triggers` parity, zero inline multi-line SQF, SGC Hub box |

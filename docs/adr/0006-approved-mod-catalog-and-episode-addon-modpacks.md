@@ -1,0 +1,7 @@
+# Approved Mod Catalog and Disposable Episode Add-On Modpacks
+
+To prevent authoring Episode storyboards around unsupported or abandoned Arma 3 mods, Episode ideation follows a **Hybrid Vetted Mod Palette + Story-Driven Scouting** workflow backed by an **Approved Mod Catalog** owned exclusively by `arma3-sg2-mod` and read read-only by `arma3-sg2-story` during Stage 0 (`LORE-MOD-RESEARCHER`).
+
+- **`Scouted -> Verified` Hard Gate:** Rough Season pitches in `docs/SEASON-1-BIBLE.md` or `docs/BACKLOG.md` may cite `Scouted` Workshop candidates that pass paper checks, but no Episode may lock `docs/episodes/epXX-*.md` or begin Stage 2 **Dialogue Graph** authoring until all required mods reach `Verified` status in `arma3-sg2-mod` (tested in Eden Editor alongside `CBA_A3` and the Stargate Workshop mod).
+- **Tiered Health Guardrails:** Scripted AI, creature, or behavior mods must show maintenance within the last 24 months (or confirmed stability on current Arma 3 2.18+); pure static terrains or architecture props may be older only when confirmed error-free. All mods must be publicly available on Steam Workshop (no required paid Creator DLCs unless explicitly approved, and zero hidden ACE3 or `CBA_A3` conflicts).
+- **Modpack Split:** Players subscribe to one shared **Season Core Modpack** across the Season and a disposable **Episode Add-On Modpack** per mission (unsubscribable after completion to reclaim disk space, with modular sub-packs preferred over sprawling total conversions and download footprint stated in the Episode brief).

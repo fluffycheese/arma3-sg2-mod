@@ -10,9 +10,9 @@ The **Stargate SG-2** project spans three repositories operating on branch `dev`
 
 | Repository | Local Path | Boundary & Data Direction |
 |---|---|---|
-| **`arma3-sg2-story`** | `/home/stevej/git/arma3-sg2-story` | **Authoritative Upstream Writers' Room (Read-Only).** Owns `CONTEXT.md`, `docs/adr/`, `docs/CHARACTER-BIBLE.md`, `docs/SEASON-1-BIBLE.md`, `docs/episodes/*.md`, TypeScript **Dialogue Graphs**, and exported **Episode Manifests** (`dist/episodes/epXX-manifest.json`). |
-| **`arma3-sg2-mod`** | `/home/stevej/git/arma3-sg2-mod` | **Arma 3 Compiler, Runtime & Spatial Maps (This Repo).** Pulls `CONTEXT.md`, ADRs, and **Episode Manifests** read-only; compiles `.sqf`, `.hpp`, `description.ext`, `CfgSounds`, and cached `.ogg` assets against Eden **Thin Spatial Maps** (`src/episodes/epXX/mission.sqm`). |
-| **`arma3-sg2-portal`** | `/home/stevej/git/arma3-sg2-portal` | **Cloudflare Pages Showcase Portal (Read-Only Sibling).** Mirrors `CONTEXT.md` and `docs/adr/*.md` byte-for-byte with dual-mode Astro views (`https://sg-2-4go.pages.dev`). |
+| **`arma3-sg2-story`** | `../arma3-sg2-story` | **Authoritative Upstream Writers' Room (Read-Only).** Owns `CONTEXT.md`, `docs/adr/`, `docs/CHARACTER-BIBLE.md`, `docs/SEASON-1-BIBLE.md`, `docs/episodes/*.md`, TypeScript **Dialogue Graphs**, and exported **Episode Manifests** (`dist/episodes/epXX-manifest.json`). |
+| **`arma3-sg2-mod`** | `.` | **Arma 3 Compiler, Runtime & Spatial Maps (This Repo).** Pulls `CONTEXT.md`, ADRs, and **Episode Manifests** read-only; compiles `.sqf`, `.hpp`, `description.ext`, `CfgSounds`, and cached `.ogg` assets against Eden **Thin Spatial Maps** (`src/episodes/epXX/mission.sqm`). |
+| **`arma3-sg2-portal`** | `../arma3-sg2-portal` | **Cloudflare Pages Showcase Portal (Read-Only Sibling).** Mirrors `CONTEXT.md` and `docs/adr/*.md` byte-for-byte with dual-mode Astro views (`https://sg-2-4go.pages.dev`). |
 
 ### Strict Cross-Repo Rule
 - Agents inside `arma3-sg2-mod` MUST **NEVER** modify, write to, or commit files inside `../arma3-sg2-story` or `../arma3-sg2-portal`.
@@ -30,7 +30,7 @@ The **Stargate SG-2** project spans three repositories operating on branch `dev`
    - Stepping into `trig_gate_transit_*` teleports **SG-2** to the off-world DHD perimeter on the same terrain without a loading screen, returning via DHD + **GDO** Iris authentication.
 3. **Staged Episode State & Outbound Gate Transit Exception (`ADR-0003`)**:
    - Mid-Episode flags stage transiently in `missionNamespace` (`sg2_staged_<flagId>`) so save/reload checkpoints never corrupt cross-episode progression.
-   - Off-world Episodes (`ep01..ep06`) commit staged flags to `profileNamespace` (**Season Dossier**, `sg2_dossier_season1`) via `SG2_fnc_commitSeasonDossier` only at **Episode Debrief** after return **Gate Transit**.
+   - Off-world Episodes (`ep01..ep10`) commit staged flags to `profileNamespace` (**Season Dossier**, `sg2_dossier_season1`) via `SG2_fnc_commitSeasonDossier` only at **Episode Debrief** after return **Gate Transit**.
    - Because `ep00` ("Prologue: The Second Chance") takes place exclusively inside the **SGC Hub**, its `commitTrigger` (`"outbound_gate_transit"`) flushes staged `flag_ep0_*` choices to `profileNamespace` when SG-2 enters `trig_gate_transit_abydos`, and Episode 1 exposes the **Recap Selector** (`IDD 5300`) for standalone launches.
 4. **TypeScript Compiler & SHA-256 OpenAI TTS Cache (`ADR-0004`)**:
    - `src/compiler/` compiles read-only `../arma3-sg2-story/dist/episodes/epXX-manifest.json` files into disposable `build/missions/epXX.<map>/` folders (**Cattle, Not Pets**: never hand-patch `build/`).

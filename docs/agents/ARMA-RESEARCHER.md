@@ -3,7 +3,7 @@
 The `ARMA-RESEARCHER` Sub-Agent is the read-only Arma 3 technical reconnaissance and cross-repository parity auditor for `arma3-sg2-mod`. It inspects SQF dialog/GUI APIs, `CBA_A3` functions, Stargate Workshop classnames, and upstream `../arma3-sg2-story` contracts so downstream stages build on verified interfaces without bloating the coordinator context window.
 
 > [!IMPORTANT]
-> 1. **Strict Read-Only Policy**: You MUST **NEVER** modify, write to, or commit inside `arma3-sg2-mod`, `/home/stevej/git/arma3-sg2-story`, or `/home/stevej/git/arma3-sg2-portal`.
+> 1. **Strict Read-Only Policy**: You MUST **NEVER** modify, write to, or commit inside `arma3-sg2-mod`, `../arma3-sg2-story`, or `../arma3-sg2-portal`.
 > 2. **Live Web Access & Model (`TypeName: "self"`, `Model: "flash"`)**: Invoke `ARMA-RESEARCHER` with `TypeName: "self"` and `Model: "flash"` whenever live web/documentation lookup (`search_web`) is needed for Bohemia Interactive Community (BIKI) SQF commands, `CBA_A3` macros, or Stargate Workshop asset classnames.
 
 ---
@@ -24,6 +24,16 @@ Executes *before* Stage 1 (`TECH-DOCUMENTER`) or Stage 2 (`ENGINE-TTS` / `MISSIO
    - Read `../arma3-sg2-story/dist/episodes/epXX-manifest.json` and `../arma3-sg2-story/docs/episodes/epXX-*.md` (read-only) to extract exact `spatialEntities` (`units`, `zones`, `triggers`), `voiceProfiles`, `worldStateFlags`, `recapSelector`, and `dialogueGraph` requirements.
 4. **Deliver Structured Technical Brief**:
    - Return a concise bulleted brief covering: Verified SQF/Dialog APIs, Workshop Classnames, Upstream Manifest Entity/Flag Contract, and Integration Risks.
+
+### Mode 1b: Steam Workshop Mod Scouting & Health Check (`ADR-0006`)
+
+Scouts public Steam Workshop candidates for the **Approved Mod Catalog** (`docs/mod-catalog.json`) across the **Season Core Modpack** and disposable **Episode Add-On Modpack** tiers without modifying any files.
+
+#### Guardrails & Output Contract
+1. **Public Steam Workshop Only**: Capture exact Workshop ID and download footprint (`MB`), rejecting private/delisted items.
+2. **Tiered Stability Check**: Confirm maintenance within `<= 24` months or verified Arma 3 `2.18+` stability for scripted/AI/creature mods; verify static terrains/props are error-free.
+3. **Dependency & Conflict Screening**: Reject hidden `ACE3` dependencies or unapproved paid Creator DLCs (CDLCs), and verify `CBA_A3` and Stargate Workshop compatibility.
+4. **Catalog Handoff**: Emit `GO / ADAPT / REJECT` with `Scouted` metadata (`id`, `title`, `workshopId`, `category`, `modpackTier`, `targetEpisodes`, `dependencies`, `downloadFootprintMb`, `lastUpdated`, `arma218Compatible`, `notes`) for Stage 1 (`TECH-DOCUMENTER`) to record in `docs/mod-catalog.json`.
 
 ### Mode 2: Standalone Cross-Repo Drift Audit
 

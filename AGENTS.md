@@ -11,9 +11,9 @@ This repository consumes validated **Episode Manifests** (`../arma3-sg2-story/di
 We operate under five non-negotiable rules:
 
 ### 1. Upstream `../arma3-sg2-story` & Sibling `../arma3-sg2-portal` Are Strictly Read-Only
-- `/home/stevej/git/arma3-sg2-story` is the authoritative upstream Writers' Room for [`CONTEXT.md`](CONTEXT.md), [`docs/adr/*.md`](docs/adr/), and exported **Episode Manifests**.
+- `../arma3-sg2-story` is the authoritative upstream Writers' Room for [`CONTEXT.md`](CONTEXT.md), [`docs/adr/*.md`](docs/adr/), and exported **Episode Manifests**.
 - Agents in `arma3-sg2-mod` MUST **NEVER** modify, write to, or commit inside `../arma3-sg2-story` or `../arma3-sg2-portal`.
-- [`CONTEXT.md`](CONTEXT.md) and [`docs/adr/`](docs/adr/) (`0001..0005-*.md`) MUST mirror `../arma3-sg2-story` byte-for-byte via one-way pull sync.
+- [`CONTEXT.md`](CONTEXT.md) and [`docs/adr/`](docs/adr/) (`0001..0007-*.md`) MUST mirror `../arma3-sg2-story` byte-for-byte via one-way pull sync.
 
 ### 2. KISS & Cattle, Not Pets
 - Compiled `.sqf`, `.hpp`, `description.ext`, and `CfgSounds` outputs under `build/` are disposable build artifacts.
@@ -24,11 +24,11 @@ We operate under five non-negotiable rules:
 - Multi-line SQF logic inside `mission.sqm` `init` attributes is strictly forbidden.
 
 ### 4. Staged Episode State & Safe TTS Budgeting
-- Transient mission choices stage in `missionNamespace` (`sg2_staged_<flagId>`) and commit to the `profileNamespace` **Season Dossier** (`sg2_dossier_season1`) only at **Episode Debrief** for off-world Episodes (`ep01..ep06`) or upon outbound **Gate Transit** (`trig_gate_transit_abydos`) for the `ep00` **SGC Hub** Prologue ([`ADR-0003`](docs/adr/0003-staged-episode-state-and-debrief-commit.md)).
-- OpenAI TTS synthesis caches `.ogg` assets by SHA-256 of `voiceProfile|lineText|toneInstruction` and defaults to `--text-only` zero-token build mode unless TTS synthesis is explicitly requested ([`ADR-0004`](docs/adr/0004-typescript-dialogue-compiler-and-cached-openai-tts.md)).
+- Transient mission choices stage in `missionNamespace` (`sg2_staged_<flagId>`) and commit to the `profileNamespace` **Season Dossier** (`sg2_dossier_season1`) only at **Episode Debrief** for off-world Episodes (`ep01..ep10`) or upon outbound **Gate Transit** (`trig_gate_transit_abydos`) for the `ep00` **SGC Hub** Prologue ([`ADR-0003`](docs/adr/0003-staged-episode-state-and-debrief-commit.md)).
+- OpenAI TTS synthesis caches `.ogg` assets by SHA-256 of `voiceProfile|lineText|toneInstruction` (plus `|${audioEffect}` when non-`'none'` per [`ADR-0007`](docs/adr/0007-provider-agnostic-voice-design-and-alternate-pov-manifest.md)) and defaults to `--text-only` zero-token build mode unless TTS synthesis is explicitly requested ([`ADR-0004`](docs/adr/0004-typescript-dialogue-compiler-and-cached-openai-tts.md)).
 
 ### 5. Canonical Terminology, Strict `.yaml` Extensions & Zero Em-Dashes
-- Stick strictly to the 25 canonical terms defined in [`CONTEXT.md`](CONTEXT.md) (avoiding deprecated synonyms under `_Avoid_`).
+- Stick strictly to the 30 canonical terms defined in [`CONTEXT.md`](CONTEXT.md) (avoiding deprecated synonyms under `_Avoid_`).
 - Always use `.yaml` (never `.yml`) for any YAML configuration files.
 - Never use em-dashes (Unicode U+2014 or HTML em-dash entity) anywhere in UI labels, code comments, SQF strings, documentation, or commit messages (use colons `:`, spaced hyphens ` - `, middots ` · `, commas, or parentheses instead).
 
@@ -105,6 +105,7 @@ We operate under five non-negotiable rules:
 | Artifact | Purpose | Owner Stage |
 |---|---|---|
 | [`CONTEXT.md`](CONTEXT.md) & [`docs/adr/*.md`](docs/adr/) | Byte-for-byte mirror of upstream glossary & ADRs | Stage 1 (`TECH-DOCUMENTER`) |
+| [`docs/mod-catalog.json`](docs/mod-catalog.json) | **Approved Mod Catalog** (scouted by Stage 0, owned by Stage 1, validated by Stage 3) | Stage 1 (`TECH-DOCUMENTER`) |
 | `docs/episodes/epXX-wiring.md` | Bounded (`<= 220` lines) technical Episode wiring spec | Stage 1 (`TECH-DOCUMENTER`) |
 | `src/compiler/`, `src/runtime/`, `src/tts/` | TypeScript compiler, 2D GUI `.hpp`/SQF runtime & TTS cache | Stage 2a (`ENGINE-TTS`) |
 | `scripts/audit-gates.mjs`, `tests/` | Deterministic build/gate validator & unit tests | Stage 2a (`ENGINE-TTS`) |
