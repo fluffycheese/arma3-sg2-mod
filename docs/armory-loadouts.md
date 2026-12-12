@@ -20,6 +20,17 @@ All recurring **SG-2** loadouts, **SGC Research Unlocks**, and **SGC Hub** inter
 - **Single-Episode Planet Terrains**: Subscribed per **Episode** and safely unsubscribed afterward without breaking the **Season Dossier**, starting with `ep01` **Great Dunes** (`2649072767` by Jakerod, 7.6 km pure sand dunes).
 - **Planet Props & Local Factions**: Manually placed sandstone, pyramid, and quarry ruin props plus **Abydonian desert robes** (Kasuf, villagers, and Talia's quarry intro with Dr. Jackson's jacket) for `ep01`, and Episode-specific creatures or historical packs (`ep03`, `ep04`, `ep05`, `ep08` arctic terrain only).
 
+### Verified Baseline Mod Mapping
+
+| Catalog ID | Mod Title (Workshop ID) | Tier | Armory & Mission Role |
+|---|---|---|---|
+| `cba_a3` | **CBA_A3** (`450814997`) | `season_core` | Baseline framework required across the **Season Core Modpack** on Arma 3 2.18+. |
+| `stargate_workshop_core` | **Stargate ARMA Beta** (`1100647027`) | `season_core` | Covers flat SGC blue on-base BDUs, Stargates/DHDs/Iris/ramps/consoles, P90s, and Jaffa/Goa'uld assets. |
+| `sgc_identities_female_heads` | **MH Female Heads** (`3840043520`) | `season_core` | Covers **Dr. Fraiser**, ambient female **SGC Hub** NPCs, and `ep06` **Guest Detachment**. |
+| `sgc_identities_female_base` | **Female Base** (`3512123477`) | `season_core` | Covers **Talia**'s character model and replaceable head plus Earth formal dress and casual jeans/jacket. |
+| `sgc_uniforms_base_and_tactical` + `sgc_uniforms_tryk_fix` + `sgc_uniforms_us_equipment_abbott` | **Tryk's Multi-play Uniforms Pack 0.9.4b** (`684872545`) + **TRYK Multiplay-Uniform Fix** (`741196544`) + **US Equipment Pack by Abb0tt** (`2285031150`) | `season_core` | Cover Temperate OD Green, Desert Recon, Arctic Cold-Weather, Black Ops Stealth, civilian formal suits, casual wear, and USAF OD/tan coveralls/vests/caps (ballistic armor restored by TRYK Fix; duplicate `779520435` omitted). |
+| `ep01_terrain_abydos_great_dunes` | **Great Dunes (Abydos Terrain)** (`2649072767`) | `episode_addon` | Disposable `ep01` **Episode Add-On Modpack** terrain for **Abydos** (safely unsubscribed after `ep01`). |
+
 ---
 
 ## 2. The 7 Squad-Wide Deployment Kits
