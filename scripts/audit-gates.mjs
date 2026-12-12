@@ -11,6 +11,7 @@ import {
   collectManifestLines,
   computeTtsCacheKey,
   loadEpisodeManifest,
+  validateWorkshopDependenciesAgainstCatalog,
 } from '../src/compiler/manifest-loader.ts';
 import {
   compileEpisodeToFiles,
@@ -136,13 +137,45 @@ if (!fs.existsSync(ep00WiringPath)) {
   }
 }
 
-if (fs.existsSync(path.join(ROOT_DIR, 'TEMP-HANDOFF.md'))) {
-  addViolation(
-    'Gate 1',
-    'Temporary Handoff Cleanup',
-    'TEMP-HANDOFF.md',
-    'Remove TEMP-HANDOFF.md after syncing changes into HANDOFF.md',
-  );
+for (const bannedHandoff of ['HANDOFF.md', 'TEMP-HANDOFF.md']) {
+  if (fs.existsSync(path.join(ROOT_DIR, bannedHandoff))) {
+    addViolation(
+      'Gate 1',
+      'Ephemeral Handoff Cleanup',
+      bannedHandoff,
+      `Remove ephemeral ${bannedHandoff} from repo root (throwaway handoff files are banned)`,
+    );
+  }
+}
+
+const EPHEMERAL_HANDOFF_REF_RE =
+  /(?:TEMP-HANDOFF\.md|DOWNSTREAM-HANDOFF\.md|story-sync-handoff\.md|\bHANDOFF\.md\b|docs\/handoffs\/)/i;
+const permanentDocFiles = ['README.md', 'AGENTS.md', 'CONTEXT.md', 'docs/BACKLOG.md'].map(
+  (docRel) => path.join(ROOT_DIR, docRel),
+);
+for (const docSubdir of ['docs/adr', 'docs/agents', 'docs/episodes']) {
+  const dirAbs = path.join(ROOT_DIR, docSubdir);
+  if (fs.existsSync(dirAbs)) {
+    for (const entry of fs.readdirSync(dirAbs).filter((f) => f.endsWith('.md')).sort()) {
+      permanentDocFiles.push(path.join(dirAbs, entry));
+    }
+  }
+}
+for (const docPath of permanentDocFiles) {
+  if (!fs.existsSync(docPath)) continue;
+  const docRel = rel(docPath);
+  const lines = fs.readFileSync(docPath, 'utf8').split('\n');
+  lines.forEach((lineText, idx) => {
+    if (EPHEMERAL_HANDOFF_REF_RE.test(lineText)) {
+      addViolation(
+        'Gate 1',
+        'No Ephemeral Handoff References',
+        docRel,
+        'Permanent documentation must not reference throwaway handoff files or docs/handoffs/',
+        idx + 1,
+      );
+    }
+  });
 }
 
 for (const file of allRepoFiles) {
@@ -214,12 +247,12 @@ if (!fs.existsSync(localContextPath)) {
 } else {
   const localContext = fs.readFileSync(localContextPath, 'utf8');
   const termCount = [...localContext.matchAll(/^\*\*([^*]+)\*\*:/gm)].length;
-  if (termCount < 30) {
+  if (termCount < 31) {
     addViolation(
       'Gate 2',
       'Canonical Glossary Completeness',
       'CONTEXT.md',
-      `Expected >= 30 canonical **Term**: headings, found ${termCount}`,
+      `Expected >= 31 canonical **Term**: headings, found ${termCount}`,
     );
   }
   if (!fs.existsSync(upstreamContextPath)) {
@@ -251,7 +284,7 @@ const upstreamAdrs = fs.existsSync(upstreamAdrDir)
   ? fs.readdirSync(upstreamAdrDir).filter((f) => f.endsWith('.md')).sort()
   : [];
 
-for (const prefix of ['0001-', '0002-', '0003-', '0004-', '0005-', '0006-', '0007-']) {
+for (const prefix of ['0001-', '0002-', '0003-', '0004-', '0005-', '0006-', '0007-', '0008-']) {
   if (!localAdrs.some((f) => f.startsWith(prefix))) {
     addViolation('Gate 2', 'Required ADRs', 'docs/adr/', `Missing ADR starting with "${prefix}"`);
   }
@@ -717,6 +750,13 @@ if (!fs.existsSync(modCatalogPath)) {
           );
         }
       });
+
+      if (ep00Manifest) {
+        const depErrors = validateWorkshopDependenciesAgainstCatalog(ep00Manifest, catalog);
+        for (const err of depErrors) {
+          addViolation('Gate 3', 'ADR-0006 Workshop Dependency Parity', modCatalogRel, err);
+        }
+      }
     }
   }
 }
