@@ -16,7 +16,7 @@
    - `scripts/audit-gates.mjs`, `tests/`, and `package.json`
 2. **Files You Must NOT Touch**:
    - Never modify `../arma3-sg2-story` or `../arma3-sg2-portal`.
-   - Never modify `CONTEXT.md`, `docs/adr/*.md`, `docs/episodes/*.md`, `docs/agents/*.md`, `README.md`, `HANDOFF.md`, or `src/episodes/epXX/mission.sqm`.
+   - Never modify `CONTEXT.md`, `docs/adr/*.md`, `docs/episodes/*.md`, `docs/agents/*.md`, `README.md`, or `src/episodes/epXX/mission.sqm`.
    - Never hand-patch generated artifacts under `build/missions/`; fix `src/compiler/` or `src/runtime/` and run `npm run build`.
 
 ---
