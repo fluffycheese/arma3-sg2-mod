@@ -46,3 +46,5 @@
    - `npm run build` MUST run in `--text-only` mode by default, emitting valid `CfgSounds` / subtitle runtime hooks without requiring `OPENAI_API_KEY` or spending tokens; require explicit `npm run tts:sync` for live synthesis.
 3. **Code & Copy Hygiene**:
    - Verify bracket/quote balance on every generated `.sqf` and `.hpp`, use `.yaml` (never `.yml`), insert zero em-dashes anywhere, and run `npm run check` (`npm run build && npm run audit:gates && npm test`) before reporting completion.
+4. **Per-File Commit & Push (`dev`)**:
+   - After completing Stage 2a verification (`npm run check`), verify `git branch --show-current` is `dev`, commit each created/modified/deleted file individually (`git add <file> && git commit -m "..."`) with a clear descriptive message (zero em-dashes), and run `git push origin dev` automatically (never touching `../arma3-sg2-story` or `../arma3-sg2-portal`).
