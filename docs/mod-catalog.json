@@ -14,10 +14,10 @@
     {
       "id": "cba_a3",
       "title": "CBA_A3",
-      "workshopId": null,
+      "workshopId": "450814997",
       "category": "utility",
       "modpackTier": "season_core",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep00",
         "ep01",
@@ -34,16 +34,16 @@
       "dependencies": [],
       "downloadFootprintMb": null,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Baseline Community Base Addons framework required across the Season Core Modpack. Pending Stage 0 Workshop ID and Arma 3 2.18+ verification."
+      "arma218Compatible": true,
+      "notes": "Verified baseline Community Base Addons framework required across the Season Core Modpack on Arma 3 2.18+."
     },
     {
       "id": "stargate_workshop_core",
-      "title": "Stargate Workshop Core Mod",
-      "workshopId": null,
+      "title": "Stargate ARMA Beta",
+      "workshopId": "1100647027",
       "category": "faction",
       "modpackTier": "season_core",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep00",
         "ep01",
@@ -62,16 +62,125 @@
       ],
       "downloadFootprintMb": null,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Core Stargate Workshop package providing placeable 3D SGC Hub Gate Room, Control Room, and Briefing Room structures plus Stargate rings, DHDs, Iris props, and Jaffa/Goa'uld assets. Pending Stage 0 scouting and Eden Editor test."
+      "arma218Compatible": true,
+      "notes": "Verified in Eden; confirmed includes flat SGC blue on-base BDUs, placeable Milky Way/Pegasus Stargates, DHDs, Iris, Gate Room ramp, consoles, P90s, and Jaffa/Goa'uld assets."
     },
     {
       "id": "sgc_identities_female_heads",
-      "title": "SGC Female Heads & Identity Continuity Pack",
-      "workshopId": null,
+      "title": "MH Female Heads",
+      "workshopId": "3840043520",
       "category": "utility",
       "modpackTier": "season_core",
-      "status": "scouted",
+      "status": "verified",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": true,
+      "notes": "Verified in Eden for Dr. Fraiser, ambient SGC NPCs, and ep06 Guest Detachment."
+    },
+    {
+      "id": "sgc_identities_female_base",
+      "title": "Female Base",
+      "workshopId": "3512123477",
+      "category": "utility",
+      "modpackTier": "season_core",
+      "status": "verified",
+      "targetEpisodes": [
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": true,
+      "notes": "Verified in Eden for Talia's character model and replaceable head, plus Earth formal dress and casual jeans/jacket."
+    },
+    {
+      "id": "sgc_uniforms_base_and_tactical",
+      "title": "Tryk's Multi-play Uniforms Pack 0.9.4b",
+      "workshopId": "684872545",
+      "category": "faction",
+      "modpackTier": "season_core",
+      "status": "verified",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": true,
+      "notes": "Verified in Eden (paired with sgc_uniforms_tryk_fix 741196544; duplicate re-upload 779520435 omitted to save ~650 MB). Covers Temperate OD Green, Desert Recon, Arctic Cold-Weather, Black Ops Stealth, vests, headgear, packs, civilian formal suits, and casual wear."
+    },
+    {
+      "id": "sgc_uniforms_tryk_fix",
+      "title": "TRYK Multiplay-Uniform Fix",
+      "workshopId": "741196544",
+      "category": "utility",
+      "modpackTier": "season_core",
+      "status": "verified",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "sgc_uniforms_base_and_tactical"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": true,
+      "notes": "Verified in Eden; restores ballistic armor values to TRYK vests (684872545)."
+    },
+    {
+      "id": "sgc_uniforms_us_equipment_abbott",
+      "title": "US Equipment Pack by Abb0tt",
+      "workshopId": "2285031150",
+      "category": "faction",
+      "modpackTier": "season_core",
+      "status": "verified",
       "targetEpisodes": [
         "ep00",
         "ep01",
@@ -88,36 +197,8 @@
       "dependencies": [],
       "downloadFootprintMb": null,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Lightweight female head/face identity pack compatible with standard modular Arma 3 and Workshop uniforms for Portrait-to-3D continuity across Talia, Dr. Fraiser, and ep06 Guest Detachment. Pending Stage 0 scouting."
-    },
-    {
-      "id": "sgc_uniforms_base_and_tactical",
-      "title": "SG-2 Base, Tactical & Arctic Deployment Uniforms",
-      "workshopId": null,
-      "category": "faction",
-      "modpackTier": "season_core",
-      "status": "scouted",
-      "targetEpisodes": [
-        "ep00",
-        "ep01",
-        "ep02",
-        "ep03",
-        "ep04",
-        "ep05",
-        "ep06",
-        "ep07",
-        "ep08",
-        "ep09",
-        "ep10"
-      ],
-      "dependencies": [
-        "cba_a3"
-      ],
-      "downloadFootprintMb": null,
-      "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Priority 1+2 base and tactical Deployment Kit uniforms, vests, headgear, and packs (On-Base Blue, Temperate Dark Flat Green, Desert Recon, Black Ops Stealth, and Arctic Cold-Weather moved from ep08 for Armory safety), plus Fraiser lab coat, Hammond USAF Service Dress, and populated SGC Hub ambient NPC attire."
+      "arma218Compatible": true,
+      "notes": "Verified in Eden; USAF OD/tan coveralls, vests, and caps for SGC base crew and tactical loadouts."
     },
     {
       "id": "sgc_uniforms_dress_formal_casual",
@@ -171,7 +252,7 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Compact SG-1 weapons palette inside the ~1 to 2 GB Season Core wardrobe/weapons ceiling: P90, MP5, M9, C4 demolition charges, M4A1/M16A2/G36 mid/long-range rifles, M249 SAW for Boone, and a marksman rifle option."
+      "notes": "Compact SG-1 weapons palette inside the ~1 to 2 GB Season Core wardrobe/weapons ceiling: P90, MP5, M9, C4 demolition charges, M4A1/M16A2/G36 mid/long-range rifles, M249 SAW for Boone, and a marksman rifle option. Shortlisted candidate: SMA (699630614), pending Eden verification."
     },
     {
       "id": "sgc_hub_interior_props",
@@ -205,15 +286,15 @@
       "workshopId": "2649072767",
       "category": "terrain",
       "modpackTier": "episode_addon",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep01"
       ],
       "dependencies": [],
       "downloadFootprintMb": null,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Jakerod's 7.6 km pure sand-dune terrain candidate for Episode 1 (Abydos) with zero heavy dependencies; pending Eden Editor verification and static terrain load check."
+      "arma218Compatible": true,
+      "notes": "Verified in Eden on Arma 3 2.18+; Jakerod's 7.6 km pure sand-dune terrain for Episode 1 (Abydos) with zero heavy dependencies."
     },
     {
       "id": "ep01_abydonian_civilians",
@@ -231,7 +312,7 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Disposable Episode 1 wardrobe candidate providing Abydonian desert robes and headscarves for Kasuf, villagers, and Talia's quarry intro (plus Dr. Jackson's jacket)."
+      "notes": "Disposable Episode 1 wardrobe candidate providing Abydonian desert robes and headscarves for Kasuf, villagers, and Talia's quarry intro (plus Dr. Jackson's jacket). Shortlisted candidates: Iraqi/Syrian Style Civilians (931560748) + RDS Civilian Pack (635286663), pending Eden verification."
     },
     {
       "id": "ep01_abydos_ruins_props",
@@ -247,7 +328,7 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Compact desert sandstone, pyramid, and quarry ruin structures for manual Eden placement on Great Dunes if not already covered by Stargate Workshop core and vanilla assets."
+      "notes": "Compact desert sandstone, pyramid, and quarry ruin structures for manual Eden placement on Great Dunes if not already covered by Stargate Workshop core and vanilla assets. Shortlisted candidate: JBAD (520618345), pending Eden verification."
     },
     {
       "id": "ep02_terrain_temperate",
