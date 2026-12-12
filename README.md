@@ -34,7 +34,9 @@ arma3-sg2-mod/
 ├── docs/
 │   ├── adr/                         # Byte-for-byte mirror of ../arma3-sg2-story/docs/adr/
 │   ├── agents/                      # Bounded stage guides (<= 140 lines, <= 10,240 bytes)
-│   └── episodes/ep00-wiring.md      # Technical Episode 0 wiring spec (<= 220 lines)
+│   ├── episodes/ep00-wiring.md      # Technical Episode 0 wiring spec (<= 220 lines)
+│   ├── handoffs/story-sync-handoff.md # Temporary upstream story-sync handoff (remove post-sync)
+│   └── BACKLOG.md                   # Deferred feature backlog & /grill-with-docs brainstorm log
 ├── src/
 │   ├── compiler/                    # TypeScript manifest-to-SQF/HPP compiler
 │   ├── runtime/                     # 2D Portrait Dialogue GUI, Recap Selector & Season Dossier SQF
@@ -52,6 +54,8 @@ arma3-sg2-mod/
 - [`CONTEXT.md`](CONTEXT.md): Canonical 25-term ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
 - [`AGENTS.md`](AGENTS.md): Core compiler rules, 5-stage pipeline, worker model discipline, and git workflow (`CLAUDE.md` and `GEMINI.md` symlink here).
 - [`HANDOFF.md`](HANDOFF.md): Permanent operational and architectural runbook for `arma3-sg2-mod`.
+- [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist (`B-001`..`B-003`).
+- [`docs/handoffs/story-sync-handoff.md`](docs/handoffs/story-sync-handoff.md): Temporary upstream handoff staging proposed `CONTEXT.md` terms, `ADR-0006`/`ADR-0007`, and manifest contract updates for `arma3-sg2-story` post-sync reconciliation.
 - [`docs/episodes/ep00-wiring.md`](docs/episodes/ep00-wiring.md): Episode 0 ("Prologue: The Second Chance") technical wiring specification, `IDD 5200` / `IDD 5300` mapping, and `mission.sqm` entity ID table.
 - [`docs/agents/ARMA-RESEARCHER.md`](docs/agents/ARMA-RESEARCHER.md), [`docs/agents/TECH-DOCUMENTER.md`](docs/agents/TECH-DOCUMENTER.md), [`docs/agents/ENGINE-TTS.md`](docs/agents/ENGINE-TTS.md), [`docs/agents/MISSION-INTEGRATOR.md`](docs/agents/MISSION-INTEGRATOR.md), [`docs/agents/TECH-VALIDATOR.md`](docs/agents/TECH-VALIDATOR.md): Bounded stage guides (`<= 140` lines, `<= 10,240` bytes).
 - Architectural Decision Records ([`docs/adr/`](docs/adr/), byte-for-byte mirror of upstream):

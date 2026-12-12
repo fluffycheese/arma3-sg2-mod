@@ -110,6 +110,9 @@ We operate under five non-negotiable rules:
 | `scripts/audit-gates.mjs`, `tests/` | Deterministic build/gate validator & unit tests | Stage 2a (`ENGINE-TTS`) |
 | `src/episodes/epXX/mission.sqm` | **Thin Spatial Map** with 1:1 manifest entity IDs | Stage 2b (`MISSION-INTEGRATOR`) |
 | `build/missions/epXX.<map>/` | Disposable compiled `.sqf`, `.hpp`, `description.ext` & `.ogg` | Generated (`npm run build`) |
+| [`docs/BACKLOG.md`](docs/BACKLOG.md) | Deferred feature backlog, brainstorm log & `/grill-with-docs` session checklist | Stage 1 (`TECH-DOCUMENTER`) |
+
+> **Backlog Discipline**: Agents MUST consult [`docs/BACKLOG.md`](docs/BACKLOG.md) at the start and end of every `/grill-with-docs` or `/plan` session to surface relevant deferred items and park out-of-scope ideas immediately.
 
 ---
 
