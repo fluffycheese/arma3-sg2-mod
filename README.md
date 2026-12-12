@@ -17,7 +17,7 @@ Downstream Arma 3 TypeScript-to-SQF mission compiler, 2D **Portrait Dialogue** G
 ## Sub-Agent Pipeline
 
 1. **Stage 0 (`ARMA-RESEARCHER`)**: Read-only recon of Arma 3 SQF/GUI APIs, `CBA_A3`, Stargate Workshop classnames, upstream `epXX-manifest.json` contracts, and cross-repo drift (`docs/agents/ARMA-RESEARCHER.md`).
-2. **Stage 1 (`TECH-DOCUMENTER`)**: Syncs `CONTEXT.md` and `docs/adr/` byte-for-byte from `../arma3-sg2-story` and maintains `docs/episodes/epXX-wiring.md`, `README.md`, `HANDOFF.md`, `AGENTS.md`, and stage guides (`docs/agents/TECH-DOCUMENTER.md`).
+2. **Stage 1 (`TECH-DOCUMENTER`)**: Syncs `CONTEXT.md` and `docs/adr/` byte-for-byte from `../arma3-sg2-story` and maintains `docs/episodes/epXX-wiring.md`, `README.md`, `AGENTS.md`, and stage guides (`docs/agents/TECH-DOCUMENTER.md`).
 3. **Stage 2a (`ENGINE-TTS`)**: Owns `src/compiler/`, `src/runtime/`, `src/tts/`, `scripts/audit-gates.mjs`, and `tests/` (`docs/agents/ENGINE-TTS.md`).
 4. **Stage 2b (`MISSION-INTEGRATOR`)**: Wires Eden **Thin Spatial Maps** (`src/episodes/epXX/mission.sqm`) with 1:1 manifest entity ID parity and zero inline multi-line SQF (`docs/agents/MISSION-INTEGRATOR.md`).
 5. **Stage 3 (`TECH-VALIDATOR`)**: Runs `npm run build && npm run audit:gates && npm test` and signs off across Gates 1-4 (`docs/agents/TECH-VALIDATOR.md`).
@@ -30,12 +30,10 @@ Downstream Arma 3 TypeScript-to-SQF mission compiler, 2D **Portrait Dialogue** G
 arma3-sg2-mod/
 ├── CONTEXT.md                       # Byte-for-byte mirror of ../arma3-sg2-story/CONTEXT.md
 ├── AGENTS.md                        # Core compiler/runtime rules (CLAUDE.md & GEMINI.md symlink here)
-├── HANDOFF.md                       # Permanent operational & architecture runbook
 ├── docs/
 │   ├── adr/                         # Byte-for-byte mirror of ../arma3-sg2-story/docs/adr/
 │   ├── agents/                      # Bounded stage guides (<= 140 lines, <= 10,240 bytes)
 │   ├── episodes/ep00-wiring.md      # Technical Episode 0 wiring spec (<= 220 lines)
-│   ├── handoffs/story-sync-handoff.md # Remaining upstream delta handoff (remove post-sync)
 │   ├── mod-catalog.json             # Approved Mod Catalog (Scouted -> Verified Workshop registry)
 │   └── BACKLOG.md                   # Deferred feature backlog & /grill-with-docs brainstorm log
 ├── src/
@@ -52,12 +50,10 @@ arma3-sg2-mod/
 
 ## Key Documents
 
-- [`CONTEXT.md`](CONTEXT.md): Canonical 30-term ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
+- [`CONTEXT.md`](CONTEXT.md): Canonical 31-term ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
 - [`AGENTS.md`](AGENTS.md): Core compiler rules, 5-stage pipeline, worker model discipline, and git workflow (`CLAUDE.md` and `GEMINI.md` symlink here).
-- [`HANDOFF.md`](HANDOFF.md): Permanent operational and architectural runbook for `arma3-sg2-mod`.
 - [`docs/mod-catalog.json`](docs/mod-catalog.json): **Approved Mod Catalog** tracking Season 1 **Season Core Modpack** and **Episode Add-On Modpack** Workshop candidates from `scouted` to `verified` (`ADR-0006`).
 - [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist (`B-001`..`B-003`).
-- [`docs/handoffs/story-sync-handoff.md`](docs/handoffs/story-sync-handoff.md): Remaining upstream delta handoff staging `ADR-0005` relative paths, `ADR-0006` Armory/@SG2_Core additions, and proposed **Media Asset Vault** / `ADR-0008` for `arma3-sg2-story` reconciliation.
 - [`docs/episodes/ep00-wiring.md`](docs/episodes/ep00-wiring.md): Episode 0 ("Prologue: The Second Chance") technical wiring specification, `IDD 5200` / `IDD 5300` mapping, and `mission.sqm` entity ID table.
 - [`docs/agents/ARMA-RESEARCHER.md`](docs/agents/ARMA-RESEARCHER.md), [`docs/agents/TECH-DOCUMENTER.md`](docs/agents/TECH-DOCUMENTER.md), [`docs/agents/ENGINE-TTS.md`](docs/agents/ENGINE-TTS.md), [`docs/agents/MISSION-INTEGRATOR.md`](docs/agents/MISSION-INTEGRATOR.md), [`docs/agents/TECH-VALIDATOR.md`](docs/agents/TECH-VALIDATOR.md): Bounded stage guides (`<= 140` lines, `<= 10,240` bytes).
 - Architectural Decision Records ([`docs/adr/`](docs/adr/), byte-for-byte mirror of upstream):
@@ -68,12 +64,11 @@ arma3-sg2-mod/
   - [`0005-three-repo-architecture-story-mod-and-portal.md`](docs/adr/0005-three-repo-architecture-story-mod-and-portal.md)
   - [`0006-approved-mod-catalog-and-episode-addon-modpacks.md`](docs/adr/0006-approved-mod-catalog-and-episode-addon-modpacks.md)
   - [`0007-provider-agnostic-voice-design-and-alternate-pov-manifest.md`](docs/adr/0007-provider-agnostic-voice-design-and-alternate-pov-manifest.md)
+  - [`0008-external-media-asset-vault-and-hybrid-voice-overrides.md`](docs/adr/0008-external-media-asset-vault-and-hybrid-voice-overrides.md)
 
 ---
 
 ## Build, TTS Synthesis & Quality Gate Commands
-
-Once the TypeScript toolchain (`package.json`) is initialized in Stage 2a:
 
 ```bash
 # Compile upstream epXX-manifest.json into disposable build/missions/ (--text-only default, zero tokens)
