@@ -25,7 +25,7 @@ This document captures deferred feature ideas, core mod polish items, and archit
 ## 2. Packaging, Media Asset Vault & Voice Pipeline (Pending Upstream Story Sync)
 
 ### `B-002` · Dual-Target Build (`Season Core Modpack` `@SG2_Core` + Lean Episode `.pbo` Missions) & Catalog Safety
-- **Status**: Planned (`ADR-0006` synced; awaiting minor `ADR-0006` amendment for `@SG2_Core` / Armory safety and `workshopDependencies` manifest fields)
+- **Status**: Unblocked / Ready (`ADR-0006` amended and `workshopDependencies` schema + Gate 3 catalog cross-validation synced)
 - **Target Slice**: Core Mod Packaging & Steam Workshop Release Pipeline
 - **Context & Design**:
   - Refactor `src/compiler/build-episodes.ts` to emit two targets matching `ADR-0006` canonical terms:
@@ -34,8 +34,13 @@ This document captures deferred feature ideas, core mod polish items, and archit
   - Enforce at build/gate validation time against [`docs/mod-catalog.json`](mod-catalog.json) (`armoryMustUseSeasonCoreOnly: true`) that **SGC Research Unlocks** and recurring **SG-2** loadouts only reference vanilla Arma 3 or **Season Core Modpack** assets, never disposable **Episode Add-On Modpack** mods, so players can safely unsubscribe from past Episodes without breaking their **Season Dossier**.
 
 ### `B-003` · Cloudflare R2 Media Asset Vault Sync (`npm run assets:sync`) & Hybrid Ogg Vorbis Voice Pipeline
-- **Status**: Planned (`ADR-0007` synced; awaiting proposed `ADR-0008` and SHA-256 `assetLock` / `curatedAudioSha256` manifest schema)
+- **Status**: Unblocked / Ready (`ADR-0008` synced and `assetLock` / `curatedAudioSha256` manifest schema validated)
 - **Target Slice**: Media Pipeline & Multi-PC Asset Sync
 - **Context & Design**:
-  - Store binary media assets (character design sheets, portraits, Episode backdrops, pre-recorded voice audio) in a shared Cloudflare R2 **Media Asset Vault** bucket (within the 10 GB / $0 egress always-free tier, consumed by both `arma3-sg2-mod` and `arma3-sg2-portal`), pinned via a SHA-256 `assetLock` in Git and hydrated into a gitignored local cache via `npm run assets:sync` while keeping `--text-only` / offline stub tests credential-free.
+  - Store binary media assets (character design sheets, portraits, Episode backdrops, pre-recorded voice audio) in a private Cloudflare R2 **Media Asset Vault** bucket (`sg2-media-vault`, within the 10 GB / $0 egress always-free tier, consumed by both `arma3-sg2-mod` and `arma3-sg2-portal`), pinned via a SHA-256 `assetLock` in Git.
+  - Implement a 3-tier asset lookup across all branches (`dev`, `staging`, `main`):
+    1. Gitignored local `.sg2-vault/` checked first for instant local iteration outside disposable `build/`.
+    2. Private Cloudflare R2 bucket `sg2-media-vault` fetched on cache miss via `npm run assets:sync` using repo-local `.env` credentials (`CLOUDFLARE_ACCOUNT_ID` + bucket-scoped `CLOUDFLARE_API_TOKEN`, refusing global Wrangler OAuth fallback to prevent cross-account mistakes; no `wrangler.toml` in `arma3-sg2-mod`).
+    3. Credential-free offline `--text-only` stubs when neither `.sg2-vault/` nor R2 credentials are present.
+  - Migrate the 7 interim `src/runtime/portraits/*.jpg` placeholders into the **Media Asset Vault** with deterministic 512x512 offline JPEG stub generation so Git becomes 100% pure text and code.
   - Extend `src/tts/synthesize-tts.ts` for `ADR-0007` provider-agnostic `VoiceProfileSpec` + `audioEffect` DSP (`|${audioEffect}` cache-key suffix when non-`'none'`) and hybrid voice production (zero-token stubs or API synthesis during drafting + drop-in `curatedAudioSha256` specialist voice overrides), transcoded to Arma-native **Ogg Vorbis** `.ogg` (fixing the current `response_format: 'opus'` mismatch).
