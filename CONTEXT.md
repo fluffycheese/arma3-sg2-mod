@@ -53,11 +53,11 @@ The declarative, statically validated tree of Portrait Dialogue nodes, player ch
 _Avoid_: Raw SQF script, conversation file, stringtable
 
 **Voice Profile**:
-The persistent vocal identity, tone, and delivery persona assigned to a character for automated voice line synthesis across Portrait Dialogues.
+The persistent, provider-agnostic vocal identity, accent, cadence, likeness-safe actor design prompt, and optional audio effect tags assigned to a character for automated voice line synthesis across Portrait Dialogues.
 _Avoid_: Audio preset, TTS prompt, sound config
 
 **Specialist Interjection**:
-A conditional branch in a Portrait Dialogue that unlocks when a specific SG-2 squadmate is conscious and nearby, bringing their portrait into the conversation to apply their domain expertise.
+A conditional branch in a Portrait Dialogue that unlocks when a specific SG-2 or Guest Detachment squadmate is conscious and nearby, bringing their portrait into the conversation to apply their domain expertise.
 _Avoid_: Skill check, stat roll, companion perk
 
 **Incapacitated**:
@@ -103,3 +103,23 @@ _Avoid_: Story export, JSON dump, script bundle
 **Thin Spatial Map**:
 The 3D mission placement layout defining terrain coordinates, markers, and named entity identifiers for an Episode without embedded multi-line game logic.
 _Avoid_: Fat mission file, inline editor scripts
+
+**Approved Mod Catalog**:
+The `arma3-sg2-mod`-owned registry of Steam Workshop mods verified against tiered stability and compatibility guardrails, tracking candidates from `Scouted` (paper-checked in `arma3-sg2-story` for rough pitches) to `Verified` (tested in-game in `arma3-sg2-mod`, required before locking storyboards or Dialogue Graphs).
+_Avoid_: Mod list, workshop sheet, asset dump
+
+**Season Core Modpack**:
+The shared baseline of Steam Workshop mods (`CBA_A3`, Stargate mod, core terrains and factions) subscribed for the duration of a Season.
+_Avoid_: Base pack, master modlist
+
+**Episode Add-On Modpack**:
+The disposable per-Episode Steam Workshop mod preset subscribed for a single Episode and safely unsubscribed afterward to reclaim disk space.
+_Avoid_: Optional mods, temp pack
+
+**Culture Voice Guide**:
+A reusable specification in `docs/VOICE-BIBLE.md` defining regional dialect roots, cadence, formality, and phonetic pronunciation rules for a canon or newly invented off-world culture so recurring and one-off NPCs sound consistent across Seasons.
+_Avoid_: Race prompt, accent note
+
+**Guest Detachment**:
+A temporary mission squad led by an alternate playable protagonist (capped at one Alternate-POV Episode per Season, such as Talia leading an all-female SGC squad in the Hathor pursuit) that uses the same Specialist Interjection and Brute-Force Fallback mechanics as SG-2.
+_Avoid_: B-team, cameo squad, temp party

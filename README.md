@@ -8,9 +8,9 @@ Downstream Arma 3 TypeScript-to-SQF mission compiler, 2D **Portrait Dialogue** G
 
 | Repository | Local Path | Role |
 |---|---|---|
-| **`arma3-sg2-story`** | `/home/stevej/git/arma3-sg2-story` | **Authoritative Upstream Writers' Room (Read-Only).** Owns `CONTEXT.md`, `docs/adr/`, `CHARACTER-BIBLE.md`, `SEASON-1-BIBLE.md`, TypeScript **Dialogue Graphs**, and exported `epXX-manifest.json` contracts. |
-| **`arma3-sg2-mod`** | `/home/stevej/git/arma3-sg2-mod` | **This Repository (Arma 3 Compiler & Runtime).** Pulls `CONTEXT.md`, ADRs, and **Episode Manifests** read-only; compiles `.sqf`/`.hpp`/`CfgSounds` scripts and SHA-256 cached `.ogg` audio wired to Eden **Thin Spatial Maps**. |
-| **`arma3-sg2-portal`** | `/home/stevej/git/arma3-sg2-portal` | **Downstream Showcase Portal (Read-Only Sibling).** Mirrors `CONTEXT.md` and `docs/adr/` byte-for-byte with dual-mode Astro views (`Story & Player Pitch` vs. `Technical & Mod Architecture`). |
+| **`arma3-sg2-story`** | `../arma3-sg2-story` | **Authoritative Upstream Writers' Room (Read-Only).** Owns `CONTEXT.md`, `docs/adr/`, `CHARACTER-BIBLE.md`, `SEASON-1-BIBLE.md`, TypeScript **Dialogue Graphs**, and exported `epXX-manifest.json` contracts. |
+| **`arma3-sg2-mod`** | `.` | **This Repository (Arma 3 Compiler & Runtime).** Pulls `CONTEXT.md`, ADRs, and **Episode Manifests** read-only; compiles `.sqf`/`.hpp`/`CfgSounds` scripts and SHA-256 cached `.ogg` audio wired to Eden **Thin Spatial Maps**. |
+| **`arma3-sg2-portal`** | `../arma3-sg2-portal` | **Downstream Showcase Portal (Read-Only Sibling).** Mirrors `CONTEXT.md` and `docs/adr/` byte-for-byte with dual-mode Astro views (`Story & Player Pitch` vs. `Technical & Mod Architecture`). |
 
 ---
 
@@ -35,7 +35,8 @@ arma3-sg2-mod/
 │   ├── adr/                         # Byte-for-byte mirror of ../arma3-sg2-story/docs/adr/
 │   ├── agents/                      # Bounded stage guides (<= 140 lines, <= 10,240 bytes)
 │   ├── episodes/ep00-wiring.md      # Technical Episode 0 wiring spec (<= 220 lines)
-│   ├── handoffs/story-sync-handoff.md # Temporary upstream story-sync handoff (remove post-sync)
+│   ├── handoffs/story-sync-handoff.md # Remaining upstream delta handoff (remove post-sync)
+│   ├── mod-catalog.json             # Approved Mod Catalog (Scouted -> Verified Workshop registry)
 │   └── BACKLOG.md                   # Deferred feature backlog & /grill-with-docs brainstorm log
 ├── src/
 │   ├── compiler/                    # TypeScript manifest-to-SQF/HPP compiler
@@ -51,11 +52,12 @@ arma3-sg2-mod/
 
 ## Key Documents
 
-- [`CONTEXT.md`](CONTEXT.md): Canonical 25-term ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
+- [`CONTEXT.md`](CONTEXT.md): Canonical 30-term ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
 - [`AGENTS.md`](AGENTS.md): Core compiler rules, 5-stage pipeline, worker model discipline, and git workflow (`CLAUDE.md` and `GEMINI.md` symlink here).
 - [`HANDOFF.md`](HANDOFF.md): Permanent operational and architectural runbook for `arma3-sg2-mod`.
+- [`docs/mod-catalog.json`](docs/mod-catalog.json): **Approved Mod Catalog** tracking Season 1 **Season Core Modpack** and **Episode Add-On Modpack** Workshop candidates from `scouted` to `verified` (`ADR-0006`).
 - [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist (`B-001`..`B-003`).
-- [`docs/handoffs/story-sync-handoff.md`](docs/handoffs/story-sync-handoff.md): Temporary upstream handoff staging proposed `CONTEXT.md` terms, `ADR-0006`/`ADR-0007`, and manifest contract updates for `arma3-sg2-story` post-sync reconciliation.
+- [`docs/handoffs/story-sync-handoff.md`](docs/handoffs/story-sync-handoff.md): Remaining upstream delta handoff staging `ADR-0005` relative paths, `ADR-0006` Armory/@SG2_Core additions, and proposed **Media Asset Vault** / `ADR-0008` for `arma3-sg2-story` reconciliation.
 - [`docs/episodes/ep00-wiring.md`](docs/episodes/ep00-wiring.md): Episode 0 ("Prologue: The Second Chance") technical wiring specification, `IDD 5200` / `IDD 5300` mapping, and `mission.sqm` entity ID table.
 - [`docs/agents/ARMA-RESEARCHER.md`](docs/agents/ARMA-RESEARCHER.md), [`docs/agents/TECH-DOCUMENTER.md`](docs/agents/TECH-DOCUMENTER.md), [`docs/agents/ENGINE-TTS.md`](docs/agents/ENGINE-TTS.md), [`docs/agents/MISSION-INTEGRATOR.md`](docs/agents/MISSION-INTEGRATOR.md), [`docs/agents/TECH-VALIDATOR.md`](docs/agents/TECH-VALIDATOR.md): Bounded stage guides (`<= 140` lines, `<= 10,240` bytes).
 - Architectural Decision Records ([`docs/adr/`](docs/adr/), byte-for-byte mirror of upstream):
@@ -64,6 +66,8 @@ arma3-sg2-mod/
   - [`0003-staged-episode-state-and-debrief-commit.md`](docs/adr/0003-staged-episode-state-and-debrief-commit.md)
   - [`0004-typescript-dialogue-compiler-and-cached-openai-tts.md`](docs/adr/0004-typescript-dialogue-compiler-and-cached-openai-tts.md)
   - [`0005-three-repo-architecture-story-mod-and-portal.md`](docs/adr/0005-three-repo-architecture-story-mod-and-portal.md)
+  - [`0006-approved-mod-catalog-and-episode-addon-modpacks.md`](docs/adr/0006-approved-mod-catalog-and-episode-addon-modpacks.md)
+  - [`0007-provider-agnostic-voice-design-and-alternate-pov-manifest.md`](docs/adr/0007-provider-agnostic-voice-design-and-alternate-pov-manifest.md)
 
 ---
 

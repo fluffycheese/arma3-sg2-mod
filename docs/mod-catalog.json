@@ -1,0 +1,171 @@
+{
+  "schemaVersion": "1.0.0",
+  "guardrails": {
+    "armaVersionBaseline": "2.18+",
+    "scriptedModMaxAgeMonths": 24,
+    "publicWorkshopOnly": true,
+    "allowUnapprovedPaidCdlc": false,
+    "forbiddenHiddenDependencies": [
+      "ACE3"
+    ],
+    "armoryMustUseSeasonCoreOnly": true
+  },
+  "mods": [
+    {
+      "id": "cba_a3",
+      "title": "CBA_A3",
+      "workshopId": null,
+      "category": "utility",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Baseline Community Base Addons framework required across the Season Core Modpack. Pending Stage 0 Workshop ID and Arma 3 2.18+ verification."
+    },
+    {
+      "id": "stargate_workshop_core",
+      "title": "Stargate Workshop Core Mod",
+      "workshopId": null,
+      "category": "faction",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Core Stargate Workshop package providing 3D SGC Hub structures, Stargate rings, DHDs, Iris props, and Jaffa/Goa'uld assets. Pending Stage 0 scouting and Eden Editor test."
+    },
+    {
+      "id": "terrain_desert_core",
+      "title": "Desert Terrain (Season Core)",
+      "workshopId": null,
+      "category": "terrain",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep01"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Static desert terrain candidate for Abydos (Episode 1) in the Season Core Modpack. Must pass error-free static terrain check and avoid hidden ACE3/CDLC requirements."
+    },
+    {
+      "id": "terrain_temperate_core",
+      "title": "Temperate Terrain (Season Core)",
+      "workshopId": null,
+      "category": "terrain",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep02"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Static temperate terrain candidate for Episode 2 in the Season Core Modpack. Pending Stage 0 Workshop scouting and Eden load check."
+    },
+    {
+      "id": "terrain_rainforest_core",
+      "title": "Rainforest Terrain (Season Core)",
+      "workshopId": null,
+      "category": "terrain",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep05"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Static rainforest terrain candidate for Episode 5 in the Season Core Modpack. Pending Stage 0 Workshop scouting and error-free terrain verification."
+    },
+    {
+      "id": "ep03_infected_creatures",
+      "title": "Episode 3 Infected / Zombie Creatures & Models",
+      "workshopId": null,
+      "category": "creature",
+      "modpackTier": "episode_addon",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep03"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Disposable Episode Add-On Modpack candidate for Episode 3 scripted/creature units. Must show <= 24-month maintenance or confirmed Arma 3 2.18+ stability with zero hidden ACE3 deps."
+    },
+    {
+      "id": "ep04_medieval_1400ad",
+      "title": "Episode 4 1400AD Medieval Pack",
+      "workshopId": null,
+      "category": "faction",
+      "modpackTier": "episode_addon",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep04"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Disposable Episode Add-On Modpack candidate for Episode 4 medieval faction gear and units. Must never be referenced by SGC Research Unlocks or recurring SG-2 loadouts."
+    },
+    {
+      "id": "ep08_arctic_terrain_gear",
+      "title": "Episode 8 Arctic Terrain & Winter Gear",
+      "workshopId": null,
+      "category": "terrain",
+      "modpackTier": "episode_addon",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep08"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Disposable Episode Add-On Modpack candidate for Episode 8 arctic terrain and winter gear. Unsubscribable after Episode 8 completion without breaking Season Dossier."
+    }
+  ]
+}

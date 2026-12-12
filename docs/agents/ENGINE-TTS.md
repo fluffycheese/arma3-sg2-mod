@@ -29,17 +29,19 @@
    - Implement **Portrait Dialogue** on `IDD 5200` (`IDC 5201` portrait `.paa`, `IDC 5202` speaker header, `IDC 5203` dialogue body, `IDC 5204` specialist telemetry bar, `IDC 5210..5215` choice buttons) and **Recap Selector** on `IDD 5300`.
 3. **Staged Episode State & Commit Rule (`ADR-0003`)**:
    - Stage flags transiently in `missionNamespace` (`sg2_staged_<flagId>`) during mission play.
-   - Commit to `profileNamespace` **Season Dossier** (`sg2_dossier_season1` + `saveProfileNamespace`) strictly via `SG2_fnc_commitSeasonDossier` at **Episode Debrief** (`ep01..ep06`) or outbound **Gate Transit** (`ep00`, `trig_gate_transit_abydos`).
-4. **Specialist Interjections & Brute-Force Fallbacks**:
+   - Commit to `profileNamespace` **Season Dossier** (`sg2_dossier_season1` + `saveProfileNamespace`) strictly via `SG2_fnc_commitSeasonDossier` at **Episode Debrief** (`ep01..ep10`) or outbound **Gate Transit** (`ep00`, `trig_gate_transit_abydos`).
+4. **Specialist Interjections, Brute-Force Fallbacks & Alternate-POV (`ADR-0007`)**:
+   - Honor `protagonistUnitId` (default `sg2_mercer`) and generalized `SpecialistId` (any unit declared in `spatialEntities.units`) for **Guest Detachment** Episodes.
    - Evaluate `requiresConsciousNearby` at runtime using Arma consciousness (`lifeState` != `"INCAPACITATED"` / `alive`) and squad proximity; disable/hide gated buttons when unavailable while always exposing the **Brute-Force Fallback** option.
 
 ---
 
-## 3. OpenAI TTS Cache & Hygiene Rules (`ADR-0004`)
+## 3. Provider-Agnostic TTS Cache & Hygiene Rules (`ADR-0004` & `ADR-0007`)
 
-1. **Deterministic SHA-256 Cache Key**:
-   - Compute `sha256("${voiceProfile}|${lineText}|${toneInstruction}")` matching upstream `ttsCacheKey`.
-   - Cache synthesized audio by hash (e.g. `cache/tts/<sha256>.ogg`) so unchanged lines never re-burn OpenAI audio tokens.
+1. **Deterministic SHA-256 Cache Key & `audioEffect` Extension**:
+   - Consume provider-agnostic `VoiceProfileSpec` (`castingTier`, `cultureVoiceId`, acoustic descriptors, likeness-safe `actorPrompt`, optional `openaiVoice` adapter hint).
+   - Compute `sha256("${voiceProfile}|${lineText}|${toneInstruction}")` when `audioEffect` is omitted or `'none'`, appending `|${audioEffect}` only when non-`'none'`, matching upstream `ttsCacheKey`.
+   - Cache synthesized audio by hash (e.g. `cache/tts/<sha256>.ogg`) so unchanged lines never re-burn TTS audio tokens.
 2. **Default Zero-Token `--text-only` Mode**:
    - `npm run build` MUST run in `--text-only` mode by default, emitting valid `CfgSounds` / subtitle runtime hooks without requiring `OPENAI_API_KEY` or spending tokens; require explicit `npm run tts:sync` for live synthesis.
 3. **Code & Copy Hygiene**:
