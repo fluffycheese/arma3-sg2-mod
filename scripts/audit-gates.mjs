@@ -380,11 +380,10 @@ if (ep00Manifest) {
       }
     }
 
-    // Verify runtime UI, function, and portrait copies match src/runtime/ byte-for-byte
+    // Verify runtime UI and function copies match src/runtime/ byte-for-byte
     for (const [srcSubdir, buildSubdir, ext] of [
       ['src/runtime/ui', 'ui', '.hpp'],
       ['src/runtime/functions', 'functions', '.sqf'],
-      ['src/runtime/portraits', 'portraits', '.jpg'],
     ]) {
       const srcDir = path.join(ROOT_DIR, srcSubdir);
       const destDir = path.join(missionBuildDir, buildSubdir);
@@ -413,30 +412,70 @@ if (ep00Manifest) {
       }
     }
 
-    // Verify 512x512 baseline JPEG portraits in src/runtime/portraits and build output
+    // Enforce zero committed binary media files under src/ (ADR-0008 Media Asset Vault)
+    const FORBIDDEN_SRC_BINARY_EXTS = new Set([
+      '.jpg',
+      '.jpeg',
+      '.png',
+      '.paa',
+      '.ogg',
+      '.wav',
+      '.mp3',
+      '.flac',
+    ]);
+    for (const srcFile of walkFiles(path.join(ROOT_DIR, 'src'))) {
+      const r = rel(srcFile);
+      const ext = path.extname(r).toLowerCase();
+      if (FORBIDDEN_SRC_BINARY_EXTS.has(ext)) {
+        addViolation(
+          'Gate 3',
+          'Zero Committed Binary Media in src/',
+          r,
+          `Binary media file (${ext}) must live in .sg2-vault/ or R2 Media Asset Vault, never under src/`,
+        );
+      }
+    }
+
+    // Enforce Arma-native Ogg Vorbis transcoding in src/tts/synthesize-tts.ts (never opus)
+    const synthTtsRel = 'src/tts/synthesize-tts.ts';
+    const synthTtsPath = path.join(ROOT_DIR, synthTtsRel);
+    if (fs.existsSync(synthTtsPath)) {
+      const synthTtsSource = fs.readFileSync(synthTtsPath, 'utf8');
+      if (/response_format\s*:\s*['"]opus['"]/.test(synthTtsSource)) {
+        addViolation(
+          'Gate 3',
+          'Arma-Native Ogg Vorbis Transcoding',
+          synthTtsRel,
+          'synthesize-tts.ts must request wav and transcode to Arma-native Ogg Vorbis (never opus)',
+        );
+      }
+    }
+
+    // Verify 512x512 baseline JPEG portraits in build/missions/ep00.sgc_hub/portraits/
     const requiredPortraits = new Set([
       ...Object.values(ep00Manifest.dialogueGraph.nodes).map((n) => n.portraitId),
+      'portrait_mercer',
+      'portrait_sterling',
+      'portrait_hale',
       'portrait_boone',
       'portrait_talia',
+      'portrait_hammond',
+      'portrait_fraiser',
     ]);
     for (const portraitId of [...requiredPortraits].sort()) {
-      for (const [scopeLabel, jpgRel] of [
-        ['runtime source', `src/runtime/portraits/${portraitId}.jpg`],
-        ['mission build', `${missionBuildRel}/portraits/${portraitId}.jpg`],
-      ]) {
-        const jpgAbs = path.join(ROOT_DIR, jpgRel);
-        if (!fs.existsSync(jpgAbs)) {
-          addViolation(
-            'Gate 3',
-            'Portrait Asset Parity',
-            jpgRel,
-            `Missing ${scopeLabel} 512x512 baseline JPEG for "${portraitId}"`,
-          );
-        } else {
-          const jpegErrors = validateBaselineJpeg512(fs.readFileSync(jpgAbs), jpgRel);
-          for (const err of jpegErrors) {
-            addViolation('Gate 3', 'Baseline 512x512 JPEG Validity', jpgRel, err);
-          }
+      const jpgRel = `${missionBuildRel}/portraits/${portraitId}.jpg`;
+      const jpgAbs = path.join(ROOT_DIR, jpgRel);
+      if (!fs.existsSync(jpgAbs)) {
+        addViolation(
+          'Gate 3',
+          'Portrait Asset Parity',
+          jpgRel,
+          `Missing mission build 512x512 baseline JPEG for "${portraitId}"`,
+        );
+      } else {
+        const jpegErrors = validateBaselineJpeg512(fs.readFileSync(jpgAbs), jpgRel);
+        for (const err of jpegErrors) {
+          addViolation('Gate 3', 'Baseline 512x512 JPEG Validity', jpgRel, err);
         }
       }
     }
