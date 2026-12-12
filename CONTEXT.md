@@ -127,3 +127,11 @@ _Avoid_: B-team, cameo squad, temp party
 **Media Asset Vault**:
 The external shared store holding approved character design references, portraits, Episode backdrops, and pre-recorded voice acting addressed by content hash so repositories remain pure text and code.
 _Avoid_: Repo binaries, asset folder, media dump
+
+**Visual Profile**:
+The persistent, likeness-safe physical appearance, signature silhouette, and composable wardrobe-kit specification assigned to a character for consistent 2D portraits, Episode backdrops, and motion keyframes.
+_Avoid_: Art prompt, character sheet, image preset
+
+**Culture Visual Guide**:
+A reusable visual specification in `docs/ART-BIBLE.md` defining uniform cuts, faction armor, textiles, weapons, insignia, and lighting palettes for a canon or original off-world culture so worlds and recurring characters remain visually cohesive across Seasons.
+_Avoid_: Mood board, faction style note, camo list
