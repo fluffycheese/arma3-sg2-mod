@@ -20,6 +20,7 @@ import {
   validateSqfBracketBalance,
 } from '../src/compiler/sqf-codegen.ts';
 import {
+  createPortraitStubJpeg512,
   inspectJpegMarkers,
   validateBaselineJpeg512,
 } from '../src/compiler/jpeg-validator.ts';
@@ -95,18 +96,24 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
       const missionDir = path.join(tmpBase, 'ep00.sgc_hub');
       let fetchCalls = 0;
 
-      const mockFetch = (async (url: string | URL | Request) => {
+      const mockFetch = (async (url: string | URL | Request, init?: RequestInit) => {
         fetchCalls += 1;
         assert.equal(String(url), 'https://api.openai.com/v1/audio/speech');
-        const oggPayload = Buffer.from('OggS\x00\x02MOCK_LIVE_AUDIO', 'binary');
-        return new Response(oggPayload, { status: 200 });
+        const payload = JSON.parse(String(init?.body ?? '{}')) as { response_format?: string };
+        assert.equal(payload.response_format, 'wav');
+        const wavPayload = Buffer.from('RIFF\x00\x00\x00\x00WAVEfmt ', 'binary');
+        return new Response(wavPayload, { status: 200 });
       }) as typeof fetch;
+
+      const mockTranscode = (input: Buffer) =>
+        Buffer.concat([Buffer.from('OggS\x00\x02\x01vorbis', 'binary'), input]);
 
       const liveRun = await syncEpisodeTtsAssets(manifest, missionDir, {
         textOnly: false,
         apiKey: 'sk-test-key',
         cacheDir,
         fetchImpl: mockFetch,
+        transcodeImpl: mockTranscode,
       });
       assert.equal(liveRun.textOnly, false);
       assert.equal(liveRun.liveSynthesized, 37);
@@ -118,6 +125,7 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
         apiKey: 'sk-test-key',
         cacheDir,
         fetchImpl: mockFetch,
+        transcodeImpl: mockTranscode,
       });
       assert.equal(repeatLiveRun.liveSynthesized, 0);
       assert.equal(repeatLiveRun.cacheHits, 37);
@@ -221,21 +229,44 @@ describe('512x512 Baseline JPEG portraits and buildEpisode packaging', () => {
     'portrait_fraiser.jpg',
   ];
 
-  it('verifies all 7 portraits in src/runtime/portraits/ are valid 512x512 baseline JPEGs', () => {
+  it('generates deterministic, distinct 512x512 baseline SOF0 JPEGs and keeps zero binary media in src/runtime', () => {
+    const seenHashes = new Set<string>();
     for (const fileName of EXPECTED_PORTRAITS) {
-      const fullPath = path.join(ROOT_DIR, 'src/runtime/portraits', fileName);
-      assert.ok(fs.existsSync(fullPath), `Missing portrait ${fileName}`);
-      const buf = fs.readFileSync(fullPath);
+      const portraitId = path.basename(fileName, '.jpg');
+      const buf = createPortraitStubJpeg512(portraitId);
+      const repeatBuf = createPortraitStubJpeg512(portraitId);
+      assert.deepEqual(buf, repeatBuf, `${portraitId} stub must be deterministic`);
       assert.equal(buf[0], 0xff);
       assert.equal(buf[1], 0xd8);
       assert.equal(buf[2], 0xff);
+      assert.equal(buf[buf.length - 2], 0xff);
+      assert.equal(buf[buf.length - 1], 0xd9);
+
       const info = inspectJpegMarkers(buf, fileName);
       assert.equal(info.valid, true, `${fileName} errors: ${info.errors.join('; ')}`);
       assert.equal(info.hasSof0, true);
       assert.equal(info.hasSof2, false);
       assert.equal(info.width, 512);
       assert.equal(info.height, 512);
+      seenHashes.add(createHash('sha256').update(buf).digest('hex'));
     }
+    assert.equal(seenHashes.size, EXPECTED_PORTRAITS.length);
+
+    const binaryExts = new Set(['.jpg', '.jpeg', '.png', '.paa', '.ogg', '.wav', '.mp3', '.flac']);
+    const foundBinary: string[] = [];
+    const scanRuntime = (dir: string): void => {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          scanRuntime(full);
+        } else if (entry.isFile() && binaryExts.has(path.extname(entry.name).toLowerCase())) {
+          foundBinary.push(path.relative(ROOT_DIR, full));
+        }
+      }
+    };
+    scanRuntime(path.join(ROOT_DIR, 'src/runtime'));
+    assert.deepEqual(foundBinary, []);
   });
 
   it('rejects progressive (0xFFC2) and non-512x512 JPEG headers', () => {
@@ -277,6 +308,8 @@ describe('512x512 Baseline JPEG portraits and buildEpisode packaging', () => {
       assert.equal(summary.lineCount, 37);
       assert.ok(summary.runtimeFilesCopied.includes('functions/fn_sgcHub.sqf'));
       assert.equal(summary.portraitsCopied.length, 7);
+      assert.equal(summary.portraitsFromVault, 0);
+      assert.equal(summary.portraitsStubbed, 7);
       for (const fileName of EXPECTED_PORTRAITS) {
         assert.ok(summary.portraitsCopied.includes(`portraits/${fileName}`));
         const builtJpg = path.join(summary.missionBuildDir, 'portraits', fileName);
@@ -561,7 +594,7 @@ describe('ADR-0007 provider-agnostic voice design, audioEffect keys & Alternate-
           instructions: string;
         };
         seenPayloads.push({ voice: body.voice, instructions: body.instructions });
-        return new Response(Buffer.from('OggS\x00\x02MOCK_LIVE_AUDIO', 'binary'), { status: 200 });
+        return new Response(Buffer.from('RIFF\x00\x00\x00\x00WAVEfmt ', 'binary'), { status: 200 });
       }) as typeof fetch;
 
       await assert.rejects(
@@ -570,6 +603,8 @@ describe('ADR-0007 provider-agnostic voice design, audioEffect keys & Alternate-
           apiKey: 'sk-test-key',
           cacheDir: path.join(tmpBase, 'tts-live-missing-voice'),
           fetchImpl: mockFetch,
+          transcodeImpl: (input) =>
+            Buffer.concat([Buffer.from('OggS\x00\x02\x01vorbis', 'binary'), input]),
         }),
         /openaiVoice/,
       );
