@@ -13,7 +13,7 @@ We operate under five non-negotiable rules:
 ### 1. Upstream `../arma3-sg2-story` & Sibling `../arma3-sg2-portal` Are Strictly Read-Only
 - `../arma3-sg2-story` is the authoritative upstream Writers' Room for [`CONTEXT.md`](CONTEXT.md), [`docs/adr/*.md`](docs/adr/), and exported **Episode Manifests**.
 - Agents in `arma3-sg2-mod` MUST **NEVER** modify, write to, or commit inside `../arma3-sg2-story` or `../arma3-sg2-portal`.
-- [`CONTEXT.md`](CONTEXT.md) and [`docs/adr/`](docs/adr/) (`0001..0007-*.md`) MUST mirror `../arma3-sg2-story` byte-for-byte via one-way pull sync.
+- [`CONTEXT.md`](CONTEXT.md) and [`docs/adr/`](docs/adr/) (`0001..0008-*.md`) MUST mirror `../arma3-sg2-story` byte-for-byte via one-way pull sync.
 
 ### 2. KISS & Cattle, Not Pets
 - Compiled `.sqf`, `.hpp`, `description.ext`, and `CfgSounds` outputs under `build/` are disposable build artifacts.
@@ -28,7 +28,7 @@ We operate under five non-negotiable rules:
 - OpenAI TTS synthesis caches `.ogg` assets by SHA-256 of `voiceProfile|lineText|toneInstruction` (plus `|${audioEffect}` when non-`'none'` per [`ADR-0007`](docs/adr/0007-provider-agnostic-voice-design-and-alternate-pov-manifest.md)) and defaults to `--text-only` zero-token build mode unless TTS synthesis is explicitly requested ([`ADR-0004`](docs/adr/0004-typescript-dialogue-compiler-and-cached-openai-tts.md)).
 
 ### 5. Canonical Terminology, Strict `.yaml` Extensions & Zero Em-Dashes
-- Stick strictly to the 30 canonical terms defined in [`CONTEXT.md`](CONTEXT.md) (avoiding deprecated synonyms under `_Avoid_`).
+- Stick strictly to the 31 canonical terms defined in [`CONTEXT.md`](CONTEXT.md) (avoiding deprecated synonyms under `_Avoid_`).
 - Always use `.yaml` (never `.yml`) for any YAML configuration files.
 - Never use em-dashes (Unicode U+2014 or HTML em-dash entity) anywhere in UI labels, code comments, SQF strings, documentation, or commit messages (use colons `:`, spaced hyphens ` - `, middots ` · `, commas, or parentheses instead).
 
@@ -46,7 +46,7 @@ We operate under five non-negotiable rules:
    - **Mode 1 (Arma & Upstream Recon)**: Inspects Arma 3 SQF GUI/dialog APIs, `CBA_A3` functions, Stargate Workshop classnames (`CfgVehicles`, `CfgWeapons`, 3D **SGC Hub**, DHD, Iris), and upstream `../arma3-sg2-story/dist/episodes/epXX-manifest.json`. Uses `TypeName: "self"` (`Model: "flash"`) when live lookup is needed.
    - **Mode 2 (Cross-Repo Drift Audit)**: Runs standalone read-only parity checks across `../arma3-sg2-story`, `arma3-sg2-mod`, and `../arma3-sg2-portal`.
 1. **Stage 1: Tech Documenter Sub-Agent ([`docs/agents/TECH-DOCUMENTER.md`](docs/agents/TECH-DOCUMENTER.md))**:
-   - Owns [`CONTEXT.md`](CONTEXT.md), [`docs/adr/*.md`](docs/adr/), `docs/episodes/epXX-wiring.md` (`<= 220` lines), [`README.md`](README.md), [`HANDOFF.md`](HANDOFF.md), [`AGENTS.md`](AGENTS.md), and `docs/agents/*.md` (`<= 140` lines, `<= 10,240` bytes).
+   - Owns [`CONTEXT.md`](CONTEXT.md), [`docs/adr/*.md`](docs/adr/), `docs/episodes/epXX-wiring.md` (`<= 220` lines), [`README.md`](README.md), [`AGENTS.md`](AGENTS.md), and `docs/agents/*.md` (`<= 140` lines, `<= 10,240` bytes).
    - Executes **FIRST** whenever domain terms, ADRs, Episode wiring specs, or guides change.
 2. **Stage 2a: Engine & TTS Sub-Agent ([`docs/agents/ENGINE-TTS.md`](docs/agents/ENGINE-TTS.md))**:
    - Owns `src/compiler/`, `src/runtime/`, `src/tts/`, `scripts/audit-gates.mjs`, `tests/`, and `package.json`.
@@ -100,6 +100,7 @@ We operate under five non-negotiable rules:
 3. **Never Put Multi-Line SQF Logic Inside `mission.sqm`**: Keep `mission.sqm` strictly as a **Thin Spatial Map** with named identifiers and marker/trigger coordinates only.
 4. **Never Commit Staged Flags Mid-Mission**: Stage `sg2_staged_*` variables in `missionNamespace` and flush to `profileNamespace` **Season Dossier** solely at **Episode Debrief** (or outbound **Gate Transit** for `ep00`).
 5. **No `.yml` Extensions, Unbudgeted TTS Calls, or Em-Dashes**: Always use `.yaml`, default to `--text-only` builds when TTS audio is not needed, and never insert em-dashes anywhere.
+6. **Never Reference Throwaway Handoff Files in Permanent Docs**: Throwaway handoff files MUST NEVER be referenced in permanent docs (`README.md`, `AGENTS.md`, `CONTEXT.md`, ADRs, agent guides, or wiring specs) and must be deleted once actioned.
 
 ---
 
