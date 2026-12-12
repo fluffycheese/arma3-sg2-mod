@@ -53,3 +53,4 @@ When acting as the `TECH-DOCUMENTER` Sub-Agent in `arma3-sg2-mod`, you are the c
 1. **Root Symlinks**: Keep `CLAUDE.md` and `GEMINI.md` symlinked to `AGENTS.md`.
 2. **Budget Limits**: Every file in `docs/agents/*.md` MUST be `<= 140` lines and `<= 10,240` bytes; every `docs/episodes/epXX-wiring.md` MUST be `<= 220` lines.
 3. **Strict `.yaml` Extensions & Zero Em-Dashes**: Never create `.yml` files, never use Unicode U+2014 or HTML em-dash entities, and remove any temporary handoff docs before promoting to `staging` or `main`.
+4. **Per-File Commit & Push (`dev`)**: After completing Stage 1 verification checks, verify `git branch --show-current` is `dev`, commit each created/modified/deleted file individually (`git add <file> && git commit -m "..."`) with a clear descriptive message (zero em-dashes), and run `git push origin dev` automatically (never touching `../arma3-sg2-story` or `../arma3-sg2-portal`).
