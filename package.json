@@ -6,8 +6,10 @@
   "scripts": {
     "build": "node src/compiler/build-episodes.ts",
     "tts:sync": "node src/tts/synthesize-tts.ts --text-only",
+    "assets:sync": "node src/assets/vault.ts sync",
+    "assets:push": "node src/assets/vault.ts push",
     "audit:gates": "node scripts/audit-gates.mjs",
-    "test": "node --test tests/compiler.test.ts",
+    "test": "node --test tests/*.test.ts",
     "check": "npm run build && npm run audit:gates && npm test"
   }
 }
