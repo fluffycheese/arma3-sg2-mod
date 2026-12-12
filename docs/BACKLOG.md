@@ -44,3 +44,22 @@ This document captures deferred feature ideas, core mod polish items, and archit
     3. Credential-free offline `--text-only` stubs when neither `.sg2-vault/` nor R2 credentials are present.
   - Migrate the 7 interim `src/runtime/portraits/*.jpg` placeholders into the **Media Asset Vault** with deterministic 512x512 offline JPEG stub generation so Git becomes 100% pure text and code.
   - Extend `src/tts/synthesize-tts.ts` for `ADR-0007` provider-agnostic `VoiceProfileSpec` + `audioEffect` DSP (`|${audioEffect}` cache-key suffix when non-`'none'`) and hybrid voice production (zero-token stubs or API synthesis during drafting + drop-in `curatedAudioSha256` specialist voice overrides), transcoded to Arma-native **Ogg Vorbis** `.ogg` (fixing the current `response_format: 'opus'` mismatch).
+
+---
+
+## 3. Armory, Deployment Kits & SGC Hub Polish
+
+### `B-004` · Armory Deployment Kit Selector UI & `camouflageCoef` Consequence Runtime
+- **Status**: Deferred (Post-`ep00` / Pre-`ep01` Armory Implementation, Spec Locked in [`docs/armory-loadouts.md`](armory-loadouts.md))
+- **Target Slice**: `@SG2_Core` Armory 2D UI & Off-World Loadout Runtime (`ep01+`)
+- **Context & Design**:
+  - Implement the 2D **SGC Hub** Armory squad-wide Deployment Kit selector (`kit_01_onbase`..`kit_07_casual`) plus per-member weapon and **SGC Research Unlock** swaps strictly referencing **Season Core Modpack** and vanilla Arma 3 classnames (`armoryMustUseSeasonCoreOnly: true`).
+  - Add Gate Room ramp mismatch banter when **SG-2** approaches **Gate Transit** in an environment-mismatched kit (e.g., On-Base Blue or Service Dress for an off-world deployment).
+  - Apply native SQF `setUnitTrait ["camouflageCoef", ...]` modifiers and manageable extreme-environment penalties (such as `ep08` arctic exposure without `kit_04_arctic`) while keeping **Brute-Force Fallback** paths free of progression blocks.
+
+### `B-005` · Populated **SGC Hub** Ambient NPCs & Background Activity
+- **Status**: Deferred (Post-`ep00` **SGC Hub** Polish, Spec Locked in [`docs/armory-loadouts.md`](armory-loadouts.md))
+- **Target Slice**: **SGC Hub** Living Base (`ep00` Polish / `ep01+`)
+- **Context & Design**:
+  - Populate the **SGC Hub** Gate Room, Control Room, **Armory**, **Infirmary**, Lockers/Quarters, Mess Hall, and Science Lab with ambient SGC personnel (gate guards, control technicians, medics, scientists) reusing **Season Core Modpack** uniforms and lab coats.
+  - Keep ambient NPCs lightweight (simple ambient idle animations, zero heavy AI loops or extra Workshop dependencies) inside the `[1000, 1000, 0]` **SGC Hub** coordinates box.
