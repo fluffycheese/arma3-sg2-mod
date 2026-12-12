@@ -41,7 +41,8 @@ The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, an
 - [ ] `npm run audit:gates` and `npm test` exit `0` (`PASS`).
 - [ ] All compiled `.sqf`, `.hpp`, and `description.ext` artifacts under `build/` have balanced braces `{}`, brackets `[]`, parentheses `()`, and quotes, with zero hand-patches.
 - [ ] **Season Dossier** persistence commits staged `missionNamespace` flags to `profileNamespace` strictly at **Episode Debrief** (`ep01..ep10`) or outbound **Gate Transit** (`ep00`).
-- [ ] Every voice line `id` and `ttsCacheKey` (`sha256` of `${voiceProfile}|${lineText}|${toneInstruction}`, appending `|${audioEffect}` only when non-`'none'` per `ADR-0007`) in `epXX-manifest.json` has 1:1 `CfgSounds` / `.ogg` cache manifest parity.
+- [ ] Every voice line `id` and `ttsCacheKey` (`sha256` of `${voiceProfile}|${lineText}|${toneInstruction}`, appending `|${audioEffect}` only when non-`'none'` per `ADR-0007`) in `epXX-manifest.json` has 1:1 `CfgSounds` / Ogg Vorbis (`.ogg`) / `curatedAudioSha256` hybrid voice pipeline parity.
+- [ ] Zero committed binary media files exist under `src/` (`ADR-0008`), and built mission portraits (`build/missions/ep00.sgc_hub/portraits/`) validate as 512x512 baseline JPEGs.
 - [ ] `docs/mod-catalog.json` parses cleanly, honors `ADR-0006` guardrails (no `verified` entries lacking `workshopId`, no hidden `ACE3`/unapproved paid CDLCs, Armory/SG-2 loadouts limited to vanilla or `season_core`, and `workshopDependencies` cross-validated against the catalog) plus `ADR-0008` `assetLock` / `curatedAudioSha256` validation (zero orphan audio hashes).
 
 ---
@@ -67,5 +68,5 @@ Every `TECH-VALIDATOR` sign-off MUST end with this table:
 |---|---|---|
 | Gate 1: Build, Symlinks, Budgets & Hygiene | PASS / FAIL | `npm run build`, symlinks, guide/wiring budgets, zero `.yml`, zero em-dashes |
 | Gate 2: Upstream Read-Only Parity | PASS / FAIL | 31-term `CONTEXT.md` & `0001..0008` ADR byte parity, `README.md` ADR index, clean sibling repos |
-| Gate 3: Compiler, Brackets, State, Catalog & TTS | PASS / FAIL | `audit:gates`, `npm test`, SQF/HPP syntax, `ADR-0003` staging, `ADR-0006` catalog/`workshopDependencies`, `ADR-0007`/`ADR-0008` TTS & `assetLock` parity |
+| Gate 3: Compiler, Brackets, State, Catalog & TTS | PASS / FAIL | `audit:gates`, `npm test`, SQF/HPP syntax, `ADR-0003` staging, `ADR-0006` catalog/`workshopDependencies`, `ADR-0007`/`ADR-0008` Ogg/portrait/`assetLock` parity |
 | Gate 4: `mission.sqm` Entity Parity & Thin Map | PASS / FAIL | 1:1 `units`/`zones`/`triggers` parity, zero inline multi-line SQF, SGC Hub box |
