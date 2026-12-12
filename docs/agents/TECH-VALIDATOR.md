@@ -12,7 +12,7 @@ The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, an
    ```
    (Or `npm run check` if configured as the combined gate.)
 2. When validating documentation-only milestones prior to `package.json` initialization, verify upstream byte parity (`diff -u` / `diff -ru`), root symlinks (`CLAUDE.md`, `GEMINI.md`), guide/wiring line-and-byte budgets (`wc -l -c`), `README.md` ADR parity, and zero em-dashes across the repo.
-3. Inspect `git status -s`, `git branch --show-current`, `git rev-list --left-right --count origin/dev...HEAD`, `git -C ../arma3-sg2-story status -s`, and `git -C ../arma3-sg2-portal status -s` to confirm `dev` is clean and synced (`0\t0`), and no unintended files, `.yml` configs, temporary handoffs (`TEMP-HANDOFF.md`), or upstream/sibling mutations occurred.
+3. Inspect `git status -s`, `git branch --show-current`, `git rev-list --left-right --count origin/dev...HEAD`, `git -C ../arma3-sg2-story status -s`, and `git -C ../arma3-sg2-portal status -s` to confirm `dev` is clean and synced (`0\t0`), and no unintended files, `.yml` configs, temporary/throwaway handoff files, or upstream/sibling mutations occurred.
 
 ---
 
@@ -29,8 +29,8 @@ The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, an
 
 ## Gate 2: Upstream Read-Only Parity
 
-- [ ] `CONTEXT.md` matches `../arma3-sg2-story/CONTEXT.md` byte-for-byte (`diff -u` exits `0`, 30 canonical terms).
-- [ ] All files in `docs/adr/*.md` (`0001..0007-*.md`) match `../arma3-sg2-story/docs/adr/*.md` byte-for-byte (`diff -ru` exits `0`).
+- [ ] `CONTEXT.md` matches `../arma3-sg2-story/CONTEXT.md` byte-for-byte (`diff -u` exits `0`, 31 canonical terms).
+- [ ] All files in `docs/adr/*.md` (`0001..0008-*.md`) match `../arma3-sg2-story/docs/adr/*.md` byte-for-byte (`diff -ru` exits `0`).
 - [ ] `README.md` lists every ADR in `docs/adr/` by exact filename.
 - [ ] Neither `../arma3-sg2-story` nor `../arma3-sg2-portal` contains any uncommitted or mod-originated edits (`git status -s` clean).
 
@@ -42,7 +42,7 @@ The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, an
 - [ ] All compiled `.sqf`, `.hpp`, and `description.ext` artifacts under `build/` have balanced braces `{}`, brackets `[]`, parentheses `()`, and quotes, with zero hand-patches.
 - [ ] **Season Dossier** persistence commits staged `missionNamespace` flags to `profileNamespace` strictly at **Episode Debrief** (`ep01..ep10`) or outbound **Gate Transit** (`ep00`).
 - [ ] Every voice line `id` and `ttsCacheKey` (`sha256` of `${voiceProfile}|${lineText}|${toneInstruction}`, appending `|${audioEffect}` only when non-`'none'` per `ADR-0007`) in `epXX-manifest.json` has 1:1 `CfgSounds` / `.ogg` cache manifest parity.
-- [ ] `docs/mod-catalog.json` parses cleanly, honors `ADR-0006` guardrails (no `verified` entries lacking `workshopId`, no hidden `ACE3`/unapproved paid CDLCs, Armory/SG-2 loadouts limited to vanilla or `season_core`).
+- [ ] `docs/mod-catalog.json` parses cleanly, honors `ADR-0006` guardrails (no `verified` entries lacking `workshopId`, no hidden `ACE3`/unapproved paid CDLCs, Armory/SG-2 loadouts limited to vanilla or `season_core`, and `workshopDependencies` cross-validated against the catalog) plus `ADR-0008` `assetLock` / `curatedAudioSha256` validation (zero orphan audio hashes).
 
 ---
 
@@ -66,6 +66,6 @@ Every `TECH-VALIDATOR` sign-off MUST end with this table:
 | Audit Gate | Status | Notes |
 |---|---|---|
 | Gate 1: Build, Symlinks, Budgets & Hygiene | PASS / FAIL | `npm run build`, symlinks, guide/wiring budgets, zero `.yml`, zero em-dashes |
-| Gate 2: Upstream Read-Only Parity | PASS / FAIL | 30-term `CONTEXT.md` & `0001..0007` ADR byte parity, `README.md` ADR index, clean sibling repos |
-| Gate 3: Compiler, Brackets, State, Catalog & TTS | PASS / FAIL | `audit:gates`, `npm test`, SQF/HPP syntax, `ADR-0003` staging, `docs/mod-catalog.json`, `ADR-0007` TTS parity |
+| Gate 2: Upstream Read-Only Parity | PASS / FAIL | 31-term `CONTEXT.md` & `0001..0008` ADR byte parity, `README.md` ADR index, clean sibling repos |
+| Gate 3: Compiler, Brackets, State, Catalog & TTS | PASS / FAIL | `audit:gates`, `npm test`, SQF/HPP syntax, `ADR-0003` staging, `ADR-0006` catalog/`workshopDependencies`, `ADR-0007`/`ADR-0008` TTS & `assetLock` parity |
 | Gate 4: `mission.sqm` Entity Parity & Thin Map | PASS / FAIL | 1:1 `units`/`zones`/`triggers` parity, zero inline multi-line SQF, SGC Hub box |
