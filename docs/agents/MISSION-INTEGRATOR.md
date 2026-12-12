@@ -39,3 +39,5 @@
    - Ensure the Stargate ramp and active event horizon trigger (`trig_gate_transit_*`) align cleanly with the SGC Gate Room ramp and never overlap adjacent zone triggers.
 4. **Hygiene**:
    - Never create `.yml` files, never insert em-dashes in marker text, briefing labels, or `mission.sqm` strings, and verify parity before handing off to Stage 3 (`TECH-VALIDATOR`).
+5. **Per-File Commit & Push (`dev`)**:
+   - After completing Stage 2b parity verification, verify `git branch --show-current` is `dev`, commit each created/modified/deleted file individually (`git add <file> && git commit -m "..."`) with a clear descriptive message (zero em-dashes), and run `git push origin dev` automatically (never touching `../arma3-sg2-story` or `../arma3-sg2-portal`).
