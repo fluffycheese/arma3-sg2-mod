@@ -80,7 +80,10 @@ We operate under five non-negotiable rules:
 
 ## Git Branching & Promotion Workflow (`dev` -> `staging` -> `main`)
 
-1. **`dev` (Active Working Branch)**: Commit all compiler, runtime, `mission.sqm`, and doc work on `dev` after verifying `npm run check` (`npm run build && npm run audit:gates && npm test`).
+1. **`dev` (Active Working Branch)**:
+   - Always verify `git branch --show-current` is `dev` before committing.
+   - Automatically commit **each changed file individually** (`git add <file> && git commit -m "..."`) with a clear, descriptive conventional commit message (zero em-dashes) on `dev` as each write stage (`TECH-DOCUMENTER`, `ENGINE-TTS`, `MISSION-INTEGRATOR`) or Coordinator finishes its file changes and passes relevant verification checks (`npm run check` when `package.json` exists, or doc/hygiene checks for doc-only changes).
+   - Automatically run `git push origin dev` immediately after committing so `dev` stays synced across workstations (never leave verified changes uncommitted or unpushed, and never mutate, commit, or push inside `../arma3-sg2-story` or `../arma3-sg2-portal`).
 2. **`staging` & `main` Promotion**: Promote only via fast-forward merges after Stage 3 (`TECH-VALIDATOR`) signs off on Gates 1-4:
    ```bash
    git checkout staging && git merge --ff-only dev && git push origin staging
