@@ -63,14 +63,148 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Core Stargate Workshop package providing 3D SGC Hub structures, Stargate rings, DHDs, Iris props, and Jaffa/Goa'uld assets. Pending Stage 0 scouting and Eden Editor test."
+      "notes": "Core Stargate Workshop package providing placeable 3D SGC Hub Gate Room, Control Room, and Briefing Room structures plus Stargate rings, DHDs, Iris props, and Jaffa/Goa'uld assets. Pending Stage 0 scouting and Eden Editor test."
     },
     {
-      "id": "terrain_desert_core",
-      "title": "Desert Terrain (Season Core)",
+      "id": "sgc_identities_female_heads",
+      "title": "SGC Female Heads & Identity Continuity Pack",
       "workshopId": null,
-      "category": "terrain",
+      "category": "utility",
       "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Lightweight female head/face identity pack compatible with standard modular Arma 3 and Workshop uniforms for Portrait-to-3D continuity across Talia, Dr. Fraiser, and ep06 Guest Detachment. Pending Stage 0 scouting."
+    },
+    {
+      "id": "sgc_uniforms_base_and_tactical",
+      "title": "SG-2 Base, Tactical & Arctic Deployment Uniforms",
+      "workshopId": null,
+      "category": "faction",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Priority 1+2 base and tactical Deployment Kit uniforms, vests, headgear, and packs (On-Base Blue, Temperate Dark Flat Green, Desert Recon, Black Ops Stealth, and Arctic Cold-Weather moved from ep08 for Armory safety), plus Fraiser lab coat, Hammond USAF Service Dress, and populated SGC Hub ambient NPC attire."
+    },
+    {
+      "id": "sgc_uniforms_dress_formal_casual",
+      "title": "SGC Service Dress, Civilian Formal & Off-Duty Casual Pack",
+      "workshopId": null,
+      "category": "faction",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Priority 2 Deployment Kit outfits phased in for ep02+: USAF Service Dress (Mercer, Hale, Hammond, Fraiser), US Navy Service Dress or veteran-suit fallback (Boone), civilian formal (Jules, Earth-style Talia), and personality-matched Off-Duty Casual outfits."
+    },
+    {
+      "id": "sgc_weapons_core",
+      "title": "SG-2 Compact Weapons & Equipment Pack",
+      "workshopId": null,
+      "category": "props",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Compact SG-1 weapons palette inside the ~1 to 2 GB Season Core wardrobe/weapons ceiling: P90, MP5, M9, C4 demolition charges, M4A1/M16A2/G36 mid/long-range rifles, M249 SAW for Boone, and a marksman rifle option."
+    },
+    {
+      "id": "sgc_hub_interior_props",
+      "title": "SGC Hub Modular Armory, Infirmary & Interior Props",
+      "workshopId": null,
+      "category": "props",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Modular SGC Hub interior furniture and medical/rack props for the Armory, Infirmary, Lockers/Quarters, Mess Hall, and Science Lab supplementing Stargate Workshop core structures and vanilla Arma 3 assets."
+    },
+    {
+      "id": "ep01_terrain_abydos_great_dunes",
+      "title": "Great Dunes (Abydos Terrain)",
+      "workshopId": "2649072767",
+      "category": "terrain",
+      "modpackTier": "episode_addon",
       "status": "scouted",
       "targetEpisodes": [
         "ep01"
@@ -79,14 +213,48 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Static desert terrain candidate for Abydos (Episode 1) in the Season Core Modpack. Must pass error-free static terrain check and avoid hidden ACE3/CDLC requirements."
+      "notes": "Jakerod's 7.6 km pure sand-dune terrain candidate for Episode 1 (Abydos) with zero heavy dependencies; pending Eden Editor verification and static terrain load check."
     },
     {
-      "id": "terrain_temperate_core",
-      "title": "Temperate Terrain (Season Core)",
+      "id": "ep01_abydonian_civilians",
+      "title": "Episode 1 Abydonian Desert Robes & Civilians",
+      "workshopId": null,
+      "category": "faction",
+      "modpackTier": "episode_addon",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep01"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Disposable Episode 1 wardrobe candidate providing Abydonian desert robes and headscarves for Kasuf, villagers, and Talia's quarry intro (plus Dr. Jackson's jacket)."
+    },
+    {
+      "id": "ep01_abydos_ruins_props",
+      "title": "Episode 1 Abydos Desert Ruins & Quarry Props",
+      "workshopId": null,
+      "category": "props",
+      "modpackTier": "episode_addon",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep01"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Compact desert sandstone, pyramid, and quarry ruin structures for manual Eden placement on Great Dunes if not already covered by Stargate Workshop core and vanilla assets."
+    },
+    {
+      "id": "ep02_terrain_temperate",
+      "title": "Episode 2 Temperate Off-World Terrain",
       "workshopId": null,
       "category": "terrain",
-      "modpackTier": "season_core",
+      "modpackTier": "episode_addon",
       "status": "scouted",
       "targetEpisodes": [
         "ep02"
@@ -95,23 +263,7 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Static temperate terrain candidate for Episode 2 in the Season Core Modpack. Pending Stage 0 Workshop scouting and Eden load check."
-    },
-    {
-      "id": "terrain_rainforest_core",
-      "title": "Rainforest Terrain (Season Core)",
-      "workshopId": null,
-      "category": "terrain",
-      "modpackTier": "season_core",
-      "status": "scouted",
-      "targetEpisodes": [
-        "ep05"
-      ],
-      "dependencies": [],
-      "downloadFootprintMb": null,
-      "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Static rainforest terrain candidate for Episode 5 in the Season Core Modpack. Pending Stage 0 Workshop scouting and error-free terrain verification."
+      "notes": "Disposable static temperate terrain candidate for Episode 2. Pending Stage 0 Workshop scouting and Eden load check."
     },
     {
       "id": "ep03_infected_creatures",
@@ -150,8 +302,24 @@
       "notes": "Disposable Episode Add-On Modpack candidate for Episode 4 medieval faction gear and units. Must never be referenced by SGC Research Unlocks or recurring SG-2 loadouts."
     },
     {
-      "id": "ep08_arctic_terrain_gear",
-      "title": "Episode 8 Arctic Terrain & Winter Gear",
+      "id": "ep05_terrain_rainforest",
+      "title": "Episode 5 Rainforest Off-World Terrain",
+      "workshopId": null,
+      "category": "terrain",
+      "modpackTier": "episode_addon",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep05"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Disposable static rainforest terrain candidate for Episode 5. Pending Stage 0 Workshop scouting and error-free terrain verification."
+    },
+    {
+      "id": "ep08_terrain_arctic",
+      "title": "Episode 8 Arctic Off-World Terrain",
       "workshopId": null,
       "category": "terrain",
       "modpackTier": "episode_addon",
@@ -159,13 +327,11 @@
       "targetEpisodes": [
         "ep08"
       ],
-      "dependencies": [
-        "cba_a3"
-      ],
+      "dependencies": [],
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Disposable Episode Add-On Modpack candidate for Episode 8 arctic terrain and winter gear. Unsubscribable after Episode 8 completion without breaking Season Dossier."
+      "notes": "Disposable Episode 8 arctic terrain only; Arctic Cold-Weather Deployment Kit uniforms moved to sgc_uniforms_base_and_tactical in the Season Core Modpack so players can unsubscribe after Episode 8 without breaking Season Dossier loadouts."
     }
   ]
 }
