@@ -491,10 +491,23 @@ describe('buildEpisode 3-tier portrait priority', () => {
         recursive: true,
       });
 
-      // Tier 3 only (clean temp root with no .sg2-vault)
+      // Tier 3 only (clean temp root with no .sg2-vault and unpinned ep00 manifest)
+      const storyUnpinnedDir = path.join(tmpRoot, 'story-unpinned');
+      const storyUnpinnedEpisodesDir = path.join(storyUnpinnedDir, 'dist', 'episodes');
+      fs.mkdirSync(storyUnpinnedEpisodesDir, { recursive: true });
+      const unpinnedEp00 = JSON.parse(
+        fs.readFileSync(path.join(STORY_REPO_DIR, 'dist', 'episodes', 'ep00-manifest.json'), 'utf8'),
+      ) as EpisodeManifest;
+      delete unpinnedEp00.assetLock;
+      fs.writeFileSync(
+        path.join(storyUnpinnedEpisodesDir, 'ep00-manifest.json'),
+        JSON.stringify(unpinnedEp00, null, 2),
+        'utf8',
+      );
+
       const stubSummary = await buildEpisode('ep00', {
         rootDir: tmpRoot,
-        storyRepoDir: STORY_REPO_DIR,
+        storyRepoDir: storyUnpinnedDir,
         textOnly: true,
       });
       assert.equal(stubSummary.portraitsFromVault, 0);
@@ -508,7 +521,7 @@ describe('buildEpisode 3-tier portrait priority', () => {
 
       const draftSummary = await buildEpisode('ep00', {
         rootDir: tmpRoot,
-        storyRepoDir: STORY_REPO_DIR,
+        storyRepoDir: storyUnpinnedDir,
         textOnly: true,
       });
       assert.equal(draftSummary.portraitsFromVault, 1);
