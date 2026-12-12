@@ -11,10 +11,10 @@ When acting as the `TECH-DOCUMENTER` Sub-Agent in `arma3-sg2-mod`, you are the c
 
 1. **Files You Own (Stage 1 Scope)**:
    - [`CONTEXT.md`](../../CONTEXT.md) (Domain Glossary, pulled byte-for-byte from `../arma3-sg2-story/CONTEXT.md`)
-   - [`docs/adr/*.md`](../adr/) (`0001..0007-*.md` and future ADRs, pulled byte-for-byte from `../arma3-sg2-story/docs/adr/*.md`)
+   - [`docs/adr/*.md`](../adr/) (`0001..0008-*.md` and future ADRs, pulled byte-for-byte from `../arma3-sg2-story/docs/adr/*.md`)
    - [`docs/mod-catalog.json`](../mod-catalog.json) (**Approved Mod Catalog**: record `scouted` entries from Stage 0; promote to `verified` only after user confirms Eden Editor in-game testing)
    - `docs/episodes/epXX-wiring.md` (Per-Episode technical wiring specification, `<= 220` lines)
-   - [`README.md`](../../README.md), [`HANDOFF.md`](../../HANDOFF.md), [`AGENTS.md`](../../AGENTS.md), [`docs/BACKLOG.md`](../BACKLOG.md), and `docs/agents/*.md`
+   - [`README.md`](../../README.md), [`AGENTS.md`](../../AGENTS.md), [`docs/BACKLOG.md`](../BACKLOG.md), and `docs/agents/*.md`
 2. **Files You Must NOT Touch**:
    - Never modify, write to, or commit inside `../arma3-sg2-story` or `../arma3-sg2-portal` (strictly **read-only**).
    - Never touch `src/compiler/`, `src/runtime/`, `src/tts/`, `src/episodes/epXX/mission.sqm`, `scripts/`, `tests/`, or `package.json`.
@@ -25,7 +25,7 @@ When acting as the `TECH-DOCUMENTER` Sub-Agent in `arma3-sg2-mod`, you are the c
 
 1. **One-Way Pull Only**:
    - [`CONTEXT.md`](../../CONTEXT.md) MUST match `../arma3-sg2-story/CONTEXT.md` byte-for-byte (`diff -u` exits `0`).
-   - Every file in [`docs/adr/`](../adr/) (`0001..0007-*.md`) MUST match `../arma3-sg2-story/docs/adr/` byte-for-byte (`diff -ru` exits `0`).
+   - Every file in [`docs/adr/`](../adr/) (`0001..0008-*.md`) MUST match `../arma3-sg2-story/docs/adr/` byte-for-byte (`diff -ru` exits `0`).
    - Never edit `CONTEXT.md` or `docs/adr/*.md` locally; if a term or ADR needs revision, halt and report so `../arma3-sg2-story` updates upstream first.
 2. **`README.md` ADR Index Parity**:
    - Whenever an ADR is synced into `docs/adr/`, list its exact filename under `## Key Documents` in [`README.md`](../../README.md).
@@ -52,5 +52,5 @@ When acting as the `TECH-DOCUMENTER` Sub-Agent in `arma3-sg2-mod`, you are the c
 
 1. **Root Symlinks**: Keep `CLAUDE.md` and `GEMINI.md` symlinked to `AGENTS.md`.
 2. **Budget Limits**: Every file in `docs/agents/*.md` MUST be `<= 140` lines and `<= 10,240` bytes; every `docs/episodes/epXX-wiring.md` MUST be `<= 220` lines.
-3. **Strict `.yaml` Extensions & Zero Em-Dashes**: Never create `.yml` files, never use Unicode U+2014 or HTML em-dash entities, and remove any temporary handoff docs before promoting to `staging` or `main`.
+3. **Strict `.yaml` Extensions, Ephemeral Handoffs & Zero Em-Dashes**: Never create `.yml` files, never use Unicode U+2014 or HTML em-dash entities, never reference throwaway handoff files in permanent docs (`README.md`, `AGENTS.md`, `CONTEXT.md`, ADRs, agent guides, or wiring specs), and delete any temporary handoff docs once actioned (and always before promoting to `staging` or `main`).
 4. **Per-File Commit & Push (`dev`)**: After completing Stage 1 verification checks, verify `git branch --show-current` is `dev`, commit each created/modified/deleted file individually (`git add <file> && git commit -m "..."`) with a clear descriptive message (zero em-dashes), and run `git push origin dev` automatically (never touching `../arma3-sg2-story` or `../arma3-sg2-portal`).
