@@ -55,7 +55,8 @@ arma3-sg2-mod/
 - [`CONTEXT.md`](CONTEXT.md): Canonical 31-term ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
 - [`AGENTS.md`](AGENTS.md): Core compiler rules, 5-stage pipeline, worker model discipline, and git workflow (`CLAUDE.md` and `GEMINI.md` symlink here).
 - [`docs/mod-catalog.json`](docs/mod-catalog.json): **Approved Mod Catalog** tracking Season 1 **Season Core Modpack** and **Episode Add-On Modpack** Workshop candidates from `scouted` to `verified` (`ADR-0006`).
-- [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist (`B-001`..`B-003`).
+- [`docs/armory-loadouts.md`](docs/armory-loadouts.md): **SGC Hub** Armory, wardrobe modpack split (`ADR-0006`), 7 squad-wide Deployment Kits, Portrait-to-3D continuity, and `camouflageCoef` consequence spec.
+- [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist (`B-001`..`B-005`).
 - [`docs/episodes/ep00-wiring.md`](docs/episodes/ep00-wiring.md): Episode 0 ("Prologue: The Second Chance") technical wiring specification, `IDD 5200` / `IDD 5300` mapping, and `mission.sqm` entity ID table.
 - [`docs/agents/ARMA-RESEARCHER.md`](docs/agents/ARMA-RESEARCHER.md), [`docs/agents/TECH-DOCUMENTER.md`](docs/agents/TECH-DOCUMENTER.md), [`docs/agents/ENGINE-TTS.md`](docs/agents/ENGINE-TTS.md), [`docs/agents/MISSION-INTEGRATOR.md`](docs/agents/MISSION-INTEGRATOR.md), [`docs/agents/TECH-VALIDATOR.md`](docs/agents/TECH-VALIDATOR.md): Bounded stage guides (`<= 140` lines, `<= 10,240` bytes).
 - Architectural Decision Records ([`docs/adr/`](docs/adr/), byte-for-byte mirror of upstream):
