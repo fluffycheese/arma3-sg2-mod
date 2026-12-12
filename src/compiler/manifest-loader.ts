@@ -17,6 +17,30 @@ export type FlagValue = boolean | string;
 export type CastingTier = 'regular' | 'recurring_guest' | 'one_off_guest';
 export type AudioEffect = 'none' | 'goauld_symbiote' | 'radio_comms' | 'sgc_intercom';
 export type ModVerificationStatus = 'verified' | 'core_only';
+export type MediaAssetKind = 'portrait' | 'backdrop' | 'character_ref' | 'voice_audio';
+
+export interface WorkshopDependenciesSpec {
+  seasonCore: string[];
+  episodeAddon: string[];
+}
+
+export interface AssetLockEntry {
+  sha256: string;
+  kind: MediaAssetKind;
+  r2Key: string;
+  mimeType: string;
+}
+
+export interface ModCatalogEntry {
+  id: string;
+  modpackTier: 'season_core' | 'episode_addon';
+  status: 'scouted' | 'verified';
+}
+
+export interface ModCatalogSpec {
+  schemaVersion?: string;
+  mods: ModCatalogEntry[];
+}
 
 export interface VoiceProfileSpec {
   id: string;
@@ -85,6 +109,7 @@ export interface DialogueLineSpec {
   toneInstruction: string;
   audioEffect?: AudioEffect;
   ttsCacheKey: string;
+  curatedAudioSha256?: string;
 }
 
 export interface DialogueChoiceSpec {
@@ -128,12 +153,14 @@ export interface EpisodeManifest {
   destination: string;
   protagonistUnitId?: string;
   modVerificationStatus?: ModVerificationStatus;
+  workshopDependencies?: WorkshopDependenciesSpec;
   commitTrigger: CommitTrigger;
   voiceProfiles: Record<string, VoiceProfileSpec>;
   spatialEntities: SpatialEntitiesSpec;
   worldStateFlags: Record<string, WorldStateFlagSpec>;
   recapSelector: RecapSelectorSpec;
   dialogueGraph: DialogueGraphSpec;
+  assetLock?: Record<string, AssetLockEntry>;
 }
 
 export interface IndexedDialogueLine {
@@ -150,6 +177,13 @@ const VALID_AUDIO_EFFECTS: readonly AudioEffect[] = [
   'sgc_intercom',
 ];
 const VALID_MOD_VERIFICATION_STATUSES: readonly ModVerificationStatus[] = ['verified', 'core_only'];
+const VALID_MEDIA_ASSET_KINDS: readonly MediaAssetKind[] = [
+  'portrait',
+  'backdrop',
+  'character_ref',
+  'voice_audio',
+];
+const CATALOG_MOD_ID_RE = /^[a-z0-9][a-z0-9_]*$/;
 const FORBIDDEN_LIKENESS_PATTERNS: readonly RegExp[] = [
   /\bdon\s+s\.?\s+davis\b/i,
   /\brichard\s+dean\s+anderson\b/i,
@@ -226,6 +260,70 @@ function validateFlagAssignment(
   }
 }
 
+function validateCatalogModIds(
+  ids: unknown,
+  fieldName: string,
+  errors: string[],
+): void {
+  const ctx = `workshopDependencies.${fieldName}`;
+  if (!Array.isArray(ids)) {
+    errors.push(`${ctx}: must be an array of mod-catalog.json 1:1 IDs per ADR-0006`);
+    return;
+  }
+  const seen = new Set<string>();
+  for (const rawId of ids) {
+    if (typeof rawId !== 'string' || rawId.trim().length === 0) {
+      errors.push(
+        `${ctx}: entries must be non-empty strings matching mod-catalog.json 1:1 IDs per ADR-0006`,
+      );
+      continue;
+    }
+    if (rawId.startsWith('@')) {
+      errors.push(
+        `${ctx}: "${rawId}" uses an "@"-prefixed addon name; use canonical mod-catalog.json 1:1 IDs per ADR-0006`,
+      );
+      continue;
+    }
+    if (!CATALOG_MOD_ID_RE.test(rawId)) {
+      errors.push(
+        `${ctx}: "${rawId}" is not a valid mod-catalog.json 1:1 ID per ADR-0006 (must match ${CATALOG_MOD_ID_RE.source}, never "@"-prefixed addon names)`,
+      );
+      continue;
+    }
+    if (seen.has(rawId)) {
+      errors.push(`${ctx}: duplicate mod ID "${rawId}"`);
+    } else {
+      seen.add(rawId);
+    }
+  }
+}
+
+function validateSafeRelativeR2Key(r2Key: unknown): string | null {
+  if (typeof r2Key !== 'string' || r2Key.trim().length === 0) {
+    return 'r2Key must be a non-empty safe relative path';
+  }
+  if (r2Key !== r2Key.trim()) {
+    return `r2Key "${r2Key}" must not have leading or trailing whitespace`;
+  }
+  if (r2Key.startsWith('/')) {
+    return `r2Key "${r2Key}" must be a relative path without a leading "/"`;
+  }
+  if (r2Key.includes('\\')) {
+    return `r2Key "${r2Key}" must use "/" separators and never "\\"`;
+  }
+  if (r2Key.includes('\0')) {
+    return `r2Key "${r2Key}" must not contain null bytes`;
+  }
+  const segments = r2Key.split('/');
+  if (segments.some((seg) => seg.length === 0)) {
+    return `r2Key "${r2Key}" must not contain empty path segments ("//" or trailing "/")`;
+  }
+  if (segments.some((seg) => seg === '.' || seg === '..')) {
+    return `r2Key "${r2Key}" must not contain "." or ".." path traversal segments`;
+  }
+  return null;
+}
+
 /**
  * Validates structural integrity, TTS cache hashes, 3-lane nodes, specialist fallbacks,
  * commit triggers, and spatial entity references on an EpisodeManifest.
@@ -256,6 +354,57 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
     errors.push(
       `Metadata: invalid commitTrigger "${String(manifest.commitTrigger)}" (expected "outbound_gate_transit" or "episode_debrief")`,
     );
+  }
+
+  if (manifest.workshopDependencies !== undefined) {
+    if (
+      typeof manifest.workshopDependencies !== 'object' ||
+      manifest.workshopDependencies === null ||
+      Array.isArray(manifest.workshopDependencies)
+    ) {
+      errors.push('workshopDependencies: must be an object with seasonCore and episodeAddon arrays');
+    } else {
+      validateCatalogModIds(manifest.workshopDependencies.seasonCore, 'seasonCore', errors);
+      validateCatalogModIds(manifest.workshopDependencies.episodeAddon, 'episodeAddon', errors);
+    }
+  }
+
+  const voiceAudioAssetHashes = new Set<string>();
+  if (manifest.assetLock !== undefined) {
+    if (
+      typeof manifest.assetLock !== 'object' ||
+      manifest.assetLock === null ||
+      Array.isArray(manifest.assetLock)
+    ) {
+      errors.push('assetLock: must be a record mapping asset keys to AssetLockEntry objects');
+    } else {
+      for (const [assetKey, entry] of Object.entries(manifest.assetLock)) {
+        const assetCtx = `assetLock["${assetKey}"]`;
+        if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+          errors.push(`${assetCtx}: must be an AssetLockEntry object`);
+          continue;
+        }
+        const validSha = typeof entry.sha256 === 'string' && SHA256_HEX_RE.test(entry.sha256);
+        if (!validSha) {
+          errors.push(`${assetCtx}: sha256 must be a 64-character lowercase hex string`);
+        }
+        if (!VALID_MEDIA_ASSET_KINDS.includes(entry.kind)) {
+          errors.push(
+            `${assetCtx}: invalid kind "${String(entry.kind)}" (expected one of ${VALID_MEDIA_ASSET_KINDS.join(', ')})`,
+          );
+        }
+        const r2KeyError = validateSafeRelativeR2Key(entry.r2Key);
+        if (r2KeyError) {
+          errors.push(`${assetCtx}: ${r2KeyError}`);
+        }
+        if (typeof entry.mimeType !== 'string' || entry.mimeType.trim().length === 0) {
+          errors.push(`${assetCtx}: mimeType must be a non-empty string`);
+        }
+        if (entry.kind === 'voice_audio' && validSha) {
+          voiceAudioAssetHashes.add(entry.sha256);
+        }
+      }
+    }
   }
 
   const units = new Set(manifest.spatialEntities?.units ?? []);
@@ -414,6 +563,20 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
             `${lineCtx}: invalid ttsCacheKey "${line.ttsCacheKey}" (expected "${expectedHash}")`,
           );
         }
+        if (line.curatedAudioSha256 !== undefined) {
+          if (
+            typeof line.curatedAudioSha256 !== 'string' ||
+            !SHA256_HEX_RE.test(line.curatedAudioSha256)
+          ) {
+            errors.push(
+              `${lineCtx}: curatedAudioSha256 "${String(line.curatedAudioSha256)}" must be a 64-character lowercase hex string`,
+            );
+          } else if (!voiceAudioAssetHashes.has(line.curatedAudioSha256)) {
+            errors.push(
+              `${lineCtx}: curatedAudioSha256 "${line.curatedAudioSha256}" has no matching voice_audio entry in manifest.assetLock`,
+            );
+          }
+        }
       }
     }
 
@@ -569,4 +732,61 @@ export function collectManifestLines(manifest: EpisodeManifest): IndexedDialogue
     }
   }
   return result;
+}
+
+/**
+ * Cross-validates EpisodeManifest.workshopDependencies 1:1 against docs/mod-catalog.json per ADR-0006.
+ */
+export function validateWorkshopDependenciesAgainstCatalog(
+  manifest: EpisodeManifest,
+  catalog: ModCatalogSpec,
+): string[] {
+  if (manifest.workshopDependencies === undefined) {
+    return [];
+  }
+
+  const errors: string[] = [];
+  const catalogById = new Map<string, ModCatalogEntry>();
+  for (const mod of catalog?.mods ?? []) {
+    if (mod && typeof mod.id === 'string') {
+      catalogById.set(mod.id, mod);
+    }
+  }
+
+  const tierSpecs: ReadonlyArray<{
+    field: keyof WorkshopDependenciesSpec;
+    expectedTier: ModCatalogEntry['modpackTier'];
+  }> = [
+    { field: 'seasonCore', expectedTier: 'season_core' },
+    { field: 'episodeAddon', expectedTier: 'episode_addon' },
+  ];
+
+  for (const { field, expectedTier } of tierSpecs) {
+    const modIds = manifest.workshopDependencies[field];
+    if (!Array.isArray(modIds)) {
+      errors.push(`workshopDependencies.${field}: must be an array`);
+      continue;
+    }
+    for (const modId of modIds) {
+      const entry = catalogById.get(modId);
+      if (!entry) {
+        errors.push(
+          `workshopDependencies.${field}: mod ID "${modId}" does not exist in docs/mod-catalog.json`,
+        );
+        continue;
+      }
+      if (entry.modpackTier !== expectedTier) {
+        errors.push(
+          `workshopDependencies.${field}: mod ID "${modId}" has modpackTier "${entry.modpackTier}" (expected "${expectedTier}")`,
+        );
+      }
+      if (manifest.modVerificationStatus === 'verified' && entry.status !== 'verified') {
+        errors.push(
+          `workshopDependencies.${field}: mod ID "${modId}" has status "${entry.status}" (manifest.modVerificationStatus="verified" requires "verified")`,
+        );
+      }
+    }
+  }
+
+  return errors;
 }
