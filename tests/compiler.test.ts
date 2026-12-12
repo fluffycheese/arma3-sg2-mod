@@ -9,7 +9,9 @@ import {
   computeTtsCacheKey,
   loadEpisodeManifest,
   validateEpisodeManifest,
+  validateWorkshopDependenciesAgainstCatalog,
   type EpisodeManifest,
+  type ModCatalogSpec,
 } from '../src/compiler/manifest-loader.ts';
 import {
   compileEpisodeToFiles,
@@ -624,5 +626,166 @@ describe('ADR-0007 provider-agnostic voice design, audioEffect keys & Alternate-
     assert.ok(fieldErrors.some((e) => e.includes('castingTier')));
     assert.ok(fieldErrors.some((e) => e.includes('actorPrompt')));
     assert.ok(fieldErrors.some((e) => e.includes('audioEffect')));
+  });
+});
+
+describe('ADR-0006 workshopDependencies & ADR-0008 assetLock / curatedAudioSha256 validation', () => {
+  it('validates workshopDependencies IDs and rejects @-prefixed names, duplicates, and invalid IDs', () => {
+    const valid = createGuestDetachmentManifest();
+    valid.workshopDependencies = {
+      seasonCore: ['cba_a3', 'stargate_workshop_core'],
+      episodeAddon: ['ep03_infected_creatures'],
+    };
+    assert.deepEqual(validateEpisodeManifest(valid), []);
+
+    const badPrefix = createGuestDetachmentManifest();
+    badPrefix.workshopDependencies = {
+      seasonCore: ['@SG2_Core', 'cba_a3'],
+      episodeAddon: [],
+    };
+    const prefixErrors = validateEpisodeManifest(badPrefix);
+    assert.ok(prefixErrors.some((e) => e.includes('@SG2_Core') && e.includes('@')));
+
+    const badDupAndSyntax = createGuestDetachmentManifest();
+    badDupAndSyntax.workshopDependencies = {
+      seasonCore: ['cba_a3', 'cba_a3', 'Bad-Mod-ID'],
+      episodeAddon: ['   '],
+    };
+    const syntaxErrors = validateEpisodeManifest(badDupAndSyntax);
+    assert.ok(syntaxErrors.some((e) => e.includes('duplicate mod ID "cba_a3"')));
+    assert.ok(syntaxErrors.some((e) => e.includes('Bad-Mod-ID')));
+    assert.ok(syntaxErrors.some((e) => e.includes('workshopDependencies.episodeAddon')));
+
+    const badShape = createGuestDetachmentManifest();
+    badShape.workshopDependencies = ['cba_a3'] as unknown as EpisodeManifest['workshopDependencies'];
+    const shapeErrors = validateEpisodeManifest(badShape);
+    assert.ok(shapeErrors.some((e) => e.includes('workshopDependencies: must be an object')));
+  });
+
+  it('cross-validates workshopDependencies against docs/mod-catalog.json (tiers and verification status)', () => {
+    const catalog = JSON.parse(
+      fs.readFileSync(path.join(ROOT_DIR, 'docs/mod-catalog.json'), 'utf8'),
+    ) as ModCatalogSpec;
+    const ep00Manifest = loadEpisodeManifest('ep00', STORY_REPO_DIR);
+    assert.deepEqual(validateWorkshopDependenciesAgainstCatalog(ep00Manifest, catalog), []);
+
+    const noDeps = createGuestDetachmentManifest();
+    delete noDeps.workshopDependencies;
+    assert.deepEqual(validateWorkshopDependenciesAgainstCatalog(noDeps, catalog), []);
+
+    const unknownMod = createGuestDetachmentManifest();
+    unknownMod.modVerificationStatus = 'core_only';
+    unknownMod.workshopDependencies = {
+      seasonCore: ['cba_a3', 'unknown_mod_id'],
+      episodeAddon: [],
+    };
+    const unknownErrors = validateWorkshopDependenciesAgainstCatalog(unknownMod, catalog);
+    assert.ok(unknownErrors.some((e) => e.includes('unknown_mod_id')));
+
+    const tierMismatch = createGuestDetachmentManifest();
+    tierMismatch.modVerificationStatus = 'core_only';
+    tierMismatch.workshopDependencies = {
+      seasonCore: ['ep03_infected_creatures'],
+      episodeAddon: ['cba_a3'],
+    };
+    const tierErrors = validateWorkshopDependenciesAgainstCatalog(tierMismatch, catalog);
+    assert.ok(
+      tierErrors.some(
+        (e) => e.includes('workshopDependencies.seasonCore') && e.includes('ep03_infected_creatures'),
+      ),
+    );
+    assert.ok(
+      tierErrors.some(
+        (e) => e.includes('workshopDependencies.episodeAddon') && e.includes('cba_a3'),
+      ),
+    );
+
+    const verifiedUsesScouted = createGuestDetachmentManifest();
+    verifiedUsesScouted.modVerificationStatus = 'verified';
+    verifiedUsesScouted.workshopDependencies = {
+      seasonCore: ['cba_a3'],
+      episodeAddon: ['ep03_infected_creatures'],
+    };
+    const statusErrors = validateWorkshopDependenciesAgainstCatalog(verifiedUsesScouted, catalog);
+    assert.ok(statusErrors.some((e) => e.includes('cba_a3') && e.includes('scouted')));
+    assert.ok(
+      statusErrors.some((e) => e.includes('ep03_infected_creatures') && e.includes('scouted')),
+    );
+  });
+
+  it('validates assetLock safe r2Keys and curatedAudioSha256 resolution to voice_audio entries', () => {
+    const voiceHash = 'a'.repeat(64);
+    const extraVoiceHash = 'b'.repeat(64);
+    const portraitHash = 'c'.repeat(64);
+
+    const valid = createGuestDetachmentManifest();
+    valid.assetLock = {
+      ep07_l001_curated: {
+        sha256: voiceHash,
+        kind: 'voice_audio',
+        r2Key: 'ep07/audio/ep07_l001_curated.ogg',
+        mimeType: 'audio/ogg',
+      },
+      ep07_l002_unused: {
+        sha256: extraVoiceHash,
+        kind: 'voice_audio',
+        r2Key: 'ep07/audio/ep07_l002_unused.ogg',
+        mimeType: 'audio/ogg',
+      },
+      portrait_talia: {
+        sha256: portraitHash,
+        kind: 'portrait',
+        r2Key: 'ep07/portraits/portrait_talia.jpg',
+        mimeType: 'image/jpeg',
+      },
+    };
+    valid.dialogueGraph.nodes.ep07_seal_bottleneck.lines[0].curatedAudioSha256 = voiceHash;
+    assert.deepEqual(validateEpisodeManifest(valid), []);
+
+    const orphan = createGuestDetachmentManifest();
+    orphan.assetLock = {};
+    orphan.dialogueGraph.nodes.ep07_seal_bottleneck.lines[0].curatedAudioSha256 = 'd'.repeat(64);
+    const orphanErrors = validateEpisodeManifest(orphan);
+    assert.ok(orphanErrors.some((e) => e.includes('curatedAudioSha256') && e.includes('voice_audio')));
+
+    const wrongKind = createGuestDetachmentManifest();
+    wrongKind.assetLock = {
+      portrait_talia: {
+        sha256: portraitHash,
+        kind: 'portrait',
+        r2Key: 'ep07/portraits/portrait_talia.jpg',
+        mimeType: 'image/jpeg',
+      },
+    };
+    wrongKind.dialogueGraph.nodes.ep07_seal_bottleneck.lines[0].curatedAudioSha256 = portraitHash;
+    const wrongKindErrors = validateEpisodeManifest(wrongKind);
+    assert.ok(
+      wrongKindErrors.some((e) => e.includes(portraitHash) && e.includes('voice_audio')),
+    );
+
+    const unsafeR2Keys = [
+      '../escape.ogg',
+      '/abs/path.ogg',
+      'back\\slash.ogg',
+      'a//b.ogg',
+      './dot.ogg',
+      'a/b/',
+    ];
+    for (const unsafeKey of unsafeR2Keys) {
+      const badR2 = createGuestDetachmentManifest();
+      badR2.assetLock = {
+        bad_entry: {
+          sha256: voiceHash,
+          kind: 'voice_audio',
+          r2Key: unsafeKey,
+          mimeType: 'audio/ogg',
+        },
+      };
+      const r2Errors = validateEpisodeManifest(badR2);
+      assert.ok(
+        r2Errors.some((e) => e.includes('bad_entry') && e.includes('r2Key')),
+        `Expected unsafe r2Key "${unsafeKey}" to be rejected`,
+      );
+    }
   });
 });
