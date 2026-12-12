@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,9 +8,12 @@ import {
   collectManifestLines,
   computeTtsCacheKey,
   loadEpisodeManifest,
+  validateEpisodeManifest,
+  type EpisodeManifest,
 } from '../src/compiler/manifest-loader.ts';
 import {
   compileEpisodeToFiles,
+  deriveSquadRoster,
   validateMissionSqmThinContract,
   validateSqfBracketBalance,
 } from '../src/compiler/sqf-codegen.ts';
@@ -173,6 +177,11 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
     const cfgSounds = files['generated/ep00_cfg_sounds.hpp'];
     const classMatches = [...cfgSounds.matchAll(/^\s*class\s+(ep00_l\d{3})\b/gm)];
     assert.equal(classMatches.length, 37);
+    const dialogueGraphSqf = files['generated/ep00_dialogue_graph.sqf'];
+    assert.ok(dialogueGraphSqf.includes('["protagonistUnitId", "sg2_mercer"]'));
+    assert.ok(dialogueGraphSqf.includes('["modVerificationStatus", "core_only"]'));
+    assert.ok(dialogueGraphSqf.includes('SG2_EP_SQUAD_ROSTER = [\n    ["Sterling", "sg2_sterling"],\n    ["Hale", "sg2_hale"],\n    ["Boone", "sg2_boone"]\n];'));
+    assert.ok(dialogueGraphSqf.includes('["audioEffect", "none"]'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initStagedState;'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcHub.sqf'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_buildSgcHubFacility;'));
@@ -328,5 +337,292 @@ describe('validateMissionSqmThinContract (Gate 4 shared helper)', () => {
     assert.ok(errors.some((e) => e.includes('sg2_boone')));
     assert.ok(errors.some((e) => e.includes('"init"')));
     assert.ok(errors.some((e) => e.includes('"expActiv"')));
+  });
+});
+
+function createGuestDetachmentManifest(): EpisodeManifest {
+  const line1Text = 'Sensors show a resonant Naquadah lock behind the Goa\'uld gate seal.';
+  const line1Tone = 'Crisp, analytical mission callout.';
+  const line2Text = 'Bow before your queen, Tau\'ri.';
+  const line2Tone = 'Resonant dual-harmonic Goa\'uld intimidation.';
+
+  return {
+    schemaVersion: '1.0.0',
+    episodeId: 'ep07',
+    title: 'Guest Detachment: The Hathor Pursuit',
+    canonAnchor: 'Alternate-POV Guest Detachment side operation following Hathor.',
+    destination: 'P3X-447',
+    protagonistUnitId: 'sg2_talia',
+    modVerificationStatus: 'verified',
+    commitTrigger: 'episode_debrief',
+    voiceProfiles: {
+      vp_talia: {
+        id: 'vp_talia',
+        characterName: 'Talia',
+        unitId: 'sg2_talia',
+        role: 'Guest Detachment Lead & Linguist',
+        castingTier: 'recurring_guest',
+        cultureVoiceId: 'culture_abydos_core',
+        ageRange: '28-34',
+        gender: 'female',
+        timbre: 'clear steady alto',
+        accent: 'Abydonian Semitic cadence',
+        cadence: 'calm, focused',
+        deliveryTraits: ['measured resolve'],
+        actorPrompt: 'Late-20s woman with a clear, grounded alto and calm tactical authority.',
+        persona: 'Measured Abydonian scout leader.',
+        defaultTone: 'Focused, resolute command tone.',
+      },
+      vp_carter: {
+        id: 'vp_carter',
+        characterName: 'Captain Samantha "Sam" Carter',
+        unitId: 'gd_carter',
+        role: 'Astrophysics & Gate Engineering Specialist',
+        castingTier: 'recurring_guest',
+        actorPrompt: 'Mid-30s Air Force astrophysicist with crisp technical precision.',
+        openaiVoice: 'shimmer',
+        persona: 'Brisk, enthusiastic theoretical astrophysicist.',
+        defaultTone: 'Crisp, energized problem-solving.',
+      },
+      vp_hathor: {
+        id: 'vp_hathor',
+        characterName: 'Hathor',
+        unitId: 'npc_hathor',
+        role: 'Goa\'uld System Lord',
+        castingTier: 'one_off_guest',
+        actorPrompt: 'Regal, theatrical Goa\'uld monarch with layered symbiote resonance.',
+        persona: 'Imperious Goa\'uld ruler.',
+        defaultTone: 'Commanding symbiote resonance.',
+      },
+    },
+    spatialEntities: {
+      units: ['sg2_talia', 'gd_carter', 'npc_hathor'],
+      zones: ['zone_temple_antechamber'],
+      triggers: ['trig_temple_debrief'],
+    },
+    worldStateFlags: {
+      flag_ep7_gate_bypass: {
+        id: 'flag_ep7_gate_bypass',
+        kind: 'world_state_flag',
+        valueType: 'boolean',
+        allowedValues: [true, false],
+        defaultValue: false,
+        stagingNamespace: 'missionNamespace',
+        commitTarget: 'profileNamespace',
+        description: 'Captain Carter bypassed the Goa\'uld gate lock cleanly.',
+        downstreamPayoff: 'Preserves stealth entry in Episode 8.',
+      },
+    },
+    recapSelector: {
+      episodeId: 'ep07',
+      title: 'Guest Detachment: The Hathor Pursuit',
+      summary: 'Configure Guest Detachment choices.',
+      questions: [],
+    },
+    dialogueGraph: {
+      entryNodeId: 'ep07_seal_bottleneck',
+      nodes: {
+        ep07_seal_bottleneck: {
+          id: 'ep07_seal_bottleneck',
+          sceneId: 'scene_1_seal',
+          zoneId: 'zone_temple_antechamber',
+          kind: 'specialist_bottleneck',
+          speaker: 'vp_carter',
+          portraitId: 'portrait_talia',
+          lines: [
+            {
+              id: 'ep07_l001',
+              voiceProfile: 'vp_carter',
+              speakerName: 'Capt. Sam Carter',
+              text: line1Text,
+              toneInstruction: line1Tone,
+              audioEffect: 'none',
+              ttsCacheKey: computeTtsCacheKey('vp_carter', line1Text, line1Tone, 'none'),
+            },
+          ],
+          choices: [
+            {
+              id: 'ep07_c_carter_bypass',
+              label: '[Specialist Interjection: Capt. Sam Carter] Bypass the Naquadah seal',
+              specialist: 'carter',
+              requiresConsciousNearby: ['gd_carter'],
+              attachSquadmates: ['gd_carter'],
+              setFlags: { flag_ep7_gate_bypass: true },
+              nextNodeId: 'ep07_confront_hathor',
+            },
+            {
+              id: 'ep07_c_breach_fallback',
+              label: '[Brute-Force Fallback] Breach the seal with shaped C4',
+              fallback: true,
+              setFlags: { flag_ep7_gate_bypass: false },
+              nextNodeId: 'ep07_confront_hathor',
+            },
+          ],
+        },
+        ep07_confront_hathor: {
+          id: 'ep07_confront_hathor',
+          sceneId: 'scene_2_sanctum',
+          zoneId: 'zone_temple_antechamber',
+          triggerId: 'trig_temple_debrief',
+          kind: 'terminal',
+          speaker: 'vp_hathor',
+          portraitId: 'portrait_talia',
+          isTerminal: true,
+          commitsSeasonDossier: true,
+          lines: [
+            {
+              id: 'ep07_l002',
+              voiceProfile: 'vp_hathor',
+              speakerName: 'Hathor',
+              text: line2Text,
+              toneInstruction: line2Tone,
+              audioEffect: 'goauld_symbiote',
+              ttsCacheKey: computeTtsCacheKey(
+                'vp_hathor',
+                line2Text,
+                line2Tone,
+                'goauld_symbiote',
+              ),
+            },
+          ],
+          choices: [],
+        },
+      },
+    },
+  };
+}
+
+describe('ADR-0007 provider-agnostic voice design, audioEffect keys & Alternate-POV Guest Detachment', () => {
+  it('preserves 3-part SHA-256 key when audioEffect is undefined or none, and appends non-none effects', () => {
+    const baseKey = computeTtsCacheKey('vp_mercer', 'Stand by.', 'Dry understatement.');
+    const noneKey = computeTtsCacheKey('vp_mercer', 'Stand by.', 'Dry understatement.', 'none');
+    const explicitUndefinedKey = computeTtsCacheKey(
+      'vp_mercer',
+      'Stand by.',
+      'Dry understatement.',
+      undefined,
+    );
+    const symbioteKey = computeTtsCacheKey(
+      'vp_mercer',
+      'Stand by.',
+      'Dry understatement.',
+      'goauld_symbiote',
+    );
+    const radioKey = computeTtsCacheKey(
+      'vp_mercer',
+      'Stand by.',
+      'Dry understatement.',
+      'radio_comms',
+    );
+
+    const expectedSymbiote = createHash('sha256')
+      .update('vp_mercer|Stand by.|Dry understatement.|goauld_symbiote', 'utf8')
+      .digest('hex');
+
+    assert.equal(baseKey, noneKey);
+    assert.equal(baseKey, explicitUndefinedKey);
+    assert.equal(symbioteKey, expectedSymbiote);
+    assert.notEqual(symbioteKey, baseKey);
+    assert.notEqual(radioKey, symbioteKey);
+    assert.notEqual(radioKey, baseKey);
+  });
+
+  it('compiles provider-agnostic VoiceProfileSpec without openaiVoice in --text-only mode and enforces live requirements', async () => {
+    const manifest = createGuestDetachmentManifest();
+    assert.deepEqual(validateEpisodeManifest(manifest), []);
+
+    const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'sg2-adr0007-tts-'));
+    try {
+      const cacheDir = path.join(tmpBase, 'tts-cache');
+      const missionDir = path.join(tmpBase, 'ep07.p3x_447');
+
+      const stubRun = await syncEpisodeTtsAssets(manifest, missionDir, {
+        textOnly: true,
+        cacheDir,
+      });
+      assert.equal(stubRun.textOnly, true);
+      assert.equal(stubRun.totalLines, 2);
+      assert.equal(stubRun.stubsCreated, 2);
+      assert.equal(stubRun.tokensBurned, 0);
+
+      const indexJson = JSON.parse(fs.readFileSync(stubRun.indexPath, 'utf8'));
+      const line1Key = manifest.dialogueGraph.nodes.ep07_seal_bottleneck.lines[0].ttsCacheKey;
+      const line2Key = manifest.dialogueGraph.nodes.ep07_confront_hathor.lines[0].ttsCacheKey;
+      assert.equal(indexJson.entries[line1Key].audioEffect, 'none');
+      assert.equal(indexJson.entries[line2Key].audioEffect, 'goauld_symbiote');
+
+      // Live synthesis with vp_hathor missing openaiVoice must fail clearly, while vp_carter combines actorPrompt + toneInstruction.
+      const seenPayloads: Array<{ voice: string; instructions: string }> = [];
+      const mockFetch = (async (_url: string | URL | Request, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as {
+          voice: string;
+          instructions: string;
+        };
+        seenPayloads.push({ voice: body.voice, instructions: body.instructions });
+        return new Response(Buffer.from('OggS\x00\x02MOCK_LIVE_AUDIO', 'binary'), { status: 200 });
+      }) as typeof fetch;
+
+      await assert.rejects(
+        syncEpisodeTtsAssets(manifest, missionDir, {
+          textOnly: false,
+          apiKey: 'sk-test-key',
+          cacheDir: path.join(tmpBase, 'tts-live-missing-voice'),
+          fetchImpl: mockFetch,
+        }),
+        /openaiVoice/,
+      );
+
+      assert.equal(seenPayloads.length, 1);
+      assert.equal(seenPayloads[0].voice, 'shimmer');
+      assert.ok(seenPayloads[0].instructions.includes(manifest.voiceProfiles.vp_carter.actorPrompt ?? ''));
+      assert.ok(
+        seenPayloads[0].instructions.includes(
+          manifest.dialogueGraph.nodes.ep07_seal_bottleneck.lines[0].toneInstruction,
+        ),
+      );
+    } finally {
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    }
+  });
+
+  it('compiles Alternate-POV Guest Detachment manifest with dynamic protagonist, squad roster, audioEffect, and damage handlers', () => {
+    const manifest = createGuestDetachmentManifest();
+    assert.deepEqual(validateEpisodeManifest(manifest), []);
+    assert.deepEqual(deriveSquadRoster(manifest), [['Carter', 'gd_carter']]);
+
+    const files = compileEpisodeToFiles(manifest);
+    for (const [relPath, content] of Object.entries(files)) {
+      assert.deepEqual(validateSqfBracketBalance(content, relPath), []);
+      assert.equal(content.includes('\u2014'), false);
+    }
+
+    const graphSqf = files['generated/ep07_dialogue_graph.sqf'];
+    assert.ok(graphSqf.includes('["protagonistUnitId", "sg2_talia"]'));
+    assert.ok(graphSqf.includes('["modVerificationStatus", "verified"]'));
+    assert.ok(graphSqf.includes('SG2_EP_SQUAD_ROSTER = [\n    ["Carter", "gd_carter"]\n];'));
+    assert.ok(graphSqf.includes('["audioEffect", "goauld_symbiote"]'));
+
+    const initSqf = files['init.sqf'];
+    assert.ok(initSqf.includes('forEach ["sg2_talia", "gd_carter"];'));
+    assert.equal(initSqf.includes('"npc_hathor"'), false);
+  });
+
+  it('rejects manifests with missing protagonistUnitId in spatialEntities.units or invalid ADR-0007 enums', () => {
+    const badProtagonist = createGuestDetachmentManifest();
+    badProtagonist.protagonistUnitId = 'sg2_missing';
+    const protagonistErrors = validateEpisodeManifest(badProtagonist);
+    assert.ok(protagonistErrors.some((e) => e.includes('protagonistUnitId "sg2_missing"')));
+
+    const badFields = createGuestDetachmentManifest();
+    badFields.modVerificationStatus = 'invalid_status' as EpisodeManifest['modVerificationStatus'];
+    badFields.voiceProfiles.vp_talia.castingTier = 'cameo' as EpisodeManifest['voiceProfiles']['vp_talia']['castingTier'];
+    badFields.voiceProfiles.vp_talia.actorPrompt = '   ';
+    badFields.dialogueGraph.nodes.ep07_confront_hathor.lines[0].audioEffect =
+      'reverb' as EpisodeManifest['dialogueGraph']['nodes']['ep07_confront_hathor']['lines'][0]['audioEffect'];
+    const fieldErrors = validateEpisodeManifest(badFields);
+    assert.ok(fieldErrors.some((e) => e.includes('modVerificationStatus')));
+    assert.ok(fieldErrors.some((e) => e.includes('castingTier')));
+    assert.ok(fieldErrors.some((e) => e.includes('actorPrompt')));
+    assert.ok(fieldErrors.some((e) => e.includes('audioEffect')));
   });
 });

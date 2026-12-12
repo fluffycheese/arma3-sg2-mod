@@ -6,10 +6,71 @@
 import {
   collectManifestLines,
   type EpisodeManifest,
+  type VoiceProfileSpec,
 } from './manifest-loader.ts';
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Derives a clean short display label for a squadmate from their VoiceProfileSpec
+ * or falls back to capitalizing the unitId suffix (e.g. sg2_sterling -> Sterling, gd_carter -> Carter).
+ */
+export function deriveSquadMemberLabel(
+  unitId: string,
+  voiceProfiles: Record<string, VoiceProfileSpec>,
+): string {
+  const vp = Object.values(voiceProfiles).find((profile) => profile.unitId === unitId);
+  if (vp?.characterName) {
+    const cleaned = vp.characterName
+      .replace(/\([^)]*\)/g, ' ')
+      .replace(/(?:^|\s)["'][^"']*["'](?=\s|$)/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const parts = cleaned.split(' ').filter(Boolean);
+    if (parts.length > 0) {
+      return parts[parts.length - 1];
+    }
+  }
+  const suffix = unitId.includes('_') ? unitId.split('_').pop() ?? unitId : unitId;
+  if (suffix.length === 0) {
+    return unitId;
+  }
+  return `${suffix.charAt(0).toUpperCase()}${suffix.slice(1)}`;
+}
+
+/**
+ * Derives [label, unitId] pairs for non-protagonist squad units excluding npc_* entities.
+ */
+export function deriveSquadRoster(manifest: EpisodeManifest): Array<[string, string]> {
+  const protagonistUnitId = manifest.protagonistUnitId ?? 'sg2_mercer';
+  return manifest.spatialEntities.units
+    .filter((unitId) => unitId !== protagonistUnitId && !unitId.startsWith('npc_'))
+    .map((unitId) => [deriveSquadMemberLabel(unitId, manifest.voiceProfiles), unitId]);
+}
+
+function resolveSquadDamageUnitIds(manifest: EpisodeManifest): string[] {
+  const protagonistUnitId = manifest.protagonistUnitId ?? 'sg2_mercer';
+  const referencedUnits = new Set<string>();
+  for (const node of Object.values(manifest.dialogueGraph.nodes)) {
+    for (const choice of node.choices ?? []) {
+      for (const unitId of choice.requiresConsciousNearby ?? []) {
+        referencedUnits.add(unitId);
+      }
+      for (const unitId of choice.attachSquadmates ?? []) {
+        referencedUnits.add(unitId);
+      }
+    }
+  }
+
+  return manifest.spatialEntities.units.filter(
+    (unitId) =>
+      unitId === protagonistUnitId ||
+      !unitId.startsWith('npc_') ||
+      unitId.startsWith('sg2_') ||
+      referencedUnits.has(unitId),
+  );
 }
 
 /**
@@ -71,12 +132,17 @@ export function toSqfValue(value: unknown, indentLevel = 0): string {
 }
 
 function generateDialogueGraphSqf(manifest: EpisodeManifest): string {
+  const protagonistUnitId = manifest.protagonistUnitId ?? 'sg2_mercer';
+  const modVerificationStatus = manifest.modVerificationStatus ?? 'core_only';
+  const squadRoster = deriveSquadRoster(manifest);
   const meta = {
     schemaVersion: manifest.schemaVersion,
     episodeId: manifest.episodeId,
     title: manifest.title,
     canonAnchor: manifest.canonAnchor,
     destination: manifest.destination,
+    protagonistUnitId,
+    modVerificationStatus,
     commitTrigger: manifest.commitTrigger,
     entryNodeId: manifest.dialogueGraph.entryNodeId,
   };
@@ -100,6 +166,7 @@ function generateDialogueGraphSqf(manifest: EpisodeManifest): string {
         speakerName: line.speakerName,
         text: line.text,
         toneInstruction: line.toneInstruction,
+        audioEffect: line.audioEffect ?? 'none',
         ttsCacheKey: line.ttsCacheKey,
       })),
       choices: node.choices.map((choice) => ({
@@ -122,6 +189,8 @@ function generateDialogueGraphSqf(manifest: EpisodeManifest): string {
     '// Cattle, Not Pets: Do not edit manually; regenerate via "npm run build".',
     '',
     `SG2_EP_MANIFEST_META = ${toSqfValue(meta, 0)};`,
+    '',
+    `SG2_EP_SQUAD_ROSTER = ${toSqfValue(squadRoster, 0)};`,
     '',
     `SG2_EP_VOICE_PROFILES = ${toSqfValue(manifest.voiceProfiles, 0)};`,
     '',
@@ -215,7 +284,7 @@ function generateDescriptionExt(manifest: EpisodeManifest): string {
 
 function generateInitSqf(manifest: EpisodeManifest): string {
   const epId = manifest.episodeId;
-  const sqfUnits = toSqfValue(manifest.spatialEntities.units, 0);
+  const sqfUnits = toSqfValue(resolveSquadDamageUnitIds(manifest), 0);
 
   return [
     `// Generated mission init.sqf for ${epId} (${manifest.title})`,
@@ -232,10 +301,10 @@ function generateInitSqf(manifest: EpisodeManifest): string {
     '',
     '[] call SG2_fnc_initStagedState;',
     '',
-    '// Attach non-lethal Incapacitated protection to named SG-2 squad units',
+    '// Attach non-lethal Incapacitated protection to protagonist and declared squad units',
     '{',
     '    private _unit = missionNamespace getVariable [_x, objNull];',
-    '    if (!isNull _unit && {(_x find "sg2_") == 0}) then {',
+    '    if (!isNull _unit) then {',
     '        [_unit] call SG2_fnc_handleSquadmateDamage;',
     '    };',
     `} forEach ${sqfUnits};`,
