@@ -30,6 +30,7 @@ Downstream Arma 3 TypeScript-to-SQF mission compiler, 2D **Portrait Dialogue** G
 arma3-sg2-mod/
 ├── CONTEXT.md                       # Byte-for-byte mirror of ../arma3-sg2-story/CONTEXT.md
 ├── AGENTS.md                        # Core compiler/runtime rules (CLAUDE.md & GEMINI.md symlink here)
+├── example.env                      # Repo-local env template for OpenAI TTS and Cloudflare R2
 ├── docs/
 │   ├── adr/                         # Byte-for-byte mirror of ../arma3-sg2-story/docs/adr/
 │   ├── agents/                      # Bounded stage guides (<= 140 lines, <= 10,240 bytes)
@@ -37,6 +38,7 @@ arma3-sg2-mod/
 │   ├── mod-catalog.json             # Approved Mod Catalog (Scouted -> Verified Workshop registry)
 │   └── BACKLOG.md                   # Deferred feature backlog & /grill-with-docs brainstorm log
 ├── src/
+│   ├── assets/                      # Cloudflare R2 Media Asset Vault 3-tier sync & push CLI
 │   ├── compiler/                    # TypeScript manifest-to-SQF/HPP compiler
 │   ├── runtime/                     # 2D Portrait Dialogue GUI, Recap Selector & Season Dossier SQF
 │   ├── tts/                         # SHA-256 cached OpenAI TTS .ogg synthesizer (--text-only default)
@@ -70,9 +72,17 @@ arma3-sg2-mod/
 
 ## Build, TTS Synthesis & Quality Gate Commands
 
+> **Pure Text & Code Repository (`ADR-0008`)**: `src/` stays 100% pure text and code with zero committed binary media. Mission portraits hydrate from `.sg2-vault/` (via `npm run assets:sync`) or generate deterministic 512x512 baseline JPEG stubs offline without credentials.
+
 ```bash
 # Compile upstream epXX-manifest.json into disposable build/missions/ (--text-only default, zero tokens)
 npm run build
+
+# Hydrate assetLock entries from private R2 sg2-media-vault into .sg2-vault/ using repo-local .env S3 SigV4 credentials (offline builds stay credential-free)
+npm run assets:sync
+
+# Upload a local draft asset to R2 sg2-media-vault and print its AssetLockEntry JSON
+npm run assets:push
 
 # Synthesize uncached OpenAI TTS .ogg lines by SHA-256 key (requires OPENAI_API_KEY)
 npm run tts:sync
