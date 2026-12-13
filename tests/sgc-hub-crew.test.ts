@@ -12,6 +12,7 @@ import {
   SGC_ALL_CREW,
   SGC_AMBIENT_STAFF,
   SGC_STORY_CREW,
+  SGC_TALIA_APPEARANCE,
   roundCoord,
   toVrPosition,
   validateSgcAmbientRoster,
@@ -19,6 +20,7 @@ import {
 import { validateSqfBracketBalance } from '../src/compiler/sqf-codegen.ts';
 import {
   DEFAULT_HHD_MOD_DIR,
+  auditFurnitureClearance,
   buildSgcHubMaster,
   getClass,
   getProp,
@@ -55,14 +57,55 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.equal(sciCiv.filter((m) => m.gender === 'female').length, 2);
 
     const patrols = SGC_AMBIENT_STAFF.filter((m) => (m.waypoints?.length ?? 0) >= 2);
-    assert.equal(patrols.length, 7);
-    assert.equal(patrols.filter((m) => m.category === 'military').length, 5);
-    assert.equal(patrols.filter((m) => m.category === 'scientist_labcoat').length, 1);
-    assert.equal(patrols.filter((m) => m.category === 'civilian_smartcasual').length, 1);
+    assert.equal(patrols.length, 16);
+    assert.equal(patrols.filter((m) => m.category === 'military').length, 10);
+    assert.equal(patrols.filter((m) => m.category === 'scientist_labcoat').length, 4);
+    assert.equal(patrols.filter((m) => m.category === 'civilian_smartcasual').length, 2);
 
-    const fraiser = SGC_STORY_CREW.find((m) => m.id === 'npc_fraiser');
-    assert.ok(fraiser);
+    const byStoryId = new Map(SGC_STORY_CREW.map((m) => [m.id, m]));
+    const mercer = byStoryId.get('sg2_mercer');
+    const hammond = byStoryId.get('npc_hammond');
+    const fraiser = byStoryId.get('npc_fraiser');
+    const sterling = byStoryId.get('sg2_sterling');
+    const hale = byStoryId.get('sg2_hale');
+    const boone = byStoryId.get('sg2_boone');
+    assert.ok(mercer && hammond && fraiser && sterling && hale && boone);
+
+    assert.equal(mercer.face, 'Miller');
+    assert.equal(mercer.inventory.uniform, 'SGA_SGC_BLUE');
+    assert.equal(mercer.inventory.goggles, 'TRYK_headset_glasses');
+
+    assert.equal(hammond.face, 'WhiteHead_19');
+    assert.equal(hammond.inventory.uniform, 'SGA_SGC_BLUE');
+
     assert.equal(fraiser.face, FRAISER_EXCLUSIVE_FACE);
+    assert.equal(fraiser.inventory.uniform, 'rds_uniform_doctor');
+
+    assert.equal(sterling.face, 'WhiteHead_09');
+    assert.equal(sterling.inventory.uniform, 'rds_uniform_schoolteacher');
+    assert.equal(sterling.inventory.goggles, 'G_Spectacles');
+    assert.ok(sterling.hhdPos[0] >= 59.0 && sterling.hhdPos[1] > 11.0);
+
+    assert.equal(hale.face, 'Kerry_A_F');
+    assert.equal(hale.inventory.uniform, 'SGA_SGC_BLUE');
+    assert.equal(hale.inventory.vest, 'SGA_sgc_vest');
+    assert.equal(hale.inventory.headgear, undefined);
+
+    assert.equal(boone.face, 'WhiteHead_17');
+    assert.equal(boone.inventory.uniform, 'SGA_SG1_Uniform');
+    assert.equal(boone.inventory.vest, 'SGA_sgc_vest');
+    assert.equal(boone.inventory.headgear, undefined);
+    assert.equal(boone.inventory.goggles, 'TRYK_Beard_Gr2');
+
+    assert.deepEqual(SGC_TALIA_APPEARANCE, {
+      id: 'sg2_talia',
+      unitClass: 'xs_female',
+      face: 'MHF_Female_Medrano_Bun',
+      altFace: 'xs_f_face_Nidia',
+      goggles: 'TRYK_Shemagh',
+      uniform: 'TRYK_U_B_PCUODs',
+    });
+    assert.equal(SGC_ALL_CREW.some((m) => m.id === 'sg2_talia'), false);
 
     const ambientFaces = females.map((f) => f.face);
     assert.equal(ambientFaces.includes(FRAISER_EXCLUSIVE_FACE), false);
@@ -78,17 +121,14 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
       assert.notEqual(member.inventory.uniform, 'SGA_SGC_OLIVE');
       assert.equal(bannedSet.has(member.inventory.vest ?? ''), false);
       assert.equal(bannedSet.has(member.inventory.headgear ?? ''), false);
+      assert.equal(bannedSet.has(member.inventory.goggles ?? ''), false);
       assert.equal(bannedSet.has(member.inventory.primaryWeapon?.name ?? ''), false);
       assert.equal(bannedSet.has(member.inventory.handgun?.name ?? ''), false);
     }
 
-    const mercer = SGC_STORY_CREW.find((m) => m.id === 'sg2_mercer');
-    assert.ok(mercer);
     assert.ok(mercer.hhdPos[2] >= 97.5, `Expected sg2_mercer on Briefing Room floor, got Z=${mercer.hhdPos[2]}`);
     assert.ok(mercer.hhdPos[1] > 11.0, `Expected sg2_mercer on Level 27 floor, got H=${mercer.hhdPos[1]}`);
 
-    const hammond = SGC_STORY_CREW.find((m) => m.id === 'npc_hammond');
-    assert.ok(hammond);
     assert.deepEqual(hammond.hhdPos, [31.92, 11.68, 102.2]);
 
     for (const patrol of patrols) {
@@ -147,12 +187,16 @@ describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
       '"SGCA1"',
       'forceWalk true',
       'forceAddUniform',
+      'addGoggles',
+      '_expectedGoggles',
     ]) {
       assert.ok(sqfText.includes(requiredSymbol), `Missing symbol "${requiredSymbol}"`);
     }
 
     assert.equal(sqfText.includes('AmovPercMwlk'), false);
     assert.equal(/switchMove\s*"AmovPercMwlk/i.test(sqfText), false);
+    assert.equal(sqfText.includes('vectorAdd [0, 0, 0.50]'), false);
+    assert.equal(sqfText.includes('Land_OfficeChair_01_F'), false);
   });
 });
 
@@ -211,6 +255,27 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
     }
   });
 
+  it('audits furniture clearance and rejects standing-on-table regressions', () => {
+    if (!fs.existsSync(path.join(DEFAULT_HHD_MOD_DIR, 'composition.sqe'))) {
+      return;
+    }
+    assert.deepEqual(auditFurnitureClearance(), []);
+
+    const mutatedCrew = SGC_ALL_CREW.map((m) =>
+      m.id === 'sg2_sterling'
+        ? {
+            ...m,
+            hhdPos: [56.95, 11.68, 93.23] as const,
+          }
+        : m,
+    );
+    const violations = auditFurnitureClearance({ crew: mutatedCrew });
+    assert.ok(
+      violations.some((v) => v.includes('sg2_sterling') && v.includes('Land_WoodenTable_large_F')),
+      `Expected auditFurnitureClearance to catch table collision, got: ${violations.join('; ')}`,
+    );
+  });
+
   it('builds sgc_hub_master.VR + SG2_SGC_Hub_Master and exports centered prefab manifest', () => {
     if (!fs.existsSync(path.join(DEFAULT_HHD_MOD_DIR, 'composition.sqe'))) {
       return;
@@ -235,7 +300,7 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       assert.equal(summary.ambientStaffCount, 40);
       assert.equal(summary.counts.groups, 46);
       assert.equal(summary.counts.units, 46);
-      assert.ok(summary.counts.waypoints >= 30);
+      assert.ok(summary.counts.waypoints >= 80);
       assert.ok(summary.sgaBasePos);
       assert.ok(Math.abs(summary.sgaBasePos[0] - 2000) < 0.01);
       assert.ok(Math.abs(summary.sgaBasePos[2] - 2000) < 0.01);
@@ -244,11 +309,27 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       const builtSqmText = fs.readFileSync(builtSqmPath, 'utf8');
       assert.equal(builtSqmText.includes('\u2014'), false);
       assert.deepEqual(validateSqfBracketBalance(builtSqmText, 'mission.sqm'), []);
+      assert.ok(builtSqmText.includes('goggles="TRYK_headset_glasses";'));
+      assert.ok(builtSqmText.includes('goggles="G_Spectacles";'));
+      assert.ok(builtSqmText.includes('goggles="TRYK_Beard_Gr2";'));
+      for (const expectedFace of [
+        '"Miller"',
+        '"WhiteHead_19"',
+        '"MHF_Female_Fraser_Bun"',
+        '"WhiteHead_09"',
+        '"Kerry_A_F"',
+        '"WhiteHead_17"',
+      ]) {
+        assert.ok(builtSqmText.includes(`value=${expectedFace};`), `Missing CustomAttributes face ${expectedFace}`);
+      }
 
+      const crewById = new Map(SGC_ALL_CREW.map((m) => [m.id, m]));
       const builtSqmAst = parseSqmDocument(builtSqmText, builtSqmPath);
       const missionEntities = getClass(getClass(builtSqmAst, 'Mission'), 'Entities');
       let elevatedUnitCount = 0;
       let groundUnitCount = 0;
+      let seatedUnitCount = 0;
+      let seatedGroundCount = 0;
       let moveWaypointCount = 0;
       let elevatedWaypointCount = 0;
 
@@ -267,6 +348,12 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
               const childDt = getProp(child, 'dataType');
               if (childDt === 'Object') {
                 const pos = getProp(getClass(child, 'PositionInfo'), 'position');
+                const unitId = getProp(getClass(child, 'Attributes'), 'name');
+                const spec = crewById.get(String(unitId));
+                const isSeated = spec?.taskAnim === 'SIT_AT_TABLE' || spec?.taskAnim === 'SIT';
+                if (isSeated) {
+                  seatedUnitCount += 1;
+                }
                 const flags = getProp(child, 'flags');
                 const atlOffset = getProp(child, 'atlOffset');
                 if (pos[1] > 5.05) {
@@ -274,6 +361,11 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
                   assert.equal(flags, 3);
                   assert.equal(atlOffset, roundCoord(pos[1] - 5.0));
                   assert.ok(atlOffset > 0);
+                } else if (isSeated) {
+                  groundUnitCount += 1;
+                  seatedGroundCount += 1;
+                  assert.equal(flags, 3);
+                  assert.equal(atlOffset, roundCoord(pos[1] - 5.0));
                 } else {
                   groundUnitCount += 1;
                   assert.equal(flags, 7);
@@ -312,11 +404,13 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
 
       inspectCrewEntities(missionEntities);
       assert.equal(elevatedUnitCount + groundUnitCount, 46);
+      assert.equal(seatedUnitCount, 4);
+      assert.equal(seatedGroundCount, 3);
       assert.ok(elevatedUnitCount >= 10, `Expected >= 10 elevated units, got ${elevatedUnitCount}`);
-      assert.ok(moveWaypointCount >= 28, `Expected >= 28 Move waypoints, got ${moveWaypointCount}`);
+      assert.ok(moveWaypointCount >= 64, `Expected >= 64 Move waypoints, got ${moveWaypointCount}`);
       assert.ok(
-        elevatedWaypointCount >= 10,
-        `Expected >= 10 elevated waypoints, got ${elevatedWaypointCount}`,
+        elevatedWaypointCount >= 24,
+        `Expected >= 24 elevated waypoints, got ${elevatedWaypointCount}`,
       );
 
       const builtInitSqf = fs.readFileSync(path.join(summary.missionOutDir, 'init.sqf'), 'utf8');
@@ -331,6 +425,9 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       assert.equal(builtTasksSqf.includes('SGA_SGC_OLIVE'), false);
       assert.ok(builtTasksSqf.includes('SGA_SG1_Uniform'));
       assert.ok(builtTasksSqf.includes('SGA_SGC_BLUE'));
+      assert.ok(builtTasksSqf.includes('TRYK_headset_glasses'));
+      assert.ok(builtTasksSqf.includes('G_Spectacles'));
+      assert.ok(builtTasksSqf.includes('TRYK_Beard_Gr2'));
 
       const exportRes = exportSgcHubPrefab({
         rootDir: tmpRoot,
@@ -338,7 +435,7 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
         syncDocs: false,
       });
       assert.equal(exportRes.manifest.unitCount, 46);
-      assert.equal(exportRes.manifest.patrolCount, 7);
+      assert.equal(exportRes.manifest.patrolCount, 16);
       assert.ok(fs.existsSync(exportRes.manifestPath));
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
