@@ -38,6 +38,7 @@ SG2_fnc_applySgcUnitIdentity = {
 
     if !(isPlayer _unit || {_unit in playableUnits} || {_unit in switchableUnits}) then {
         _unit allowDamage false;
+        _unit setDamage 0;
         _unit setCaptive true;
         _unit setBehaviour "SAFE";
         (group _unit) setBehaviour "SAFE";
@@ -479,59 +480,98 @@ SG2_fnc_initSgcLighting = {
         false
     };
 
-    private _lightProfiles = [
-        [true, "light27_conf1_1", [1.0, 0.98, 0.94], [0.22, 0.22, 0.24], 1400, [0.5, 1.5, 1.5, 0.05, 5, 11]],
-        [true, "light27_hammond1_1", [1.0, 0.90, 0.76], [0.16, 0.14, 0.12], 850, [0.5, 2.0, 2.0, 0.08, 4, 8]],
-        [true, "light28_controlroom1_1", [0.38, 0.58, 0.88], [0.06, 0.09, 0.14], 520, [0.5, 2.0, 2.0, 0.08, 4, 9]],
-        [true, "light28_gateroomfront_1", [0.76, 0.85, 0.98], [0.08, 0.10, 0.13], 1150, [0.5, 1.5, 1.5, 0.05, 6, 13]],
-        [true, "light28_gateroomback_1", [0.55, 0.65, 0.80], [0.05, 0.06, 0.08], 500, [0.5, 2.0, 2.0, 0.08, 5, 10]],
-        [true, "light28_medical1_1", [0.92, 0.97, 1.0], [0.20, 0.22, 0.24], 1350, [0.5, 1.5, 1.5, 0.05, 6, 12]],
-        [true, "light28_hall2_2", [0.68, 0.74, 0.82], [0.05, 0.06, 0.07], 380, [0.5, 2.5, 2.5, 0.10, 5, 10]],
-        [false, [-1.85, 8.91, 2.6], [0.96, 0.91, 0.82], [0.12, 0.11, 0.10], 850, [0.5, 2.0, 2.0, 0.06, 5, 10]],
-        [false, [1.55, -9.59, 2.6], [1.0, 0.89, 0.74], [0.14, 0.12, 0.10], 900, [0.5, 1.8, 1.8, 0.06, 6, 11]],
-        [false, [9.65, 6.11, 9.2], [0.88, 0.94, 1.0], [0.15, 0.16, 0.18], 1050, [0.5, 1.8, 1.8, 0.06, 6, 12]]
+    private _fixtures = [
+        ["briefing_west", [-14.4, 13.0, 9.3], [1.0, 0.98, 0.94], [0.44, 0.44, 0.46], 3600, [1.5, 1.0, 0.32, 0.04, 8, 14], 20],
+        ["briefing_east", [-10.4, 13.0, 9.3], [1.0, 0.98, 0.94], [0.44, 0.44, 0.46], 3600, [1.5, 1.0, 0.32, 0.04, 8, 14], 20],
+        ["gateroom_stargate", [-11.95, -8.29, 4.6], [0.85, 0.92, 1.0], [0.24, 0.28, 0.34], 4800, [2.0, 1.0, 0.24, 0.03, 10, 18], 28],
+        ["gateroom_center", [-11.95, -0.29, 4.6], [0.82, 0.90, 0.98], [0.22, 0.26, 0.31], 3400, [2.0, 1.0, 0.28, 0.035, 10, 17], 28],
+        ["gateroom_north", [-11.95, 6.11, 3.0], [0.78, 0.86, 0.96], [0.20, 0.23, 0.28], 2400, [1.5, 1.0, 0.35, 0.04, 8, 14], 26],
+        ["infirmary_north", [15.15, 7.41, 2.8], [0.93, 0.98, 1.0], [0.45, 0.48, 0.52], 3800, [1.5, 1.0, 0.30, 0.04, 8, 14], 20],
+        ["infirmary_south", [15.15, -0.59, 2.8], [0.93, 0.98, 1.0], [0.45, 0.48, 0.52], 3800, [1.5, 1.0, 0.30, 0.04, 8, 14], 20],
+        ["control_room", [-12.35, 13.41, 3.7], [0.62, 0.78, 1.0], [0.18, 0.24, 0.32], 2000, [1.5, 1.0, 0.40, 0.05, 7, 13], 22],
+        ["hammond_office", [-4.25, 10.91, 9.2], [1.0, 0.91, 0.78], [0.30, 0.27, 0.22], 2600, [1.5, 1.0, 0.38, 0.05, 6, 11], 18],
+        ["armory", [-1.65, 9.11, 2.8], [0.96, 0.94, 0.88], [0.30, 0.29, 0.27], 2800, [1.5, 1.0, 0.35, 0.045, 7, 13], 20],
+        ["mess_south", [1.35, -12.89, 2.8], [1.0, 0.91, 0.78], [0.30, 0.27, 0.22], 2600, [1.5, 1.0, 0.36, 0.045, 7, 13], 20],
+        ["mess_north", [1.35, -5.89, 2.8], [1.0, 0.91, 0.78], [0.30, 0.27, 0.22], 2600, [1.5, 1.0, 0.36, 0.045, 7, 13], 20],
+        ["malp_bay", [-2.35, 1.11, 2.8], [0.95, 0.93, 0.86], [0.24, 0.23, 0.22], 2300, [1.5, 1.0, 0.38, 0.05, 7, 12], 18],
+        ["observation_room", [13.95, -10.59, 2.8], [0.90, 0.96, 1.0], [0.32, 0.35, 0.38], 2800, [1.5, 1.0, 0.35, 0.045, 7, 13], 20],
+        ["science_lab", [6.95, 6.21, 9.2], [0.92, 0.97, 1.0], [0.38, 0.41, 0.44], 3300, [1.5, 1.0, 0.34, 0.045, 7, 13], 20],
+        ["archeology_office", [14.35, 6.21, 9.2], [1.0, 0.92, 0.80], [0.32, 0.29, 0.25], 2800, [1.5, 1.0, 0.36, 0.045, 7, 12], 18],
+        ["interrogation_room", [14.65, -12.09, 9.1], [0.94, 0.96, 0.90], [0.14, 0.15, 0.16], 2100, [1.2, 1.0, 0.48, 0.06, 6, 10], 16],
+        ["cargo_area", [-1.55, 1.91, 9.2], [0.92, 0.93, 0.90], [0.24, 0.24, 0.24], 2300, [1.5, 1.0, 0.38, 0.05, 7, 12], 18],
+        ["gym", [4.15, -7.59, 9.2], [0.94, 0.96, 0.98], [0.26, 0.28, 0.30], 2400, [1.5, 1.0, 0.38, 0.05, 7, 12], 18],
+        ["quarters", [15.15, 18.41, 9.2], [1.0, 0.90, 0.76], [0.24, 0.22, 0.19], 2200, [1.5, 1.0, 0.40, 0.05, 6, 11], 16],
+        ["corridor_l28_west", [-2.35, 15.41, 2.7], [0.80, 0.86, 0.94], [0.18, 0.20, 0.23], 1450, [1.5, 1.0, 0.42, 0.055, 7, 13], 18],
+        ["corridor_l28_east", [6.65, 15.41, 2.7], [0.80, 0.86, 0.94], [0.18, 0.20, 0.23], 1450, [1.5, 1.0, 0.42, 0.055, 7, 13], 18],
+        ["corridor_l28_med", [9.65, 2.41, 2.7], [0.82, 0.88, 0.95], [0.18, 0.20, 0.23], 1450, [1.5, 1.0, 0.42, 0.055, 7, 13], 18],
+        ["corridor_l27_west", [-13.35, 5.11, 9.2], [0.80, 0.86, 0.94], [0.18, 0.20, 0.23], 1450, [1.5, 1.0, 0.42, 0.055, 7, 13], 18],
+        ["corridor_l27_mid", [-4.35, 5.11, 9.2], [0.80, 0.86, 0.94], [0.18, 0.20, 0.23], 1450, [1.5, 1.0, 0.42, 0.055, 7, 13], 18],
+        ["corridor_l27_east", [8.65, -2.09, 9.2], [0.80, 0.86, 0.94], [0.18, 0.20, 0.23], 1450, [1.5, 1.0, 0.42, 0.055, 7, 13], 18]
     ];
 
-    private _lights = [];
+    private _activeLights = createHashMap;
     private _pp = -1;
     private _ppEnabled = false;
-    private _lastDayMode = false;
+    private _lastMult = -1;
     private _lastPpDay = false;
+    private _lastBaseASL = [0, 0, 0];
+    private _lastBaseDir = [0, 1, 0];
+    private _lastBaseUp = [0, 0, 1];
 
     while {!isNull _sgcBase && {alive player || {time > 0}}} do {
-        if ((missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) && {!isNull player} && {(player distance _sgcBase) <= 55}) then {
+        if ((missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) && {!isNull player} && {(player distance _sgcBase) <= 65}) then {
+            private _scale = (missionNamespace getVariable ["SG2_SGC_LIGHT_SCALE", 1.0]) max 0.1;
             private _isDay = (sunOrMoon > 0.25);
-            private _mult = if (_isDay) then {2.2} else {1.0};
+            private _mult = (if (_isDay) then {1.8} else {1.0}) * _scale;
+            private _multChanged = (_mult isNotEqualTo _lastMult);
+            private _baseASL = getPosASL _sgcBase;
+            private _baseDir = vectorDir _sgcBase;
+            private _baseUp = vectorUp _sgcBase;
+            private _baseMoved = (_baseASL isNotEqualTo _lastBaseASL) || {_baseDir isNotEqualTo _lastBaseDir} || {_baseUp isNotEqualTo _lastBaseUp};
+            private _playerASL = getPosASL player;
 
-            if ((count _lights) == 0 || {_isDay isNotEqualTo _lastDayMode}) then {
-                if ((count _lights) == 0) then {
-                    {
-                        _x params ["_useMem", "_target", "_col", "_amb", "_baseIntensity", "_atten"];
-                        private _l = "#lightpoint" createVehicleLocal [0, 0, 0];
-                        if (!isNull _l) then {
-                            if (_useMem) then {
-                                _l attachTo [_sgcBase, [0, 0, -1.2], _target];
-                            } else {
-                                _l attachTo [_sgcBase, _target];
-                            };
-                            _l setLightUseFlare false;
-                            _l setLightDayLight true;
-                            _l setLightColor _col;
-                            _l setLightAmbient _amb;
-                            _l setLightAttenuation _atten;
-                        };
-                        _lights pushBack _l;
-                    } forEach _lightProfiles;
-                };
+            {
+                _x params ["_id", "_offset", "_col", "_amb", "_baseIntensity", "_atten", "_activeRange"];
+                private _posASL = _baseASL vectorAdd (_sgcBase vectorModelToWorld _offset);
+                private _dist = _playerASL distance _posASL;
+                private _hasLight = _id in _activeLights;
 
-                {
-                    if (!isNull _x) then {
-                        private _baseIntensity = (_lightProfiles select _forEachIndex) select 4;
-                        _x setLightIntensity (_baseIntensity * _mult);
+                if (_dist <= _activeRange && {!_hasLight}) then {
+                    private _l = "#lightpoint" createVehicleLocal [0, 0, 0];
+                    if (!isNull _l) then {
+                        _l setPosASL _posASL;
+                        _l setLightUseFlare false;
+                        _l setLightDayLight true;
+                        _l setLightColor _col;
+                        _l setLightAmbient _amb;
+                        _l setLightAttenuation _atten;
+                        _l setLightIntensity (_baseIntensity * _mult);
+                        _activeLights set [_id, _l];
                     };
-                } forEach _lights;
-                _lastDayMode = _isDay;
-            };
+                } else {
+                    if (_hasLight) then {
+                        private _l = _activeLights get _id;
+                        if (_dist > (_activeRange + 4) || {isNull _l}) then {
+                            if (!isNull _l) then {
+                                deleteVehicle _l;
+                            };
+                            _activeLights deleteAt _id;
+                        } else {
+                            if (_baseMoved) then {
+                                _l setPosASL _posASL;
+                            };
+                            if (_multChanged) then {
+                                _l setLightIntensity (_baseIntensity * _mult);
+                            };
+                        };
+                    };
+                };
+            } forEach _fixtures;
+
+            _lastMult = _mult;
+            _lastBaseASL = _baseASL;
+            _lastBaseDir = _baseDir;
+            _lastBaseUp = _baseUp;
 
             if (_pp < 0) then {
                 _pp = ppEffectCreate ["ColorCorrections", 1505];
@@ -540,23 +580,25 @@ SG2_fnc_initSgcLighting = {
             if (_pp >= 0 && {!_ppEnabled || {_isDay isNotEqualTo _lastPpDay}}) then {
                 _pp ppEffectEnable true;
                 if (_isDay) then {
-                    _pp ppEffectAdjust [0.62, 1.12, -0.04, [0.0, 0.01, 0.03, 0.10], [0.86, 0.92, 1.0, 0.92], [0.299, 0.587, 0.114, 0]];
+                    _pp ppEffectAdjust [0.72, 1.08, -0.02, [0, 0.01, 0.02, 0.06], [0.90, 0.94, 1.0, 0.94], [0.299, 0.587, 0.114, 0]];
                 } else {
-                    _pp ppEffectAdjust [1.0, 1.04, -0.02, [0, 0, 0, 0], [0.96, 0.98, 1.02, 0.97], [0.299, 0.587, 0.114, 0]];
+                    _pp ppEffectAdjust [1.0, 1.02, 0.0, [0, 0, 0, 0], [0.98, 0.99, 1.02, 0.99], [0.299, 0.587, 0.114, 0]];
                 };
                 _pp ppEffectCommit 0.5;
                 _ppEnabled = true;
                 _lastPpDay = _isDay;
             };
         } else {
-            if ((count _lights) > 0) then {
+            if (count _activeLights > 0) then {
                 {
-                    if (!isNull _x) then {
-                        deleteVehicle _x;
+                    private _l = _activeLights get _x;
+                    if (!isNull _l) then {
+                        deleteVehicle _l;
                     };
-                } forEach _lights;
-                _lights = [];
+                } forEach (keys _activeLights);
+                _activeLights = createHashMap;
             };
+            _lastMult = -1;
             if (_pp >= 0 && {_ppEnabled}) then {
                 _pp ppEffectEnable false;
                 _pp ppEffectCommit 0.25;
@@ -564,15 +606,16 @@ SG2_fnc_initSgcLighting = {
             };
         };
 
-        sleep 1.0;
+        sleep 0.5;
     };
 
     {
-        if (!isNull _x) then {
-            deleteVehicle _x;
+        private _l = _activeLights get _x;
+        if (!isNull _l) then {
+            deleteVehicle _l;
         };
-    } forEach _lights;
-    _lights = [];
+    } forEach (keys _activeLights);
+    _activeLights = createHashMap;
 
     if (_pp >= 0) then {
         _pp ppEffectEnable false;
