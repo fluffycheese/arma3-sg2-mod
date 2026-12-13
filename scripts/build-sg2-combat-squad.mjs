@@ -1,21 +1,26 @@
 /**
  * Builds the standalone SG2_Combat_Squad Eden Composition (header.sqe + composition.sqe)
- * containing the 4-member playable West combat squad (sg2_mercer, sg2_hale, sg2_boone, sg2_talia)
- * with combat-ready CUP/SGA/TRYK/MHFH loadouts and allowDamage enabled for combat testing.
+ * and the sg2_combat_test.Stratis live combat sandbox mission containing the 4-member playable
+ * West combat squad (sg2_mercer, sg2_hale, sg2_boone, sg2_talia) and 2 hostile Jaffa patrols.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   DEFAULT_ARMA_DOCS_DIR,
+  buildAddonsMetaDataBlock,
   cls,
   makeBlock,
   prop,
+  reindexEntitiesAndIds,
   sanitizeNoEmDash,
   serializeSqmDocument,
 } from './build-sgc-hub-master.mjs';
 import { validateSqfBracketBalance } from '../src/compiler/sqf-codegen.ts';
+
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
 
 export const COMPOSITION_NAME = 'SG2_Combat_Squad';
 export const COMPOSITION_AUTHOR = 'Stargate SG-2';
@@ -26,11 +31,35 @@ export const DEFAULT_COMBAT_SQUAD_OUT_DIR = path.join(
   COMPOSITION_NAME,
 );
 
+export const DEFAULT_COMBAT_TEST_MISSION_NAME = 'sg2_combat_test.Stratis';
+export const DEFAULT_COMBAT_TEST_MISSION_DIR = path.join(
+  DEFAULT_ARMA_DOCS_DIR,
+  'missions',
+  DEFAULT_COMBAT_TEST_MISSION_NAME,
+);
+
 export const COMBAT_SQUAD_REQUIRED_ADDONS = [
   'A3_Characters_F',
   'A3_Weapons_F',
   'A3_Weapons_F_Explosives',
   'sga_sgc_units',
+  'mhfh_heads',
+  'TRYK_Uniform',
+  'TRYK_Shemaghs',
+  'xs_female_xs_f_base',
+  'CUP_Weapons_MP5',
+  'CUP_Weapons_M9',
+  'CUP_Weapons_M16',
+  'CUP_Weapons_M249',
+  'CUP_Weapons_Ammunition',
+];
+
+export const COMBAT_TEST_REQUIRED_ADDONS = [
+  'A3_Characters_F',
+  'A3_Weapons_F',
+  'A3_Weapons_F_Explosives',
+  'sga_sgc_units',
+  'sga_jaffa',
   'mhfh_heads',
   'TRYK_Uniform',
   'TRYK_Shemaghs',
@@ -184,7 +213,7 @@ export const COMBAT_SQUAD_MEMBERS = [
     position: [0, 0, -4.5],
     description: 'Talia of Abydos (SG-2 Linguist)',
     init: "this setName ['Talia of Abydos','Talia','of Abydos'];",
-    face: 'MHF_Female_Medrano_Bun',
+    face: 'xs_f_face_Nidia',
     inventory: {
       primaryWeapon: {
         name: 'CUP_smg_MP5A5',
@@ -211,6 +240,67 @@ export const COMBAT_SQUAD_MEMBERS = [
       radio: 'ItemRadio',
       goggles: 'TRYK_Shemagh',
     },
+  },
+];
+
+export const JAFFA_PATROL_SQUADS = [
+  {
+    squadId: 'jaffa_patrol_1',
+    units: [
+      {
+        varName: 'jaffa_p1_leader',
+        type: 'sga_jaffa_leader',
+        rank: 'SERGEANT',
+        position: [2060, 0, 5540],
+      },
+      {
+        varName: 'jaffa_p1_guard',
+        type: 'sga_jaffa_serpent_guard_open',
+        rank: 'CORPORAL',
+        position: [2057, 0, 5542],
+      },
+      {
+        varName: 'jaffa_p1_warrior',
+        type: 'sga_jaffa',
+        rank: 'PRIVATE',
+        position: [2063, 0, 5542],
+      },
+    ],
+    waypoints: [
+      [2060, 0, 5540],
+      [2045, 0, 5540],
+      [2045, 0, 5515],
+      [2075, 0, 5515],
+    ],
+  },
+  {
+    squadId: 'jaffa_patrol_2',
+    units: [
+      {
+        varName: 'jaffa_p2_leader',
+        type: 'sga_jaffa_leader',
+        rank: 'SERGEANT',
+        position: [2110, 0, 5480],
+      },
+      {
+        varName: 'jaffa_p2_guard',
+        type: 'sga_jaffa_serpent_guard_open',
+        rank: 'CORPORAL',
+        position: [2107, 0, 5482],
+      },
+      {
+        varName: 'jaffa_p2_warrior',
+        type: 'sga_jaffa',
+        rank: 'PRIVATE',
+        position: [2113, 0, 5482],
+      },
+    ],
+    waypoints: [
+      [2110, 0, 5480],
+      [2090, 0, 5480],
+      [2090, 0, 5455],
+      [2125, 0, 5455],
+    ],
   },
 ];
 
@@ -282,7 +372,10 @@ function buildCombatInventoryClass(inv) {
   return cls('Inventory', entries);
 }
 
-function buildCombatUnitBlock(member) {
+function buildCombatUnitBlock(member, options = {}) {
+  const position = options.position ?? member.position;
+  const angles = options.angles ?? [0, 0, 0];
+
   const attrEntries = [
     prop('name', member.varName),
     prop('description', member.description),
@@ -314,8 +407,8 @@ function buildCombatUnitBlock(member) {
   return makeBlock([
     prop('dataType', 'Object'),
     cls('PositionInfo', [
-      prop('position', [...member.position], true),
-      prop('angles', [0, 0, 0], true),
+      prop('position', [...position], true),
+      prop('angles', [...angles], true),
     ]),
     prop('side', member.side),
     prop('flags', member.flags),
@@ -324,6 +417,92 @@ function buildCombatUnitBlock(member) {
     prop('type', member.type),
     prop('atlOffset', 0),
     customAttrs,
+  ]);
+}
+
+function buildJaffaUnitBlock(unit) {
+  return makeBlock([
+    prop('dataType', 'Object'),
+    cls('PositionInfo', [
+      prop('position', [...unit.position], true),
+      prop('angles', [0, 0, 0], true),
+    ]),
+    prop('side', 'East'),
+    prop('flags', 5),
+    cls('Attributes', [
+      prop('name', unit.varName),
+      prop('rank', unit.rank),
+      prop('init', ''),
+    ]),
+    prop('id', 0),
+    prop('type', unit.type),
+    prop('atlOffset', 0),
+  ]);
+}
+
+function buildJaffaWaypointBlock(wpPos, wpType) {
+  const entries = [
+    prop('dataType', 'Waypoint'),
+    prop('position', [...wpPos], true),
+    cls('Effects', []),
+  ];
+  if (wpType === 'Move') {
+    entries.push(
+      prop('speed', 'LIMITED'),
+      prop('combat', 'SAFE'),
+      prop('combatMode', 'YELLOW'),
+      prop('timeoutMin', 2),
+      prop('timeoutMid', 4),
+      prop('timeoutMax', 6),
+    );
+  }
+  entries.push(
+    prop('showWP', 'NEVER'),
+    prop('id', 0),
+    prop('type', wpType),
+    prop('atlOffset', 0),
+  );
+  return makeBlock(entries);
+}
+
+function buildJaffaPatrolGroupBlock(squad) {
+  const groupEntities = [prop('items', squad.units.length + squad.waypoints.length + 1)];
+  let entityIdx = 0;
+
+  for (const unit of squad.units) {
+    groupEntities.push({
+      kind: 'class',
+      name: `Item${entityIdx}`,
+      block: buildJaffaUnitBlock(unit),
+    });
+    entityIdx += 1;
+  }
+
+  for (const wpPos of squad.waypoints) {
+    groupEntities.push({
+      kind: 'class',
+      name: `Item${entityIdx}`,
+      block: buildJaffaWaypointBlock(wpPos, 'Move'),
+    });
+    entityIdx += 1;
+  }
+
+  groupEntities.push({
+    kind: 'class',
+    name: `Item${entityIdx}`,
+    block: buildJaffaWaypointBlock(squad.waypoints[0], 'Cycle'),
+  });
+
+  return makeBlock([
+    prop('dataType', 'Group'),
+    prop('side', 'East'),
+    cls('Entities', groupEntities),
+    cls('Attributes', [
+      prop('combatMode', 'YELLOW'),
+      prop('behaviour', 'SAFE'),
+    ]),
+    prop('id', 0),
+    prop('atlOffset', 0),
   ]);
 }
 
@@ -373,19 +552,192 @@ export function buildCombatSquadCompositionSqe() {
   return `${serializeSqmDocument(compAst, 0)}\n`;
 }
 
+export function buildCombatTestMissionSqm() {
+  const squadAnchor = [2060, 0, 5650];
+  const squadAngles = [0, 3.141593, 0];
+
+  const sg2GroupEntities = [prop('items', COMBAT_SQUAD_MEMBERS.length)];
+  COMBAT_SQUAD_MEMBERS.forEach((member, idx) => {
+    const worldPos = [
+      squadAnchor[0] - member.position[0],
+      0,
+      squadAnchor[2] - member.position[2],
+    ];
+    sg2GroupEntities.push({
+      kind: 'class',
+      name: `Item${idx}`,
+      block: buildCombatUnitBlock(member, {
+        position: worldPos,
+        angles: squadAngles,
+      }),
+    });
+  });
+
+  const sg2Group = makeBlock([
+    prop('dataType', 'Group'),
+    prop('side', 'West'),
+    cls('Entities', sg2GroupEntities),
+    cls('Attributes', [
+      prop('combatMode', 'YELLOW'),
+      prop('behaviour', 'AWARE'),
+    ]),
+    prop('id', 0),
+    prop('atlOffset', 0),
+  ]);
+
+  const allGroups = [sg2Group, ...JAFFA_PATROL_SQUADS.map((sq) => buildJaffaPatrolGroupBlock(sq))];
+  const missionEntities = makeBlock([
+    prop('items', allGroups.length),
+    ...allGroups.map((groupBlock, idx) => ({
+      kind: 'class',
+      name: `Item${idx}`,
+      block: groupBlock,
+    })),
+  ]);
+
+  const maxId = reindexEntitiesAndIds(missionEntities, { nextId: 1 });
+
+  const missionSqmAst = makeBlock([
+    prop('version', 54),
+    cls('EditorData', [
+      prop('moveGridStep', 1),
+      prop('angleGridStep', 0.2617994),
+      prop('scaleGridStep', 1),
+      prop('autoGroupingDist', 10),
+      prop('toggles', 1),
+      cls('ItemIDProvider', [prop('nextID', maxId + 1)]),
+      cls('MarkerIDProvider', [prop('nextID', 1)]),
+      cls('Camera', [
+        prop('pos', [2060, 22, 5675], true),
+        prop('dir', [0, -0.447214, -0.894427], true),
+        prop('up', [0, 0.894427, -0.447214], true),
+        prop('aside', [-1, 0, 0], true),
+      ]),
+    ]),
+    prop('binarizationWanted', 0),
+    prop('sourceName', 'sg2_combat_test'),
+    prop('addons', [...COMBAT_TEST_REQUIRED_ADDONS], true),
+    {
+      kind: 'class',
+      name: 'AddonsMetaData',
+      block: buildAddonsMetaDataBlock(COMBAT_TEST_REQUIRED_ADDONS),
+    },
+    prop('randomSeed', 20260701),
+    cls('ScenarioData', [
+      prop('author', 'Stargate SG-2'),
+      prop('overviewText', 'SG2: Combat Feel & Squad Sandbox on Stratis'),
+      cls('Header', [
+        prop('gameType', 'Coop'),
+        prop('minPlayers', 1),
+        prop('maxPlayers', 4),
+      ]),
+    ]),
+    cls('Mission', [
+      cls('Intel', [
+        prop('briefingName', 'SG2: Combat Feel & Squad Sandbox'),
+        prop(
+          'overviewText',
+          'Live Stratis combat sandbox for testing B-007 gunplay, quick orders, survivability, and Jaffa AI.',
+        ),
+        prop('startWeather', 0.1),
+        prop('startWind', 0),
+        prop('startWaves', 0),
+        prop('forecastWeather', 0.1),
+        prop('forecastWind', 0),
+        prop('forecastWaves', 0),
+        prop('forecastLightnings', 0),
+        prop('year', 1997),
+        prop('month', 8),
+        prop('day', 1),
+        prop('hour', 14),
+        prop('minute', 30),
+        prop('startFogDecay', 0.014),
+        prop('forecastFogDecay', 0.014),
+      ]),
+      { kind: 'class', name: 'Entities', block: missionEntities },
+    ]),
+  ]);
+
+  return `${serializeSqmDocument(missionSqmAst, 0)}\n`;
+}
+
+export function buildCombatTestDescriptionExt() {
+  return [
+    '// Generated by scripts/build-sg2-combat-squad.mjs (Cattle, Not Pets)',
+    '',
+    'author = "Stargate SG-2";',
+    'onLoadName = "SG2: Combat Feel & Squad Sandbox";',
+    'briefingName = "SG2: Combat Feel & Squad Sandbox";',
+    'onLoadMission = "Stratis Live Combat Sandbox (SG-2 Squad vs Jaffa Patrols)";',
+    '',
+    'class Header',
+    '{',
+    '    gameType = Coop;',
+    '    minPlayers = 1;',
+    '    maxPlayers = 4;',
+    '};',
+    '',
+    'respawn = 3;',
+    'respawnDelay = 5;',
+    'disabledAI = 0;',
+    'enableDebugConsole = 1;',
+    '',
+  ].join('\n');
+}
+
+export function buildCombatTestInitSqf() {
+  return [
+    '// Generated by scripts/build-sg2-combat-squad.mjs (Cattle, Not Pets)',
+    '',
+    'call compile preprocessFileLineNumbers "functions\\fn_engagementPosture.sqf";',
+    'call compile preprocessFileLineNumbers "functions\\fn_combatFeel.sqf";',
+    '',
+    '[] call SG2_fnc_initCombatFeel;',
+    '',
+  ].join('\n');
+}
+
 /**
- * Generates header.sqe and composition.sqe for SG2_Combat_Squad, validates bracket/quote
- * balance and zero em-dash hygiene, and writes both files to outDir.
+ * Generates SG2_Combat_Squad (header.sqe + composition.sqe) and sg2_combat_test.Stratis
+ * mission files, validates bracket/quote balance and zero em-dash hygiene, and writes outputs.
  */
 export function buildSg2CombatSquadComposition(options = {}) {
+  const rootDir = path.resolve(options.rootDir ?? DEFAULT_REPO_ROOT);
   const outDir = path.resolve(options.outDir ?? DEFAULT_COMBAT_SQUAD_OUT_DIR);
+  const missionDir = path.resolve(
+    options.missionDir ??
+      (options.outDir
+        ? path.join(path.dirname(outDir), DEFAULT_COMBAT_TEST_MISSION_NAME)
+        : DEFAULT_COMBAT_TEST_MISSION_DIR),
+  );
+
   const headerText = buildCombatSquadHeaderSqe();
   const compositionText = buildCombatSquadCompositionSqe();
+  const missionSqmText = buildCombatTestMissionSqm();
+  const descriptionExtText = buildCombatTestDescriptionExt();
+  const initSqfText = buildCombatTestInitSqf();
 
-  for (const [label, content] of [
+  const runtimeFunctionsDir = path.join(rootDir, 'src', 'runtime', 'functions');
+  const fnEngagementText = fs.readFileSync(
+    path.join(runtimeFunctionsDir, 'fn_engagementPosture.sqf'),
+    'utf8',
+  );
+  const fnCombatFeelText = fs.readFileSync(
+    path.join(runtimeFunctionsDir, 'fn_combatFeel.sqf'),
+    'utf8',
+  );
+
+  const outputsToValidate = [
     ['header.sqe', headerText],
     ['composition.sqe', compositionText],
-  ]) {
+    ['mission.sqm', missionSqmText],
+    ['description.ext', descriptionExtText],
+    ['init.sqf', initSqfText],
+    ['functions/fn_engagementPosture.sqf', fnEngagementText],
+    ['functions/fn_combatFeel.sqf', fnCombatFeelText],
+  ];
+
+  for (const [label, content] of outputsToValidate) {
     if (sanitizeNoEmDash(content) !== content) {
       throw new Error(`Em-dash violation detected in generated ${label}`);
     }
@@ -401,34 +753,63 @@ export function buildSg2CombatSquadComposition(options = {}) {
   fs.writeFileSync(headerPath, headerText, 'utf8');
   fs.writeFileSync(compositionPath, compositionText, 'utf8');
 
+  const missionFunctionsDir = path.join(missionDir, 'functions');
+  fs.mkdirSync(missionFunctionsDir, { recursive: true });
+  const missionSqmPath = path.join(missionDir, 'mission.sqm');
+  const descriptionExtPath = path.join(missionDir, 'description.ext');
+  const initSqfPath = path.join(missionDir, 'init.sqf');
+  const missionFnEngagementPath = path.join(missionFunctionsDir, 'fn_engagementPosture.sqf');
+  const missionFnCombatFeelPath = path.join(missionFunctionsDir, 'fn_combatFeel.sqf');
+
+  fs.writeFileSync(missionSqmPath, missionSqmText, 'utf8');
+  fs.writeFileSync(descriptionExtPath, descriptionExtText, 'utf8');
+  fs.writeFileSync(initSqfPath, initSqfText, 'utf8');
+  fs.writeFileSync(missionFnEngagementPath, fnEngagementText, 'utf8');
+  fs.writeFileSync(missionFnCombatFeelPath, fnCombatFeelText, 'utf8');
+
+  const enemyUnitCount = JAFFA_PATROL_SQUADS.reduce((sum, sq) => sum + sq.units.length, 0);
+
   return {
     outDir,
     headerPath,
     compositionPath,
+    missionDir,
+    missionSqmPath,
+    descriptionExtPath,
+    initSqfPath,
+    functionFiles: ['functions/fn_engagementPosture.sqf', 'functions/fn_combatFeel.sqf'],
     unitCount: COMBAT_SQUAD_MEMBERS.length,
+    enemyUnitCount,
     addonsCount: COMBAT_SQUAD_REQUIRED_ADDONS.length,
+    missionAddonsCount: COMBAT_TEST_REQUIRED_ADDONS.length,
   };
 }
 
-function parseCliOutDir(argv) {
+function parseCliOptions(argv) {
+  const parsed = {};
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--out-dir') {
       const next = argv[i + 1];
-      if (!next) {
-        throw new Error('Missing value after --out-dir');
-      }
-      return next;
-    }
-    if (arg.startsWith('--out-dir=')) {
+      if (!next) throw new Error('Missing value after --out-dir');
+      parsed.outDir = next;
+      i += 1;
+    } else if (arg.startsWith('--out-dir=')) {
       const value = arg.slice('--out-dir='.length);
-      if (!value) {
-        throw new Error('Missing value in --out-dir=<path>');
-      }
-      return value;
+      if (!value) throw new Error('Missing value in --out-dir=<path>');
+      parsed.outDir = value;
+    } else if (arg === '--mission-dir') {
+      const next = argv[i + 1];
+      if (!next) throw new Error('Missing value after --mission-dir');
+      parsed.missionDir = next;
+      i += 1;
+    } else if (arg.startsWith('--mission-dir=')) {
+      const value = arg.slice('--mission-dir='.length);
+      if (!value) throw new Error('Missing value in --mission-dir=<path>');
+      parsed.missionDir = value;
     }
   }
-  return undefined;
+  return parsed;
 }
 
 const isMainEntry =
@@ -437,11 +818,13 @@ const isMainEntry =
 
 if (isMainEntry) {
   try {
-    const outDir = parseCliOutDir(process.argv.slice(2));
-    const summary = buildSg2CombatSquadComposition(outDir ? { outDir } : {});
+    const cliOptions = parseCliOptions(process.argv.slice(2));
+    const summary = buildSg2CombatSquadComposition(cliOptions);
     console.log(
       `[sg2:build-squad] Built ${COMPOSITION_NAME} (${summary.unitCount} units, ` +
-        `${summary.addonsCount} addons) -> ${summary.outDir}`,
+        `${summary.addonsCount} addons) -> ${summary.outDir}\n` +
+        `[sg2:build-squad] Built ${DEFAULT_COMBAT_TEST_MISSION_NAME} (${summary.unitCount} SG-2 + ` +
+        `${summary.enemyUnitCount} Jaffa, ${summary.missionAddonsCount} addons) -> ${summary.missionDir}`,
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
