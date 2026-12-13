@@ -102,7 +102,7 @@ Each Deployment Kit configures uniform, matching vest, headgear, and backpack pe
 | `sg2_boone` | **Master Chief Marcus Boone** (`vis_boone`) | `WhiteHead_17` (weathered late-40s veteran) | `TRYK_Beard_Gr2` (thick full grizzled salt-and-pepper beard) | Bare head on base; `SGA_SG1_Uniform` + `SGA_sgc_vest`. |
 | `npc_hammond` | **Maj. Gen. George S. Hammond** (`vis_hammond`) | `WhiteHead_19` (older clean-shaven receding/bald silver-sided face) | None | Bare head; `SGA_SGC_BLUE` (interim until `< 2 MB` `@SG2_Core` USAF Service Dress retexture). |
 | `npc_fraiser` | **Dr. Janet Fraiser** (`vis_fraiser`) | `MHF_Female_Fraser_Bun` (exclusive) | None | `rds_uniform_doctor` (crisp white medical lab coat). |
-| `sg2_talia` | **Talia of Abydos** (`vis_talia`, `ep01+` roster spec) | `Female Base` (`3512123477`, `xs_female` / `xs_f_face_Nidia` or `MHF_Female_Medrano_Bun` warm olive complexion + dark brunette low nape bun) | `TRYK_Shemagh` (woven earth-tan Abydonian scarf) | `TRYK_U_B_PCUODs` (weathered oversized olive field jacket) or `xs_f_jacket_uni` / `xs_female_uni` off-duty/formal. |
+| `sg2_talia` | **Talia of Abydos** (`vis_talia`, `ep01+` roster spec) | `xs_f_face_Nidia` (primary, from `Female Base` `3512123477`; alt `xs_f_face_Nidia_y`; note that `xs_female` uses its own `xs_f_face_*` head classes rather than `MHF_Female_*`, which caused Arma 3 to fall back to the default blonde face) | `TRYK_Shemagh` (woven earth-tan Abydonian scarf) | `TRYK_U_B_PCUODs` (weathered oversized olive field jacket) or `xs_f_jacket_uni` / `xs_female_uni` off-duty/formal. |
 
 ---
 
