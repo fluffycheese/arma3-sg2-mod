@@ -156,6 +156,25 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.ok(obsPatrol.hhdPos[1] < 6.0, `Expected Observation Room H < 6.0, got ${obsPatrol.hhdPos[1]}`);
     assert.ok(obsPatrol.hhdPos[2] < 83, `Expected Observation Room Z < 83, got ${obsPatrol.hhdPos[2]}`);
 
+    const rampPatrol = byAmbientId.get('sgc_mil_patrol_l28_gateroom_2');
+    assert.ok(rampPatrol);
+    assert.ok(
+      rampPatrol.hhdPos[2] >= 86.0,
+      `Expected sgc_mil_patrol_l28_gateroom_2 hhdPos[2] >= 86.0, got ${rampPatrol.hhdPos[2]}`,
+    );
+    assert.deepEqual(rampPatrol.hhdPos, [29.8, 5.01, 86.6]);
+    assert.deepEqual(rampPatrol.waypoints, [
+      [29.8, 5.01, 86.6],
+      [34.0, 5.01, 86.6],
+      [34.0, 5.01, 93.2],
+      [29.8, 5.01, 93.2],
+    ]);
+    assert.deepEqual(toVrPosition(rampPatrol.hhdPos), [
+      roundCoord(29.8 + 1956.15),
+      5.01,
+      roundCoord(86.6 + 1911.91),
+    ]);
+
     assert.deepEqual(SGC_TALIA_APPEARANCE, {
       id: 'sg2_talia',
       unitClass: 'xs_female',
@@ -271,13 +290,24 @@ describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
       'setLightAttenuation',
       'enableSimulationGlobal',
       'hideObjectGlobal',
-      'light27_conf1_1',
-      'light27_hammond1_1',
-      'light28_controlroom1_1',
-      'light28_gateroomfront_1',
-      'light28_gateroomback_1',
-      'light28_medical1_1',
-      'light28_hall2_2',
+      'setPosASL',
+      'vectorModelToWorld',
+      'SG2_SGC_LIGHT_SCALE',
+      'createHashMap',
+      '"briefing_west"',
+      '"briefing_east"',
+      '"gateroom_stargate"',
+      '"gateroom_center"',
+      '"gateroom_north"',
+      '"infirmary_north"',
+      '"infirmary_south"',
+      '"control_room"',
+      '"hammond_office"',
+      '"armory"',
+      '"mess_south"',
+      '"corridor_l28_west"',
+      '"corridor_l27_west"',
+      'setDamage 0',
       'SG2_fnc_initPlayerMovement',
       'SG2_fnc_startSgcAmbience',
       'SG2_fnc_initStoryCrewNameplates',
@@ -308,6 +338,8 @@ describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
     assert.equal(/switchMove\s*"AmovPercMwlk/i.test(sqfText), false);
     assert.equal(sqfText.includes('vectorAdd [0, 0, 0.50]'), false);
     assert.equal(sqfText.includes('Land_OfficeChair_01_F'), false);
+    assert.equal(sqfText.includes('light27_conf1_1'), false);
+    assert.equal(sqfText.includes('attachTo'), false);
   });
 });
 
@@ -452,6 +484,8 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       let seatedGroundCount = 0;
       let moveWaypointCount = 0;
       let elevatedWaypointCount = 0;
+      let foundRampPatrolUnit = false;
+      const rampPatrolMovePositions: number[][] = [];
 
       function inspectCrewEntities(block) {
         if (!block) return;
@@ -462,6 +496,7 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
           if (dt === 'Group') {
             const grpEnts = getClass(item, 'Entities');
             if (!grpEnts) continue;
+            let isRampPatrolGroup = false;
             for (const ge of grpEnts.entries) {
               if (ge.kind !== 'class' || !/^Item\d+$/.test(ge.name)) continue;
               const child = ge.block;
@@ -476,20 +511,42 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
                 }
                 const flags = getProp(child, 'flags');
                 const atlOffset = getProp(child, 'atlOffset');
+                assert.equal(flags, 3, `Expected flags=3 on ${unitId}`);
+                assert.equal(atlOffset, roundCoord(pos[1] - 5.0), `Expected exact atlOffset on ${unitId}`);
+                assert.ok(atlOffset > 0, `Expected atlOffset > 0 on ${unitId}`);
+
+                const customAttrs = getClass(child, 'CustomAttributes');
+                assert.ok(customAttrs, `Missing CustomAttributes on ${unitId}`);
+                const attrEntries = customAttrs.entries.filter(
+                  (e) => e.kind === 'class' && /^Attribute\d+$/.test(e.name),
+                );
+                const allowDamageEntry = attrEntries.find(
+                  (e) => getProp(e.block, 'property') === 'allowDamage',
+                );
+                assert.ok(allowDamageEntry, `Missing allowDamage CustomAttribute on ${unitId}`);
+                const allowDamageData = getClass(getClass(allowDamageEntry.block, 'Value'), 'data');
+                assert.equal(getProp(allowDamageData, 'singleType'), 'BOOL');
+                assert.equal(getProp(allowDamageData, 'value'), 0);
+                if (spec?.face) {
+                  const faceEntry = attrEntries.find(
+                    (e) => getProp(e.block, 'property') === 'face',
+                  );
+                  assert.ok(faceEntry, `Missing face CustomAttribute on ${unitId}`);
+                }
+
+                if (unitId === 'sgc_mil_patrol_l28_gateroom_2') {
+                  foundRampPatrolUnit = true;
+                  isRampPatrolGroup = true;
+                  assert.deepEqual(pos, toVrPosition([29.8, 5.01, 86.6]));
+                }
+
                 if (pos[1] > 5.05) {
                   elevatedUnitCount += 1;
-                  assert.equal(flags, 3);
-                  assert.equal(atlOffset, roundCoord(pos[1] - 5.0));
-                  assert.ok(atlOffset > 0);
-                } else if (isSeated) {
-                  groundUnitCount += 1;
-                  seatedGroundCount += 1;
-                  assert.equal(flags, 3);
-                  assert.equal(atlOffset, roundCoord(pos[1] - 5.0));
                 } else {
                   groundUnitCount += 1;
-                  assert.equal(flags, 7);
-                  assert.equal(atlOffset, 0);
+                  if (isSeated) {
+                    seatedGroundCount += 1;
+                  }
                 }
               } else if (childDt === 'Waypoint') {
                 const wpType = getProp(child, 'type');
@@ -510,6 +567,9 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
                   assert.equal(getProp(child, 'timeoutMin'), 4);
                   assert.equal(getProp(child, 'timeoutMid'), 6);
                   assert.equal(getProp(child, 'timeoutMax'), 8);
+                  if (isRampPatrolGroup) {
+                    rampPatrolMovePositions.push(wpPos);
+                  }
                 }
               }
             }
@@ -526,12 +586,73 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       assert.equal(elevatedUnitCount + groundUnitCount, 46);
       assert.equal(seatedUnitCount, 4);
       assert.equal(seatedGroundCount, 3);
+      assert.equal(foundRampPatrolUnit, true);
+      assert.deepEqual(rampPatrolMovePositions, [
+        toVrPosition([29.8, 5.01, 86.6]),
+        toVrPosition([34.0, 5.01, 86.6]),
+        toVrPosition([34.0, 5.01, 93.2]),
+        toVrPosition([29.8, 5.01, 93.2]),
+      ]);
       assert.ok(elevatedUnitCount >= 10, `Expected >= 10 elevated units, got ${elevatedUnitCount}`);
       assert.ok(moveWaypointCount >= 64, `Expected >= 64 Move waypoints, got ${moveWaypointCount}`);
       assert.ok(
         elevatedWaypointCount >= 20,
         `Expected >= 20 elevated waypoints, got ${elevatedWaypointCount}`,
       );
+
+      const archLayerEntry = missionEntities.entries.find(
+        (e) =>
+          e.kind === 'class' &&
+          /^Item\d+$/.test(e.name) &&
+          getProp(e.block, 'dataType') === 'Layer' &&
+          getProp(e.block, 'name') === 'SGC_Hub_Architecture',
+      );
+      assert.ok(archLayerEntry, 'Missing SGC_Hub_Architecture layer');
+      const gateRoomLayerEntry = getClass(archLayerEntry.block, 'Entities').entries.find(
+        (e) =>
+          e.kind === 'class' &&
+          /^Item\d+$/.test(e.name) &&
+          getProp(e.block, 'dataType') === 'Layer' &&
+          getProp(e.block, 'name') === 'Gate Room',
+      );
+      assert.ok(gateRoomLayerEntry, 'Missing Gate Room layer inside SGC_Hub_Architecture');
+
+      const gateRoomHmgObjects = [];
+      function collectHmgObjects(block) {
+        if (!block) return;
+        for (const entry of block.entries) {
+          if (entry.kind !== 'class' || !/^Item\d+$/.test(entry.name)) continue;
+          const item = entry.block;
+          const dt = getProp(item, 'dataType');
+          if (dt === 'Object' && getProp(item, 'type') === 'I_HMG_02_high_F') {
+            gateRoomHmgObjects.push(item);
+          } else if (dt === 'Layer') {
+            collectHmgObjects(getClass(item, 'Entities'));
+          }
+        }
+      }
+      collectHmgObjects(getClass(gateRoomLayerEntry.block, 'Entities'));
+      assert.equal(gateRoomHmgObjects.length, 2);
+      for (const hmg of gateRoomHmgObjects) {
+        assert.equal(getProp(getClass(hmg, 'Attributes'), 'disableSimulation'), 1);
+        const hmgCustom = getClass(hmg, 'CustomAttributes');
+        assert.ok(hmgCustom, 'Missing CustomAttributes on Gate Room I_HMG_02_high_F');
+        assert.equal(getProp(hmgCustom, 'nAttributes'), 2);
+        const hmgAttrs = hmgCustom.entries.filter(
+          (e) => e.kind === 'class' && /^Attribute\d+$/.test(e.name),
+        );
+        const hmgAllowDmg = hmgAttrs.find(
+          (e) => getProp(e.block, 'property') === 'allowDamage',
+        );
+        const hmgCust = hmgAttrs.find(
+          (e) => getProp(e.block, 'property') === 'VehicleCustomization',
+        );
+        assert.ok(hmgAllowDmg, 'Missing allowDamage on Gate Room I_HMG_02_high_F');
+        assert.ok(hmgCust, 'Missing preserved VehicleCustomization on Gate Room I_HMG_02_high_F');
+        const hmgAllowData = getClass(getClass(hmgAllowDmg.block, 'Value'), 'data');
+        assert.equal(getProp(hmgAllowData, 'singleType'), 'BOOL');
+        assert.equal(getProp(hmgAllowData, 'value'), 0);
+      }
 
       const builtInitSqf = fs.readFileSync(path.join(summary.missionOutDir, 'init.sqf'), 'utf8');
       assert.ok(builtInitSqf.includes('SG2_fnc_initSgcAmbientCrew'));
