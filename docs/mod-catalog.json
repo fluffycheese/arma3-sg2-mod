@@ -201,6 +201,32 @@
       "notes": "Verified in Eden; USAF OD/tan coveralls, vests, and caps for SGC base crew and tactical loadouts."
     },
     {
+      "id": "sgc_uniforms_rds_civilians",
+      "title": "RDS Civilian Pack",
+      "workshopId": "612930542",
+      "category": "faction",
+      "modpackTier": "season_core",
+      "status": "verified",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [],
+      "downloadFootprintMb": 490,
+      "lastUpdated": null,
+      "arma218Compatible": true,
+      "notes": "Verified on Arma 3 2.18+; supplies white lab coats (rds_uniform_doctor, rds_uniform_assistant) for Dr. Fraiser and SGC science staff, plus smart/casual civilian attire (rds_uniform_Functionary1, rds_uniform_Functionary2, rds_uniform_schoolteacher) for SGC civilian specialists."
+    },
+    {
       "id": "sgc_uniforms_dress_formal_casual",
       "title": "SGC Service Dress, Civilian Formal & Off-Duty Casual Pack",
       "workshopId": null,
@@ -224,7 +250,7 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Priority 2 Deployment Kit outfits phased in for ep02+: USAF Service Dress (Mercer, Hale, Hammond, Fraiser), US Navy Service Dress or veteran-suit fallback (Boone), civilian formal (Jules, Earth-style Talia), and personality-matched Off-Duty Casual outfits."
+      "notes": "Priority 2 Deployment Kit outfits phased in for ep02+: USAF Service Dress (Mercer, Hale, Hammond, Fraiser), US Navy Service Dress or veteran-suit fallback (Boone), civilian formal (Jules, Earth-style Talia), and personality-matched Off-Duty Casual outfits. 2999223052 (~10 GB) is deferred as last-resort fallback only; interim Hammond & SGC office staff use SGA_SGC_BLUE and TRYK_SUITS_BLK_F / rds_uniform_Functionary1, with a < 2 MB @SG2_Core USAF Service Dress retexture planned instead of a 10 GB dependency."
     },
     {
       "id": "sgc_weapons_core",
@@ -312,7 +338,7 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Disposable Episode 1 wardrobe candidate providing Abydonian desert robes and headscarves for Kasuf, villagers, and Talia's quarry intro (plus Dr. Jackson's jacket). Shortlisted candidates: Iraqi/Syrian Style Civilians (931560748) + RDS Civilian Pack (635286663), pending Eden verification."
+      "notes": "Disposable Episode 1 wardrobe candidate providing Abydonian desert robes and headscarves for Kasuf, villagers, and Talia's quarry intro (plus Dr. Jackson's jacket). Civilian attire is already covered by sgc_uniforms_rds_civilians (612930542) in season_core, leaving only desert robes (Iraqi/Syrian Style Civilians, 931560748) pending Eden check."
     },
     {
       "id": "ep01_abydos_ruins_props",
