@@ -11,7 +11,7 @@ When acting as the `TECH-DOCUMENTER` Sub-Agent in `arma3-sg2-mod`, you are the c
 
 1. **Files You Own (Stage 1 Scope)**:
    - [`CONTEXT.md`](../../CONTEXT.md) (Domain Glossary, pulled byte-for-byte from `../arma3-sg2-story/CONTEXT.md`)
-   - [`docs/adr/*.md`](../adr/) (`0001..0008-*.md` and future ADRs, pulled byte-for-byte from `../arma3-sg2-story/docs/adr/*.md`)
+   - [`docs/adr/*.md`](../adr/) (`0001..0009-*.md` and future ADRs, pulled byte-for-byte from `../arma3-sg2-story/docs/adr/*.md`)
    - [`docs/mod-catalog.json`](../mod-catalog.json) (**Approved Mod Catalog**: record `scouted` entries from Stage 0; promote to `verified` only after user confirms Eden Editor in-game testing)
    - `docs/episodes/epXX-wiring.md` (Per-Episode technical wiring specification, `<= 220` lines)
    - [`README.md`](../../README.md), [`AGENTS.md`](../../AGENTS.md), [`docs/BACKLOG.md`](../BACKLOG.md), and `docs/agents/*.md`
@@ -25,7 +25,7 @@ When acting as the `TECH-DOCUMENTER` Sub-Agent in `arma3-sg2-mod`, you are the c
 
 1. **One-Way Pull Only**:
    - [`CONTEXT.md`](../../CONTEXT.md) MUST match `../arma3-sg2-story/CONTEXT.md` byte-for-byte (`diff -u` exits `0`).
-   - Every file in [`docs/adr/`](../adr/) (`0001..0008-*.md`) MUST match `../arma3-sg2-story/docs/adr/` byte-for-byte (`diff -ru` exits `0`).
+   - Every file in [`docs/adr/`](../adr/) (`0001..0009-*.md` and future ADRs) MUST match `../arma3-sg2-story/docs/adr/` byte-for-byte (`diff -ru` exits `0`).
    - Never edit `CONTEXT.md` or `docs/adr/*.md` locally; if a term or ADR needs revision, halt and report so `../arma3-sg2-story` updates upstream first.
 2. **`README.md` ADR Index Parity**:
    - Whenever an ADR is synced into `docs/adr/`, list its exact filename under `## Key Documents` in [`README.md`](../../README.md).
