@@ -95,6 +95,10 @@ export const BANNED_DLC_CLASSNAMES: readonly string[] = [
   'H_PASGT_basic_black_F',
 ];
 
+export const BROKEN_UNIFORM_CLASSNAMES: readonly string[] = [
+  'SGA_SGC_OLIVE',
+];
+
 const STANDARD_P90_LOADOUT = {
   name: 'SMG_03C_black',
   magazine: '50Rnd_570x28_SMG_03',
@@ -110,7 +114,7 @@ const STANDARD_P07_LOADOUT = {
 } as const;
 
 function milInv(
-  uniform: 'SGA_SGC_BLUE' | 'SGA_SGC_OLIVE',
+  uniform: 'SGA_SGC_BLUE' | 'SGA_SG1_Uniform',
   opts: { vest?: boolean; headgear?: 'sga_H_Cap_blue' | 'sga_sgc_hat_blue'; armed?: boolean } = {},
 ): SgcInventorySpec {
   const armed = opts.armed ?? true;
@@ -172,8 +176,8 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     side: 'West',
     unitClass: 'B_Soldier_TL_F',
     isPlayer: true,
-    hhdPos: [31.9, 11.68, 95.0],
-    yawDeg: 180,
+    hhdPos: [29.2, 11.68, 102.4],
+    yawDeg: 135,
     taskAnim: 'STAND',
     inventory: {
       uniform: 'SGA_SGC_BLUE',
@@ -255,7 +259,7 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     hhdPos: [43.2, 5.01, 96.5],
     yawDeg: 0,
     taskAnim: 'STAND_U2',
-    inventory: milInv('SGA_SGC_OLIVE', { vest: true, headgear: 'sga_H_Cap_blue', armed: false }),
+    inventory: milInv('SGA_SG1_Uniform', { vest: true, headgear: 'sga_H_Cap_blue', armed: false }),
   },
 ];
 
@@ -304,7 +308,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     hhdPos: [35.89, 5.01, 83.34],
     yawDeg: 177,
     taskAnim: 'WATCH1',
-    inventory: milInv('SGA_SGC_OLIVE', { headgear: 'sga_sgc_hat_blue' }),
+    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue' }),
   },
   {
     id: 'sgc_mil_gate_desk',
@@ -389,7 +393,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     hhdPos: [45.6, 5.01, 97.5],
     yawDeg: 270,
     taskAnim: 'WATCH2',
-    inventory: milInv('SGA_SGC_OLIVE', { headgear: 'sga_H_Cap_blue' }),
+    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_H_Cap_blue' }),
   },
   {
     id: 'sgc_mil_armory_bench',
@@ -417,7 +421,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     hhdPos: [60.59, 5.9, 95.13],
     yawDeg: 270,
     taskAnim: 'PRONE_INJURED',
-    inventory: milInv('SGA_SGC_OLIVE', { vest: false, armed: false }),
+    inventory: milInv('SGA_SG1_Uniform', { vest: false, armed: false }),
   },
   {
     id: 'sgc_mil_infirmary_patient_2',
@@ -460,7 +464,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     yawDeg: 180,
     taskAnim: 'SIT',
     face: 'MHF_Female_Okoye_Bun',
-    inventory: milInv('SGA_SGC_OLIVE', { vest: false, armed: false }),
+    inventory: milInv('SGA_SG1_Uniform', { vest: false, armed: false }),
   },
   {
     id: 'sgc_mil_mess_table_3',
@@ -488,7 +492,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     hhdPos: [46.24, 5.01, 75.57],
     yawDeg: 0,
     taskAnim: 'SIT_AT_TABLE',
-    inventory: milInv('SGA_SGC_OLIVE', { vest: false, armed: false }),
+    inventory: milInv('SGA_SG1_Uniform', { vest: false, armed: false }),
   },
   {
     id: 'sgc_mil_mess_table_5',
@@ -516,7 +520,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     hhdPos: [41.2, 5.01, 85.74],
     yawDeg: 175,
     taskAnim: 'STAND_U1',
-    inventory: milInv('SGA_SGC_OLIVE', { headgear: 'sga_sgc_hat_blue', armed: false }),
+    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue', armed: false }),
   },
   {
     id: 'sgc_mil_maint_tech_2',
@@ -544,7 +548,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     hhdPos: [44.03, 5.01, 107.01],
     yawDeg: 26,
     taskAnim: 'SIT',
-    inventory: milInv('SGA_SGC_OLIVE', { headgear: 'sga_H_Cap_blue' }),
+    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_H_Cap_blue' }),
   },
   {
     id: 'sgc_mil_l27_gallery_guard',
@@ -573,7 +577,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     hhdPos: [41.65, 11.65, 92.04],
     yawDeg: 44,
     taskAnim: 'STAND',
-    inventory: milInv('SGA_SGC_OLIVE', { headgear: 'sga_sgc_hat_blue' }),
+    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue' }),
   },
   {
     id: 'sgc_mil_gym_spotter',
@@ -602,15 +606,15 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     gender: 'male',
     side: 'West',
     unitClass: 'B_Soldier_F',
-    hhdPos: [39.0, 5.01, 103.0],
+    hhdPos: [44.5, 5.01, 103.5],
     yawDeg: 90,
     taskAnim: 'STAND',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
     waypoints: [
-      [39.0, 5.01, 103.0],
-      [46.5, 5.01, 103.0],
-      [54.5, 5.01, 103.0],
-      [46.5, 5.01, 103.0],
+      [44.5, 5.01, 103.5],
+      [48.0, 5.01, 103.5],
+      [52.5, 5.01, 103.5],
+      [48.0, 5.01, 103.5],
     ],
   },
   {
@@ -622,16 +626,16 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     gender: 'female',
     side: 'West',
     unitClass: 'B_Soldier_F',
-    hhdPos: [28.5, 5.01, 93.8],
+    hhdPos: [29.2, 5.01, 88.2],
     yawDeg: 90,
     taskAnim: 'STAND',
     face: 'MHF_Female_Medrano_Bun',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
     waypoints: [
-      [28.5, 5.01, 93.8],
-      [35.0, 5.01, 93.8],
-      [35.0, 5.01, 86.5],
-      [28.5, 5.01, 86.5],
+      [29.2, 5.01, 88.2],
+      [34.6, 5.01, 88.2],
+      [34.6, 5.01, 94.2],
+      [29.2, 5.01, 94.2],
     ],
   },
   {
@@ -643,15 +647,15 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     gender: 'male',
     side: 'West',
     unitClass: 'B_Soldier_F',
-    hhdPos: [52.8, 5.01, 99.5],
-    yawDeg: 180,
+    hhdPos: [41.0, 5.01, 86.2],
+    yawDeg: 0,
     taskAnim: 'STAND',
-    inventory: milInv('SGA_SGC_OLIVE', { headgear: 'sga_sgc_hat_blue' }),
+    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue' }),
     waypoints: [
-      [52.8, 5.01, 99.5],
-      [52.8, 5.01, 90.0],
-      [52.8, 5.01, 81.0],
-      [52.8, 5.01, 90.0],
+      [41.0, 5.01, 86.2],
+      [41.0, 5.01, 91.8],
+      [43.5, 5.01, 91.8],
+      [43.5, 5.01, 86.2],
     ],
   },
   {
@@ -663,15 +667,15 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     gender: 'male',
     side: 'West',
     unitClass: 'B_Soldier_F',
-    hhdPos: [26.3, 11.68, 86.5],
-    yawDeg: 0,
+    hhdPos: [27.5, 11.68, 93.2],
+    yawDeg: 90,
     taskAnim: 'STAND',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
     waypoints: [
-      [26.3, 11.68, 86.5],
-      [26.3, 11.68, 94.3],
-      [36.2, 11.68, 94.3],
-      [26.3, 11.68, 94.3],
+      [27.5, 11.68, 93.2],
+      [35.0, 11.68, 93.2],
+      [43.0, 11.68, 93.2],
+      [35.0, 11.68, 93.2],
     ],
   },
   {
@@ -683,18 +687,16 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     gender: 'female',
     side: 'West',
     unitClass: 'B_Soldier_F',
-    hhdPos: [46.5, 11.68, 89.0],
-    yawDeg: 90,
+    hhdPos: [41.6, 11.68, 87.0],
+    yawDeg: 0,
     taskAnim: 'STAND',
     face: 'MHF_Female_Kovacs_Bun',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_sgc_hat_blue' }),
     waypoints: [
-      [46.5, 11.68, 89.0],
-      [52.8, 11.68, 89.0],
-      [61.2, 11.68, 89.0],
-      [52.8, 11.68, 89.0],
-      [52.8, 11.68, 79.0],
-      [52.8, 11.68, 89.0],
+      [41.6, 11.68, 87.0],
+      [41.6, 11.68, 92.2],
+      [43.5, 11.68, 92.2],
+      [43.5, 11.68, 87.0],
     ],
   },
 
@@ -808,16 +810,16 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     gender: 'female',
     side: 'Civilian',
     unitClass: 'C_man_1',
-    hhdPos: [58.0, 5.01, 86.2],
+    hhdPos: [58.5, 5.01, 86.0],
     yawDeg: 0,
     taskAnim: 'STAND_U1',
     face: 'MHF_Female_Novak_Bun',
     inventory: sciInv('rds_uniform_doctor'),
     waypoints: [
-      [58.0, 5.01, 86.2],
-      [58.0, 5.01, 93.2],
-      [58.0, 5.01, 98.0],
-      [58.0, 5.01, 93.2],
+      [58.5, 5.01, 86.0],
+      [58.5, 5.01, 93.0],
+      [58.5, 5.01, 97.5],
+      [58.5, 5.01, 91.0],
     ],
   },
 
@@ -876,15 +878,15 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     gender: 'male',
     side: 'Civilian',
     unitClass: 'C_man_1',
-    hhdPos: [47.2, 11.68, 90.2],
+    hhdPos: [50.5, 11.68, 93.5],
     yawDeg: 90,
     taskAnim: 'STAND_U1',
     inventory: civInv('rds_uniform_Functionary2'),
     waypoints: [
-      [47.2, 11.68, 90.2],
-      [53.2, 11.68, 90.2],
-      [59.5, 11.68, 90.2],
-      [53.2, 11.68, 90.2],
+      [50.5, 11.68, 93.5],
+      [56.0, 11.68, 93.5],
+      [58.5, 11.68, 94.5],
+      [53.5, 11.68, 94.5],
     ],
   },
 ];
@@ -913,25 +915,33 @@ const EXPECTED_PATROL_IDS = new Set([
   'sgc_civ_patrol_l27_research',
 ]);
 
-export function validateSgcAmbientRoster(): string[] {
+export interface ValidateSgcRosterOptions {
+  readonly storyCrew?: readonly SgcCrewMemberSpec[];
+  readonly ambientStaff?: readonly SgcCrewMemberSpec[];
+}
+
+export function validateSgcAmbientRoster(options: ValidateSgcRosterOptions = {}): string[] {
+  const storyCrew = options.storyCrew ?? SGC_STORY_CREW;
+  const ambientStaff = options.ambientStaff ?? SGC_AMBIENT_STAFF;
+  const allCrew = [...storyCrew, ...ambientStaff];
   const errors: string[] = [];
 
-  if (SGC_STORY_CREW.length !== 6) {
-    errors.push(`Expected 6 named story crew members, found ${SGC_STORY_CREW.length}`);
+  if (storyCrew.length !== 6) {
+    errors.push(`Expected 6 named story crew members, found ${storyCrew.length}`);
   }
   for (const expectedId of EXPECTED_STORY_IDS) {
-    if (!SGC_STORY_CREW.some((m) => m.id === expectedId)) {
+    if (!storyCrew.some((m) => m.id === expectedId)) {
       errors.push(`Missing story crew member "${expectedId}"`);
     }
   }
 
-  if (SGC_AMBIENT_STAFF.length !== 40) {
-    errors.push(`Expected 40 ambient SGC NPCs, found ${SGC_AMBIENT_STAFF.length}`);
+  if (ambientStaff.length !== 40) {
+    errors.push(`Expected 40 ambient SGC NPCs, found ${ambientStaff.length}`);
   }
 
-  const military = SGC_AMBIENT_STAFF.filter((m) => m.category === 'military');
-  const labcoat = SGC_AMBIENT_STAFF.filter((m) => m.category === 'scientist_labcoat');
-  const smartcasual = SGC_AMBIENT_STAFF.filter((m) => m.category === 'civilian_smartcasual');
+  const military = ambientStaff.filter((m) => m.category === 'military');
+  const labcoat = ambientStaff.filter((m) => m.category === 'scientist_labcoat');
+  const smartcasual = ambientStaff.filter((m) => m.category === 'civilian_smartcasual');
   const sciCiv = [...labcoat, ...smartcasual];
 
   if (military.length !== 28) {
@@ -947,8 +957,8 @@ export function validateSgcAmbientRoster(): string[] {
     errors.push(`Expected 4 smart/casual civilian specialists, found ${smartcasual.length}`);
   }
 
-  const males = SGC_AMBIENT_STAFF.filter((m) => m.gender === 'male');
-  const females = SGC_AMBIENT_STAFF.filter((m) => m.gender === 'female');
+  const males = ambientStaff.filter((m) => m.gender === 'male');
+  const females = ambientStaff.filter((m) => m.gender === 'female');
   const femaleMil = military.filter((m) => m.gender === 'female');
   const femaleSciCiv = sciCiv.filter((m) => m.gender === 'female');
 
@@ -965,7 +975,7 @@ export function validateSgcAmbientRoster(): string[] {
     errors.push(`Expected 2 female scientist/civilian ambient NPCs, found ${femaleSciCiv.length}`);
   }
 
-  const patrols = SGC_AMBIENT_STAFF.filter((m) => (m.waypoints?.length ?? 0) > 0);
+  const patrols = ambientStaff.filter((m) => (m.waypoints?.length ?? 0) > 0);
   if (patrols.length !== 7) {
     errors.push(`Expected 7 roaming patrol loops, found ${patrols.length}`);
   }
@@ -981,8 +991,9 @@ export function validateSgcAmbientRoster(): string[] {
   const seenIds = new Set<string>();
   const seenAmbientFemaleFaces = new Set<string>();
   const bannedSet = new Set(BANNED_DLC_CLASSNAMES);
+  const brokenUniformSet = new Set(BROKEN_UNIFORM_CLASSNAMES);
 
-  for (const member of SGC_ALL_CREW) {
+  for (const member of allCrew) {
     if (seenIds.has(member.id)) {
       errors.push(`Duplicate crew ID "${member.id}"`);
     }
@@ -1054,6 +1065,9 @@ export function validateSgcAmbientRoster(): string[] {
     for (const token of invTokens) {
       if (bannedSet.has(token)) {
         errors.push(`Crew "${member.id}" uses banned DLC/non-core classname "${token}"`);
+      }
+      if (brokenUniformSet.has(token)) {
+        errors.push(`Crew "${member.id}" uses broken uniform classname "${token}"`);
       }
     }
   }
