@@ -260,6 +260,24 @@ describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
       'SG2_fnc_startStationTask',
       'SG2_fnc_runIndoorPatrol',
       'SG2_fnc_initSgcAmbientCrew',
+      'SG2_fnc_initSgcLighting',
+      'SG2_fnc_initSgcHibernation',
+      'SG2_SGC_LIGHTING_ENABLED',
+      'SG2_SGC_HIBERNATION_ENABLED',
+      'sg2_sgc_hibernated',
+      '#lightpoint',
+      'ColorCorrections',
+      'setLightIntensity',
+      'setLightAttenuation',
+      'enableSimulationGlobal',
+      'hideObjectGlobal',
+      'light27_conf1_1',
+      'light27_hammond1_1',
+      'light28_controlroom1_1',
+      'light28_gateroomfront_1',
+      'light28_gateroomback_1',
+      'light28_medical1_1',
+      'light28_hall2_2',
       'SG2_fnc_initPlayerMovement',
       'SG2_fnc_startSgcAmbience',
       'SG2_fnc_initStoryCrewNameplates',
@@ -422,6 +440,11 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
 
       const crewById = new Map(SGC_ALL_CREW.map((m) => [m.id, m]));
       const builtSqmAst = parseSqmDocument(builtSqmText, builtSqmPath);
+      assert.ok(builtSqmText.includes('hour=22;'));
+      const intelBlock = getClass(getClass(builtSqmAst, 'Mission'), 'Intel');
+      assert.equal(getProp(intelBlock, 'hour'), 22);
+      assert.equal(getProp(intelBlock, 'startWeather'), 0.5);
+      assert.equal(getProp(intelBlock, 'forecastWeather'), 0.5);
       const missionEntities = getClass(getClass(builtSqmAst, 'Mission'), 'Entities');
       let elevatedUnitCount = 0;
       let groundUnitCount = 0;
@@ -515,6 +538,8 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       assert.ok(builtInitSqf.includes('SG2_fnc_initPlayerMovement'));
       assert.ok(builtInitSqf.includes('SG2_fnc_initStoryCrewNameplates'));
       assert.ok(builtInitSqf.includes('SG2_fnc_startSgcAmbience'));
+      assert.ok(builtInitSqf.includes('SG2_fnc_initSgcLighting'));
+      assert.ok(builtInitSqf.includes('SG2_fnc_initSgcHibernation'));
 
       const builtDescExt = fs.readFileSync(
         path.join(summary.missionOutDir, 'description.ext'),
