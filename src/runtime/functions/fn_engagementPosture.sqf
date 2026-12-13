@@ -77,6 +77,9 @@ SG2_fnc_enterYieldedState = {
 SG2_fnc_handleSquadmateDamage = {
     params [["_unit", objNull, [objNull]]];
     if (isNull _unit) exitWith {-1};
+    if (!isNil "SG2_fnc_attachCombatSurvivability") exitWith {
+        [_unit] call SG2_fnc_attachCombatSurvivability
+    };
     if (_unit getVariable ["sg2_damage_handler_attached", false]) exitWith {-1};
 
     _unit setVariable ["sg2_damage_handler_attached", true, false];
