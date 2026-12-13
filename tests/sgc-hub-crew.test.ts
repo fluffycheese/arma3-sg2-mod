@@ -6,11 +6,13 @@ import { describe, it } from 'node:test';
 import {
   AMBIENT_FEMALE_FACES,
   BANNED_DLC_CLASSNAMES,
+  BROKEN_UNIFORM_CLASSNAMES,
   FRAISER_EXCLUSIVE_FACE,
   HHD_SGC_BASE_LOCAL,
   SGC_ALL_CREW,
   SGC_AMBIENT_STAFF,
   SGC_STORY_CREW,
+  roundCoord,
   toVrPosition,
   validateSgcAmbientRoster,
 } from '../src/compiler/sgc-hub-roster.ts';
@@ -67,16 +69,54 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.deepEqual([...ambientFaces].sort(), [...AMBIENT_FEMALE_FACES].sort());
 
     const bannedSet = new Set(BANNED_DLC_CLASSNAMES);
+    const brokenUniformSet = new Set(BROKEN_UNIFORM_CLASSNAMES);
+    assert.ok(brokenUniformSet.has('SGA_SGC_OLIVE'));
+
     for (const member of SGC_ALL_CREW) {
       assert.equal(bannedSet.has(member.inventory.uniform), false);
+      assert.equal(brokenUniformSet.has(member.inventory.uniform), false);
+      assert.notEqual(member.inventory.uniform, 'SGA_SGC_OLIVE');
       assert.equal(bannedSet.has(member.inventory.vest ?? ''), false);
       assert.equal(bannedSet.has(member.inventory.headgear ?? ''), false);
       assert.equal(bannedSet.has(member.inventory.primaryWeapon?.name ?? ''), false);
       assert.equal(bannedSet.has(member.inventory.handgun?.name ?? ''), false);
     }
 
+    const mercer = SGC_STORY_CREW.find((m) => m.id === 'sg2_mercer');
+    assert.ok(mercer);
+    assert.ok(mercer.hhdPos[2] >= 97.5, `Expected sg2_mercer on Briefing Room floor, got Z=${mercer.hhdPos[2]}`);
+    assert.ok(mercer.hhdPos[1] > 11.0, `Expected sg2_mercer on Level 27 floor, got H=${mercer.hhdPos[1]}`);
+
+    const hammond = SGC_STORY_CREW.find((m) => m.id === 'npc_hammond');
+    assert.ok(hammond);
+    assert.deepEqual(hammond.hhdPos, [31.92, 11.68, 102.2]);
+
+    for (const patrol of patrols) {
+      assert.ok(patrol.waypoints && patrol.waypoints.length >= 2);
+      assert.deepEqual(patrol.hhdPos, patrol.waypoints[0]);
+    }
+
     const baseVr = toVrPosition(HHD_SGC_BASE_LOCAL);
     assert.deepEqual(baseVr, [2000, 4.9978, 2000]);
+  });
+
+  it('rejects broken uniform classname SGA_SGC_OLIVE in validateSgcAmbientRoster', () => {
+    const mutatedAmbient = SGC_AMBIENT_STAFF.map((member, index) =>
+      index === 0
+        ? {
+            ...member,
+            inventory: {
+              ...member.inventory,
+              uniform: 'SGA_SGC_OLIVE',
+            },
+          }
+        : member,
+    );
+    const errors = validateSgcAmbientRoster({ ambientStaff: mutatedAmbient });
+    assert.ok(
+      errors.some((e) => e.includes('SGA_SGC_OLIVE')),
+      `Expected validateSgcAmbientRoster to reject SGA_SGC_OLIVE, got: ${errors.join('; ')}`,
+    );
   });
 });
 
@@ -94,19 +134,25 @@ describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
       'SG2_fnc_startStationTask',
       'SG2_fnc_runIndoorPatrol',
       'SG2_fnc_initSgcAmbientCrew',
+      'SG2_fnc_initPlayerMovement',
+      'SG2_fnc_startSgcAmbience',
       'BIS_fnc_ambientAnim',
       'SG2_SGC_CREW_TASKS',
       'remoteExec ["setFace", 0, _unit]',
       'waypointPosition',
       'AGLToASL',
-      'AmovPercMwlkSlowWrflDf',
-      'AmovPercMwlkSnonWnonDf',
-      'AmovPercMstpSlowWrflDnon',
-      'AmovPercMstpSnonWnonDnon',
       'isPlayer',
+      'playableUnits',
+      'TeamSwitch',
+      '"SGCA1"',
+      'forceWalk true',
+      'forceAddUniform',
     ]) {
       assert.ok(sqfText.includes(requiredSymbol), `Missing symbol "${requiredSymbol}"`);
     }
+
+    assert.equal(sqfText.includes('AmovPercMwlk'), false);
+    assert.equal(/switchMove\s*"AmovPercMwlk/i.test(sqfText), false);
   });
 });
 
@@ -198,6 +244,93 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       const builtSqmText = fs.readFileSync(builtSqmPath, 'utf8');
       assert.equal(builtSqmText.includes('\u2014'), false);
       assert.deepEqual(validateSqfBracketBalance(builtSqmText, 'mission.sqm'), []);
+
+      const builtSqmAst = parseSqmDocument(builtSqmText, builtSqmPath);
+      const missionEntities = getClass(getClass(builtSqmAst, 'Mission'), 'Entities');
+      let elevatedUnitCount = 0;
+      let groundUnitCount = 0;
+      let moveWaypointCount = 0;
+      let elevatedWaypointCount = 0;
+
+      function inspectCrewEntities(block) {
+        if (!block) return;
+        for (const entry of block.entries) {
+          if (entry.kind !== 'class' || !/^Item\d+$/.test(entry.name)) continue;
+          const item = entry.block;
+          const dt = getProp(item, 'dataType');
+          if (dt === 'Group') {
+            const grpEnts = getClass(item, 'Entities');
+            if (!grpEnts) continue;
+            for (const ge of grpEnts.entries) {
+              if (ge.kind !== 'class' || !/^Item\d+$/.test(ge.name)) continue;
+              const child = ge.block;
+              const childDt = getProp(child, 'dataType');
+              if (childDt === 'Object') {
+                const pos = getProp(getClass(child, 'PositionInfo'), 'position');
+                const flags = getProp(child, 'flags');
+                const atlOffset = getProp(child, 'atlOffset');
+                if (pos[1] > 5.05) {
+                  elevatedUnitCount += 1;
+                  assert.equal(flags, 3);
+                  assert.equal(atlOffset, roundCoord(pos[1] - 5.0));
+                  assert.ok(atlOffset > 0);
+                } else {
+                  groundUnitCount += 1;
+                  assert.equal(flags, 7);
+                  assert.equal(atlOffset, 0);
+                }
+              } else if (childDt === 'Waypoint') {
+                const wpType = getProp(child, 'type');
+                const wpPos = getProp(child, 'position');
+                const wpAtl = getProp(child, 'atlOffset');
+                if (wpPos[1] > 5.05) {
+                  elevatedWaypointCount += 1;
+                  assert.equal(wpAtl, roundCoord(wpPos[1] - 5.0));
+                  assert.ok(wpAtl > 0);
+                } else {
+                  assert.equal(wpAtl, 0);
+                }
+                if (wpType === 'Move') {
+                  moveWaypointCount += 1;
+                  assert.equal(getProp(child, 'speed'), 'LIMITED');
+                  assert.equal(getProp(child, 'combat'), 'SAFE');
+                  assert.equal(getProp(child, 'combatMode'), 'BLUE');
+                  assert.equal(getProp(child, 'timeoutMin'), 4);
+                  assert.equal(getProp(child, 'timeoutMid'), 6);
+                  assert.equal(getProp(child, 'timeoutMax'), 8);
+                }
+              }
+            }
+          } else if (dt === 'Layer') {
+            const layerName = getProp(item, 'name');
+            if (layerName !== 'SGC_Hub_Architecture') {
+              inspectCrewEntities(getClass(item, 'Entities'));
+            }
+          }
+        }
+      }
+
+      inspectCrewEntities(missionEntities);
+      assert.equal(elevatedUnitCount + groundUnitCount, 46);
+      assert.ok(elevatedUnitCount >= 10, `Expected >= 10 elevated units, got ${elevatedUnitCount}`);
+      assert.ok(moveWaypointCount >= 28, `Expected >= 28 Move waypoints, got ${moveWaypointCount}`);
+      assert.ok(
+        elevatedWaypointCount >= 10,
+        `Expected >= 10 elevated waypoints, got ${elevatedWaypointCount}`,
+      );
+
+      const builtInitSqf = fs.readFileSync(path.join(summary.missionOutDir, 'init.sqf'), 'utf8');
+      assert.ok(builtInitSqf.includes('SG2_fnc_initSgcAmbientCrew'));
+      assert.ok(builtInitSqf.includes('SG2_fnc_initPlayerMovement'));
+      assert.ok(builtInitSqf.includes('SG2_fnc_startSgcAmbience'));
+
+      const builtTasksSqf = fs.readFileSync(
+        path.join(summary.missionOutDir, 'sgc_crew_tasks.sqf'),
+        'utf8',
+      );
+      assert.equal(builtTasksSqf.includes('SGA_SGC_OLIVE'), false);
+      assert.ok(builtTasksSqf.includes('SGA_SG1_Uniform'));
+      assert.ok(builtTasksSqf.includes('SGA_SGC_BLUE'));
 
       const exportRes = exportSgcHubPrefab({
         rootDir: tmpRoot,
