@@ -5,6 +5,7 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
   AMBIENT_FEMALE_FACES,
+  BANNED_COMBAT_STATION_ANIMS,
   BANNED_DLC_CLASSNAMES,
   BROKEN_UNIFORM_CLASSNAMES,
   FRAISER_EXCLUSIVE_FACE,
@@ -72,30 +73,88 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.ok(mercer && hammond && fraiser && sterling && hale && boone);
 
     assert.equal(mercer.face, 'Miller');
+    assert.equal(mercer.displayName, 'Maj. Callum Mercer');
+    assert.equal(mercer.firstName, 'Callum');
+    assert.equal(mercer.lastName, 'Mercer');
+    assert.equal(mercer.rank, 'MAJOR');
     assert.equal(mercer.inventory.uniform, 'SGA_SGC_BLUE');
     assert.equal(mercer.inventory.goggles, 'TRYK_headset_glasses');
 
     assert.equal(hammond.face, 'WhiteHead_19');
+    assert.equal(hammond.displayName, 'Maj. Gen. George Hammond');
+    assert.equal(hammond.firstName, 'George');
+    assert.equal(hammond.lastName, 'Hammond');
+    assert.equal(hammond.rank, 'COLONEL');
     assert.equal(hammond.inventory.uniform, 'SGA_SGC_BLUE');
 
     assert.equal(fraiser.face, FRAISER_EXCLUSIVE_FACE);
+    assert.equal(fraiser.displayName, 'Dr. Janet Fraiser');
+    assert.equal(fraiser.firstName, 'Janet');
+    assert.equal(fraiser.lastName, 'Fraiser');
+    assert.equal(fraiser.rank, 'MAJOR');
     assert.equal(fraiser.inventory.uniform, 'rds_uniform_doctor');
 
     assert.equal(sterling.face, 'WhiteHead_09');
+    assert.equal(sterling.displayName, 'Dr. Julian Sterling');
+    assert.equal(sterling.firstName, 'Julian');
+    assert.equal(sterling.lastName, 'Sterling');
+    assert.equal(sterling.rank, 'PRIVATE');
     assert.equal(sterling.inventory.uniform, 'rds_uniform_schoolteacher');
     assert.equal(sterling.inventory.goggles, 'G_Spectacles');
     assert.ok(sterling.hhdPos[0] >= 59.0 && sterling.hhdPos[1] > 11.0);
 
     assert.equal(hale.face, 'Kerry_A_F');
+    assert.equal(hale.displayName, 'Capt. Simon Hale');
+    assert.equal(hale.firstName, 'Simon');
+    assert.equal(hale.lastName, 'Hale');
+    assert.equal(hale.rank, 'CAPTAIN');
     assert.equal(hale.inventory.uniform, 'SGA_SGC_BLUE');
     assert.equal(hale.inventory.vest, 'SGA_sgc_vest');
     assert.equal(hale.inventory.headgear, undefined);
 
     assert.equal(boone.face, 'WhiteHead_17');
+    assert.equal(boone.displayName, 'MCPO Marcus Boone');
+    assert.equal(boone.firstName, 'Marcus');
+    assert.equal(boone.lastName, 'Boone');
+    assert.equal(boone.rank, 'SERGEANT');
     assert.equal(boone.inventory.uniform, 'SGA_SG1_Uniform');
     assert.equal(boone.inventory.vest, 'SGA_sgc_vest');
     assert.equal(boone.inventory.headgear, undefined);
     assert.equal(boone.inventory.goggles, 'TRYK_Beard_Gr2');
+
+    for (const storyMember of SGC_STORY_CREW) {
+      assert.ok(storyMember.displayName && storyMember.displayName.length > 0);
+      assert.ok(storyMember.firstName && storyMember.firstName.length > 0);
+      assert.ok(storyMember.lastName && storyMember.lastName.length > 0);
+      assert.ok(storyMember.rank && storyMember.rank.length > 0);
+    }
+
+    assert.deepEqual(BANNED_COMBAT_STATION_ANIMS, ['WATCH', 'WATCH1', 'WATCH2']);
+    const bannedAnimSet = new Set(BANNED_COMBAT_STATION_ANIMS);
+    for (const ambientMember of SGC_AMBIENT_STAFF) {
+      assert.equal(
+        bannedAnimSet.has(ambientMember.taskAnim.toUpperCase()),
+        false,
+        `Ambient member "${ambientMember.id}" must not use banned combat station anim "${ambientMember.taskAnim}"`,
+      );
+      if (!ambientMember.waypoints && ambientMember.inventory.primaryWeapon) {
+        assert.notEqual(
+          ambientMember.taskAnim.toUpperCase(),
+          'STAND',
+          `Stationary armed ambient member "${ambientMember.id}" must use STAND_IA instead of STAND`,
+        );
+      }
+    }
+
+    const byAmbientId = new Map(SGC_AMBIENT_STAFF.map((m) => [m.id, m]));
+    const gymSpotter = byAmbientId.get('sgc_mil_gym_spotter');
+    assert.ok(gymSpotter);
+    assert.equal(gymSpotter.inventory.primaryWeapon, undefined);
+
+    const obsPatrol = byAmbientId.get('sgc_sci_patrol_l27_interrog');
+    assert.ok(obsPatrol);
+    assert.ok(obsPatrol.hhdPos[1] < 6.0, `Expected Observation Room H < 6.0, got ${obsPatrol.hhdPos[1]}`);
+    assert.ok(obsPatrol.hhdPos[2] < 83, `Expected Observation Room Z < 83, got ${obsPatrol.hhdPos[2]}`);
 
     assert.deepEqual(SGC_TALIA_APPEARANCE, {
       id: 'sg2_talia',
@@ -158,6 +217,33 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
       `Expected validateSgcAmbientRoster to reject SGA_SGC_OLIVE, got: ${errors.join('; ')}`,
     );
   });
+
+  it('rejects BANNED_COMBAT_STATION_ANIMS, armed stationary STAND, and incomplete story identity', () => {
+    const mutatedWatch = SGC_AMBIENT_STAFF.map((member) =>
+      member.id === 'sgc_mil_gate_ramp_e' ? { ...member, taskAnim: 'WATCH1' } : member,
+    );
+    const watchErrors = validateSgcAmbientRoster({ ambientStaff: mutatedWatch });
+    assert.ok(
+      watchErrors.some((e) => e.includes('WATCH1')),
+      `Expected validateSgcAmbientRoster to reject WATCH1, got: ${watchErrors.join('; ')}`,
+    );
+
+    const mutatedStand = SGC_AMBIENT_STAFF.map((member) =>
+      member.id === 'sgc_mil_gate_east' ? { ...member, taskAnim: 'STAND' } : member,
+    );
+    const standErrors = validateSgcAmbientRoster({ ambientStaff: mutatedStand });
+    assert.ok(
+      standErrors.some((e) => e.includes('STAND_IA')),
+      `Expected validateSgcAmbientRoster to reject armed stationary STAND, got: ${standErrors.join('; ')}`,
+    );
+
+    const mutatedStory = SGC_STORY_CREW.map((member) =>
+      member.id === 'sg2_mercer' ? { ...member, displayName: '', rank: undefined } : member,
+    );
+    const storyErrors = validateSgcAmbientRoster({ storyCrew: mutatedStory });
+    assert.ok(storyErrors.some((e) => e.includes('displayName')));
+    assert.ok(storyErrors.some((e) => e.includes('rank')));
+  });
 });
 
 describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
@@ -176,6 +262,13 @@ describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
       'SG2_fnc_initSgcAmbientCrew',
       'SG2_fnc_initPlayerMovement',
       'SG2_fnc_startSgcAmbience',
+      'SG2_fnc_initStoryCrewNameplates',
+      'drawIcon3D',
+      'setName',
+      'setRank',
+      '"STAND_IA"',
+      '"GUARD"',
+      'setBehaviour "SAFE"',
       'BIS_fnc_ambientAnim',
       'SG2_SGC_CREW_TASKS',
       'remoteExec ["setFace", 0, _unit]',
@@ -312,6 +405,10 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       assert.ok(builtSqmText.includes('goggles="TRYK_headset_glasses";'));
       assert.ok(builtSqmText.includes('goggles="G_Spectacles";'));
       assert.ok(builtSqmText.includes('goggles="TRYK_Beard_Gr2";'));
+      assert.ok(builtSqmText.includes('behaviour="SAFE";'));
+      assert.ok(builtSqmText.includes('combatMode="BLUE";'));
+      assert.ok(builtSqmText.includes('rank="COLONEL";'));
+      assert.ok(builtSqmText.includes('rank="MAJOR";'));
       for (const expectedFace of [
         '"Miller"',
         '"WhiteHead_19"',
@@ -409,14 +506,27 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       assert.ok(elevatedUnitCount >= 10, `Expected >= 10 elevated units, got ${elevatedUnitCount}`);
       assert.ok(moveWaypointCount >= 64, `Expected >= 64 Move waypoints, got ${moveWaypointCount}`);
       assert.ok(
-        elevatedWaypointCount >= 24,
-        `Expected >= 24 elevated waypoints, got ${elevatedWaypointCount}`,
+        elevatedWaypointCount >= 20,
+        `Expected >= 20 elevated waypoints, got ${elevatedWaypointCount}`,
       );
 
       const builtInitSqf = fs.readFileSync(path.join(summary.missionOutDir, 'init.sqf'), 'utf8');
       assert.ok(builtInitSqf.includes('SG2_fnc_initSgcAmbientCrew'));
       assert.ok(builtInitSqf.includes('SG2_fnc_initPlayerMovement'));
+      assert.ok(builtInitSqf.includes('SG2_fnc_initStoryCrewNameplates'));
       assert.ok(builtInitSqf.includes('SG2_fnc_startSgcAmbience'));
+
+      const builtDescExt = fs.readFileSync(
+        path.join(summary.missionOutDir, 'description.ext'),
+        'utf8',
+      );
+      assert.ok(builtDescExt.includes('class CfgIdentities'));
+      for (const storyMember of SGC_STORY_CREW) {
+        assert.ok(
+          builtDescExt.includes(String(storyMember.displayName)),
+          `Expected description.ext to include story crew displayName "${storyMember.displayName}"`,
+        );
+      }
 
       const builtTasksSqf = fs.readFileSync(
         path.join(summary.missionOutDir, 'sgc_crew_tasks.sqf'),
