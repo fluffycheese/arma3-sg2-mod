@@ -13,7 +13,7 @@ We operate under five non-negotiable rules:
 ### 1. Upstream `../arma3-sg2-story` & Sibling `../arma3-sg2-portal` Are Strictly Read-Only
 - `../arma3-sg2-story` is the authoritative upstream Writers' Room for [`CONTEXT.md`](CONTEXT.md), [`docs/adr/*.md`](docs/adr/), and exported **Episode Manifests**.
 - Agents in `arma3-sg2-mod` MUST **NEVER** modify, write to, or commit inside `../arma3-sg2-story` or `../arma3-sg2-portal`.
-- [`CONTEXT.md`](CONTEXT.md) and [`docs/adr/`](docs/adr/) (`0001..0008-*.md`) MUST mirror `../arma3-sg2-story` byte-for-byte via one-way pull sync.
+- [`CONTEXT.md`](CONTEXT.md) and [`docs/adr/`](docs/adr/) (`0001..0009-*.md` and future ADRs) MUST mirror `../arma3-sg2-story` byte-for-byte via one-way pull sync.
 
 ### 2. KISS & Cattle, Not Pets
 - Compiled `.sqf`, `.hpp`, `description.ext`, and `CfgSounds` outputs under `build/` are disposable build artifacts.
@@ -22,6 +22,7 @@ We operate under five non-negotiable rules:
 ### 3. Thin Spatial Map (`mission.sqm`) Contract
 - Each `src/episodes/epXX/mission.sqm` is strictly for 3D terrain placement, the embedded **SGC Hub** coordinates box, markers, triggers, and named entity identifiers (`sg2_*`, `npc_*`, `zone_*`, `trig_*`).
 - Multi-line SQF logic inside `mission.sqm` `init` attributes is strictly forbidden.
+- Large self-contained interiors (**SGC Hub**, `ep01` Abydos Mine, Goa'uld bases, Ha'tak interiors - not small houses/huts) use world-space proximity-pooled lighting and bidirectional interior/exterior AI hibernation so neither interiors nor outdoor terrain degrade FPS.
 
 ### 4. Staged Episode State & Safe TTS Budgeting
 - Transient mission choices stage in `missionNamespace` (`sg2_staged_<flagId>`) and commit to the `profileNamespace` **Season Dossier** (`sg2_dossier_season1`) only at **Episode Debrief** for off-world Episodes (`ep01..ep10`) or upon outbound **Gate Transit** (`trig_gate_transit_abydos`) for the `ep00` **SGC Hub** Prologue ([`ADR-0003`](docs/adr/0003-staged-episode-state-and-debrief-commit.md)).
