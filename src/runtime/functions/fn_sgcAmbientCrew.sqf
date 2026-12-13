@@ -1,19 +1,24 @@
-// Stargate SG-2: Living SGC Hub Ambient Crew & Waypoint-Driven Indoor Patrol Runtime
-// Drives face/identity setup, BIS_fnc_ambientAnim station tasks, and Roadway-locked indoor patrols
-// inside sga_sgc_base (which provides Roadway + Geometry LODs without a Paths LOD).
+// Stargate SG-2: Living SGC Hub Ambient Crew, Player Movement, Native Patrol & Ambience Runtime
+// Drives face/uniform identity setup, BIS_fnc_ambientAnim station tasks, native Waypoint indoor
+// patrols, TeamSwitch-safe player movement recovery, and SGC ambient soundscape (SGCA1).
 
 SG2_fnc_applySgcUnitIdentity = {
     params [
         ["_unit", objNull, [objNull]],
-        ["_face", "", [""]]
+        ["_face", "", [""]],
+        ["_expectedUniform", "", [""]]
     ];
     if (isNull _unit) exitWith {false};
+
+    if (_expectedUniform != "" && {(uniform _unit) == ""}) then {
+        _unit forceAddUniform _expectedUniform;
+    };
 
     if (_face != "") then {
         [_unit, _face] remoteExec ["setFace", 0, _unit];
     };
 
-    if !(isPlayer _unit) then {
+    if !(isPlayer _unit || {_unit in playableUnits} || {_unit in switchableUnits}) then {
         _unit allowDamage false;
         _unit setCaptive true;
         _unit setBehaviour "CARELESS";
@@ -26,12 +31,70 @@ SG2_fnc_applySgcUnitIdentity = {
     true
 };
 
+SG2_fnc_restorePlayerUnitMovement = {
+    params [["_u", objNull, [objNull]]];
+    if (isNull _u) exitWith {false};
+
+    if ((_u getVariable ["BIS_fnc_ambientAnim__animset", ""]) != "") then {
+        if (!isNil "BIS_fnc_ambientAnim__terminate") then {
+            _u call BIS_fnc_ambientAnim__terminate;
+        };
+        _u switchMove "";
+    };
+
+    _u enableAI "ALL";
+    _u forceWalk false;
+    _u setAnimSpeedCoef 1;
+    _u enableStamina false;
+    _u enableFatigue false;
+    _u allowDamage false;
+    _u setDamage 0;
+    _u setHitPointDamage ["hitLegs", 0];
+
+    true
+};
+
+SG2_fnc_initPlayerMovement = {
+    if (!hasInterface) exitWith {false};
+
+    if (!isNull player) then {
+        [player] call SG2_fnc_restorePlayerUnitMovement;
+    } else {
+        [] spawn {
+            waitUntil {
+                sleep 0.05;
+                !isNull player
+            };
+            [player] call SG2_fnc_restorePlayerUnitMovement;
+        };
+    };
+
+    {
+        private _unit = missionNamespace getVariable [_x, objNull];
+        if (!isNull _unit && {local _unit}) then {
+            [_unit] call SG2_fnc_restorePlayerUnitMovement;
+        };
+    } forEach ["sg2_mercer", "sg2_sterling", "sg2_hale", "sg2_boone"];
+
+    if !(missionNamespace getVariable ["sg2_team_switch_eh_added", false]) then {
+        missionNamespace setVariable ["sg2_team_switch_eh_added", true];
+        addMissionEventHandler ["TeamSwitch", {
+            params ["_previousUnit", "_newUnit"];
+            if (!isNull _newUnit) then {
+                [_newUnit] call SG2_fnc_restorePlayerUnitMovement;
+            };
+        }];
+    };
+
+    true
+};
+
 SG2_fnc_startStationTask = {
     params [
         ["_unit", objNull, [objNull]],
         ["_animSet", "STAND_U1", [""]]
     ];
-    if (isNull _unit || {!alive _unit} || {isPlayer _unit}) exitWith {false};
+    if (isNull _unit || {!alive _unit} || {isPlayer _unit} || {_unit in playableUnits} || {_unit in switchableUnits}) exitWith {false};
 
     private _allowedAnims = [
         "STAND",
@@ -107,134 +170,189 @@ SG2_fnc_startStationTask = {
     true
 };
 
-SG2_fnc_extractPatrolWaypoints = {
-    params [["_unit", objNull, [objNull]]];
-    if (isNull _unit) exitWith {[]};
-
-    private _grp = group _unit;
-    private _rawWps = waypoints _grp;
-    private _startASL = getPosASL _unit;
-    private _floorZ = _startASL select 2;
-
-    private _nonCycle = [];
-    {
-        if ((waypointType _x) != "CYCLE") then {
-            private _wpAgl = waypointPosition _x;
-            private _wpAsl = AGLToASL _wpAgl;
-            private _wpZ = _wpAsl select 2;
-            private _safeZ = if (abs (_wpZ - _floorZ) <= 0.5) then {_wpZ} else {_floorZ};
-            _nonCycle pushBack [_wpAsl select 0, _wpAsl select 1, _safeZ];
-        };
-    } forEach _rawWps;
-
-    // Eden prepends an implicit WP 0 at the unit spawn position; ignore it when >= 2 placed points exist.
-    if (count _nonCycle >= 3) then {
-        private _firstPt = _nonCycle select 0;
-        if ((_firstPt distance2D _startASL) < 0.6) then {
-            _nonCycle deleteAt 0;
-        };
-    };
-
-    private _deduped = [];
-    {
-        if (count _deduped == 0 || {((_deduped select ((count _deduped) - 1)) distance2D _x) > 0.2}) then {
-            _deduped pushBack _x;
-        };
-    } forEach _nonCycle;
-
-    _deduped
-};
-
 SG2_fnc_runIndoorPatrol = {
     params [["_unit", objNull, [objNull]]];
-    if (isNull _unit || {isPlayer _unit} || {!alive _unit}) exitWith {false};
+    if (isNull _unit || {isPlayer _unit} || {_unit in playableUnits} || {_unit in switchableUnits} || {!alive _unit}) exitWith {false};
 
     waitUntil {
-        sleep 0.1;
+        sleep 0.2;
         time > 0
     };
     if (isNull _unit || {!alive _unit}) exitWith {false};
 
-    private _points = [_unit] call SG2_fnc_extractPatrolWaypoints;
-    if (count _points < 2) exitWith {
+    private _grp = group _unit;
+    private _allWps = waypoints _grp;
+    private _nonCycleWps = _allWps select {(waypointType _x) != "CYCLE"};
+    if (count _nonCycleWps < 2) exitWith {
         [_unit, "STAND"] call SG2_fnc_startStationTask;
         false
     };
 
-    _unit disableAI "PATH";
-    _unit disableAI "MOVE";
-    _unit disableAI "FSM";
-    _unit setBehaviour "CARELESS";
+    // Enable native Arma 3 walking locomotion and disable combat distractions
+    _unit enableAI "MOVE";
+    _unit enableAI "PATH";
+    _unit enableAI "ANIM";
+    _unit enableAI "FSM";
+    _unit disableAI "AUTOCOMBAT";
+    _unit disableAI "TARGET";
+    _unit disableAI "AUTOTARGET";
+    _unit disableAI "SUPPRESSION";
 
-    private _initialDir = getDir _unit;
-    private _hasPrimary = (primaryWeapon _unit) != "";
-    private _walkAnim = if (_hasPrimary) then {"AmovPercMwlkSlowWrflDf"} else {"AmovPercMwlkSnonWnonDf"};
-    private _idleAnim = if (_hasPrimary) then {"AmovPercMstpSlowWrflDnon"} else {"AmovPercMstpSnonWnonDnon"};
-    private _speed = 1.20;
+    _unit forceWalk true;
+    _unit setUnitPos "UP";
+    _unit setBehaviour "SAFE";
+    _unit setSpeedMode "LIMITED";
 
-    private _applyMoveAnim = {
-        params ["_u", "_anim"];
-        if (toLower (animationState _u) != toLower _anim) then {
-            _u switchMove _anim;
-            if (isMultiplayer) then {
-                [_u, _anim] remoteExec ["switchMove", 0];
+    _grp setBehaviour "SAFE";
+    _grp setSpeedMode "LIMITED";
+    _grp setCombatMode "BLUE";
+    _grp setFormation "COLUMN";
+
+    {
+        if ((waypointType _x) != "CYCLE") then {
+            _x setWaypointSpeed "LIMITED";
+            _x setWaypointBehaviour "SAFE";
+            _x setWaypointCombatMode "BLUE";
+        };
+    } forEach _allWps;
+
+    private _floorAslZ = (getPosASL _unit) select 2;
+    private _lastPosASL = getPosASL _unit;
+    private _stuckSeconds = 0;
+
+    // Lightweight non-invasive supervisor: rescues floor drops or genuine mid-corridor stalls only
+    while {alive _unit} do {
+        sleep 2.0;
+        if !(alive _unit) exitWith {};
+
+        private _currASL = getPosASL _unit;
+        private _wpIdx = currentWaypoint _grp;
+        private _wpRef = [_grp, _wpIdx];
+        private _wpPosASL = AGLToASL (waypointPosition _wpRef);
+        private _distToWp = _currASL distance2D _wpPosASL;
+
+        if ((_currASL select 2) < (_floorAslZ - 1.5)) then {
+            private _dx = (_wpPosASL select 0) - (_currASL select 0);
+            private _dy = (_wpPosASL select 1) - (_currASL select 1);
+            private _dist2D = sqrt (_dx * _dx + _dy * _dy);
+            if (_dist2D > 0.25) then {
+                private _step = _dist2D min 1.0;
+                _unit setPosASL [
+                    (_currASL select 0) + (_dx / _dist2D) * _step,
+                    (_currASL select 1) + (_dy / _dist2D) * _step,
+                    _floorAslZ
+                ];
+            } else {
+                _unit setPosASL [_currASL select 0, _currASL select 1, _floorAslZ];
             };
+            _lastPosASL = getPosASL _unit;
+            _stuckSeconds = 0;
+            continue;
+        };
+
+        private _moved2D = _currASL distance2D _lastPosASL;
+        if (_moved2D < 0.15 && {_distToWp > 2.5}) then {
+            _stuckSeconds = _stuckSeconds + 2.0;
+        } else {
+            _stuckSeconds = 0;
+            _lastPosASL = _currASL;
+        };
+
+        if (_stuckSeconds > 16) then {
+            private _wpsNow = waypoints _grp;
+            private _nextIdx = _wpIdx + 1;
+            if (_nextIdx >= count _wpsNow || {(waypointType [_grp, _nextIdx]) == "CYCLE"}) then {
+                _nextIdx = if (count _wpsNow > 2) then {1} else {0};
+            };
+            _grp setCurrentWaypoint [_grp, _nextIdx];
+
+            private _nextWpASL = AGLToASL (waypointPosition [_grp, _nextIdx]);
+            private _ndx = (_nextWpASL select 0) - (_currASL select 0);
+            private _ndy = (_nextWpASL select 1) - (_currASL select 1);
+            private _ndist = sqrt (_ndx * _ndx + _ndy * _ndy);
+            if (_ndist > 0.25) then {
+                private _nstep = _ndist min 0.75;
+                _unit setPosASL [
+                    (_currASL select 0) + (_ndx / _ndist) * _nstep,
+                    (_currASL select 1) + (_ndy / _ndist) * _nstep,
+                    _floorAslZ
+                ];
+            };
+
+            _stuckSeconds = 0;
+            _lastPosASL = getPosASL _unit;
         };
     };
 
-    while {alive _unit} do {
-        {
-            if !(alive _unit) exitWith {};
-            private _target = _x;
-            private _wpIdx = _forEachIndex;
-            private _lastTick = diag_tickTime;
-            private _arrived = false;
+    true
+};
 
-            while {alive _unit && {!_arrived}} do {
-                private _now = diag_tickTime;
-                private _dt = ((_now - _lastTick) min 0.12) max 0.01;
-                _lastTick = _now;
+SG2_fnc_startSgcAmbience = {
+    if (!hasInterface) exitWith {false};
+    if !(missionNamespace getVariable ["SG2_SGC_AMBIENCE_ENABLED", true]) exitWith {false};
+    if (missionNamespace getVariable ["sg2_sgc_ambience_started", false]) exitWith {false};
+    if !(isClass (configFile >> "CfgSounds" >> "SGCA1")) exitWith {false};
 
-                private _curr = getPosASL _unit;
-                private _dx = (_target select 0) - (_curr select 0);
-                private _dy = (_target select 1) - (_curr select 1);
-                private _dist2D = sqrt (_dx * _dx + _dy * _dy);
-                private _step = _speed * _dt;
+    missionNamespace setVariable ["sg2_sgc_ambience_started", true];
 
-                if (_dist2D <= _step || {_dist2D <= 0.08}) then {
-                    _unit setPosASL _target;
-                    _arrived = true;
-                } else {
-                    private _targetDir = ((_dx atan2 _dy) + 360) mod 360;
-                    private _currDir = getDir _unit;
-                    private _diff = ((_targetDir - _currDir + 540) mod 360) - 180;
-                    private _newDir = ((_currDir + (_diff * ((_dt * 6.0) min 1))) + 360) mod 360;
-
-                    _unit setDir _newDir;
-                    _unit setPosASL [
-                        (_curr select 0) + (_dx / _dist2D) * _step,
-                        (_curr select 1) + (_dy / _dist2D) * _step,
-                        _target select 2
-                    ];
-                    [_unit, _walkAnim] call _applyMoveAnim;
-                    sleep 0.05;
-                };
-            };
-
-            if !(alive _unit) exitWith {};
-
-            if (_wpIdx == 0) then {
-                _unit setDir _initialDir;
-            };
-            [_unit, _idleAnim] call _applyMoveAnim;
-
-            private _pauseUntil = diag_tickTime + 3 + (random 3);
-            while {alive _unit && {diag_tickTime < _pauseUntil}} do {
-                sleep 0.25;
-            };
-        } forEach _points;
+    waitUntil {
+        sleep 0.1;
+        !isNull player && {time > 0}
+    };
+    if !(missionNamespace getVariable ["SG2_SGC_AMBIENCE_ENABLED", true]) exitWith {
+        missionNamespace setVariable ["sg2_sgc_ambience_started", false];
+        false
     };
 
+    private _sgcBase = nearestObject [player, "sga_sgc_base"];
+    if (isNull _sgcBase) then {
+        private _nearBases = nearestObjects [player, ["sga_sgc_base"], 120];
+        if (count _nearBases > 0) then {
+            _sgcBase = _nearBases select 0;
+        };
+    };
+
+    private _speakerAsl = if (!isNull _sgcBase) then {
+        _sgcBase modelToWorldWorld [-12, 1.5, 9]
+    } else {
+        getPosASL player
+    };
+
+    private _speaker = "Land_HelipadEmpty_F" createVehicleLocal [0, 0, 0];
+    if (isNull _speaker) exitWith {
+        missionNamespace setVariable ["sg2_sgc_ambience_started", false];
+        false
+    };
+    _speaker setPosASL _speakerAsl;
+
+    while {(missionNamespace getVariable ["SG2_SGC_AMBIENCE_ENABLED", true]) && {!isNull _speaker}} do {
+        if ((player distance _speaker) < 110) then {
+            _speaker say3D ["SGCA1", 125, 1];
+            private _waitUntilTime = diag_tickTime + 760;
+            while {
+                (missionNamespace getVariable ["SG2_SGC_AMBIENCE_ENABLED", true]) &&
+                {!isNull _speaker} &&
+                {diag_tickTime < _waitUntilTime} &&
+                {(player distance _speaker) < 125}
+            } do {
+                sleep 2.0;
+            };
+            if ((player distance _speaker) >= 125 && {!isNull _speaker}) then {
+                deleteVehicle _speaker;
+                _speaker = "Land_HelipadEmpty_F" createVehicleLocal [0, 0, 0];
+                if (!isNull _speaker) then {
+                    _speaker setPosASL _speakerAsl;
+                };
+            };
+        } else {
+            sleep 2.0;
+        };
+    };
+
+    if (!isNull _speaker) then {
+        deleteVehicle _speaker;
+    };
+    missionNamespace setVariable ["sg2_sgc_ambience_started", false];
     true
 };
 
@@ -252,20 +370,27 @@ SG2_fnc_initSgcAmbientCrew = {
         private _prefix = _varName select [0, 4];
         if !(_prefix in ["sgc_", "npc_", "sg2_"]) then {continue};
         if (_unit getVariable ["sg2_ambient_initialized", false]) then {continue};
-        if (isPlayer _unit) then {continue};
 
         _unit setVariable ["sg2_ambient_initialized", true, true];
 
-        private _cfg = _tasks getOrDefault [_varName, ["staff", "STAND_U1", "", false]];
+        private _cfg = _tasks getOrDefault [_varName, ["staff", "STAND_U1", "", false, ""]];
         _cfg params [
             ["_role", "staff", [""]],
             ["_taskAnim", "STAND_U1", [""]],
             ["_faceClass", "", [""]],
-            ["_isPatrol", false, [false]]
+            ["_isPatrol", false, [false]],
+            ["_expectedUniform", "", [""]]
         ];
 
-        [_unit, _faceClass] call SG2_fnc_applySgcUnitIdentity;
+        [_unit, _faceClass, _expectedUniform] call SG2_fnc_applySgcUnitIdentity;
         _unit setVariable ["sg2_crew_role", _role, true];
+
+        if (isPlayer _unit || {_unit in playableUnits} || {_unit in switchableUnits}) then {
+            _unit allowDamage false;
+            _unit setDamage 0;
+            _initialized = _initialized + 1;
+            continue;
+        };
 
         private _nonCycleWps = (waypoints (group _unit)) select {(waypointType _x) != "CYCLE"};
         if (_isPatrol || {count _nonCycleWps >= 2}) then {
