@@ -8,6 +8,8 @@
     "tts:sync": "node src/tts/synthesize-tts.ts --text-only",
     "assets:sync": "node src/assets/vault.ts sync",
     "assets:push": "node src/assets/vault.ts push",
+    "sgc:build-master": "node scripts/build-sgc-hub-master.mjs",
+    "sgc:sync-from-eden": "node scripts/export-sgc-hub-prefab.mjs",
     "audit:gates": "node scripts/audit-gates.mjs",
     "test": "node --test tests/*.test.ts",
     "check": "npm run build && npm run audit:gates && npm test"
