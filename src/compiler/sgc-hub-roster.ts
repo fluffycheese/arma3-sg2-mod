@@ -42,6 +42,17 @@ export interface SgcCrewMemberSpec {
   readonly id: string;
   readonly description: string;
   readonly role: string;
+  readonly displayName?: string;
+  readonly firstName?: string;
+  readonly lastName?: string;
+  readonly rank?:
+    | 'PRIVATE'
+    | 'CORPORAL'
+    | 'SERGEANT'
+    | 'LIEUTENANT'
+    | 'CAPTAIN'
+    | 'MAJOR'
+    | 'COLONEL';
   readonly category: SgcRosterCategory;
   readonly subLayer: SgcAmbientSubLayer;
   readonly gender: 'male' | 'female';
@@ -98,6 +109,12 @@ export const BANNED_DLC_CLASSNAMES: readonly string[] = [
 
 export const BROKEN_UNIFORM_CLASSNAMES: readonly string[] = [
   'SGA_SGC_OLIVE',
+];
+
+export const BANNED_COMBAT_STATION_ANIMS: readonly string[] = [
+  'WATCH',
+  'WATCH1',
+  'WATCH2',
 ];
 
 const STANDARD_P90_LOADOUT = {
@@ -189,6 +206,10 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     id: 'sg2_mercer',
     description: 'Major Callum Mercer (SG-2 Leader)',
     role: 'SG-2 Team Leader',
+    displayName: 'Maj. Callum Mercer',
+    firstName: 'Callum',
+    lastName: 'Mercer',
+    rank: 'MAJOR',
     category: 'story_crew',
     subLayer: 'SG2_Story_Crew',
     gender: 'male',
@@ -209,6 +230,10 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     id: 'npc_hammond',
     description: 'Major General George S. Hammond (SGC Commander)',
     role: 'SGC Commander',
+    displayName: 'Maj. Gen. George Hammond',
+    firstName: 'George',
+    lastName: 'Hammond',
+    rank: 'COLONEL',
     category: 'story_crew',
     subLayer: 'SG2_Story_Crew',
     gender: 'male',
@@ -227,6 +252,10 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     id: 'npc_fraiser',
     description: 'Dr. Janet Fraiser (SGC Chief Medical Officer)',
     role: 'Chief Medical Officer',
+    displayName: 'Dr. Janet Fraiser',
+    firstName: 'Janet',
+    lastName: 'Fraiser',
+    rank: 'MAJOR',
     category: 'story_crew',
     subLayer: 'SG2_Story_Crew',
     gender: 'female',
@@ -242,6 +271,10 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     id: 'sg2_sterling',
     description: 'Dr. Julian Sterling (SG-2 Slot 4 Linguist)',
     role: 'SG-2 Linguist',
+    displayName: 'Dr. Julian Sterling',
+    firstName: 'Julian',
+    lastName: 'Sterling',
+    rank: 'PRIVATE',
     category: 'story_crew',
     subLayer: 'SG2_Story_Crew',
     gender: 'male',
@@ -261,6 +294,10 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     id: 'sg2_hale',
     description: 'Captain Simon Hale (SG-2 Combat Engineer)',
     role: 'SG-2 Combat Engineer',
+    displayName: 'Capt. Simon Hale',
+    firstName: 'Simon',
+    lastName: 'Hale',
+    rank: 'CAPTAIN',
     category: 'story_crew',
     subLayer: 'SG2_Story_Crew',
     gender: 'male',
@@ -277,6 +314,10 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     id: 'sg2_boone',
     description: 'Master Chief Marcus Boone (SG-2 Heavy Recon)',
     role: 'SG-2 Heavy Recon',
+    displayName: 'MCPO Marcus Boone',
+    firstName: 'Marcus',
+    lastName: 'Boone',
+    rank: 'SERGEANT',
     category: 'story_crew',
     subLayer: 'SG2_Story_Crew',
     gender: 'male',
@@ -309,7 +350,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [36.0, 5.01, 87.5],
     yawDeg: 255,
-    taskAnim: 'STAND',
+    taskAnim: 'STAND_IA',
     face: 'MHF_Female_Carter_Bun',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
   },
@@ -324,7 +365,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [27.65, 5.01, 87.96],
     yawDeg: 77,
-    taskAnim: 'STAND',
+    taskAnim: 'STAND_IA',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
   },
   {
@@ -338,7 +379,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [35.89, 5.01, 83.34],
     yawDeg: 177,
-    taskAnim: 'WATCH1',
+    taskAnim: 'STAND_IA',
     inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue' }),
   },
   {
@@ -423,8 +464,8 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [45.15, 5.01, 97.0],
     yawDeg: 90,
-    taskAnim: 'WATCH2',
-    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_H_Cap_blue' }),
+    taskAnim: 'STAND_U2',
+    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_H_Cap_blue', armed: false }),
   },
   {
     id: 'sgc_mil_infirmary_patient_1',
@@ -521,8 +562,8 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [40.3, 5.01, 88.0],
     yawDeg: 250,
-    taskAnim: 'WATCH1',
-    inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
+    taskAnim: 'GUARD',
+    inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue', armed: false }),
   },
   {
     id: 'sgc_mil_cargo_watch',
@@ -535,8 +576,8 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [41.65, 11.65, 92.04],
     yawDeg: 44,
-    taskAnim: 'STAND',
-    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue' }),
+    taskAnim: 'GUARD',
+    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue', armed: false }),
   },
   {
     id: 'sgc_mil_gym_spotter',
@@ -550,7 +591,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     hhdPos: [48.8, 11.68, 78.2],
     yawDeg: 90,
     taskAnim: 'SIT_LOW',
-    inventory: milInv('SGA_SGC_BLUE', { vest: false }),
+    inventory: milInv('SGA_SGC_BLUE', { vest: false, armed: false }),
   },
 
   // --------------------------------------------------------------------------
@@ -567,7 +608,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [29.2, 5.01, 88.2],
     yawDeg: 90,
-    taskAnim: 'STAND',
+    taskAnim: 'STAND_IA',
     face: 'MHF_Female_Medrano_Bun',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
     waypoints: [
@@ -588,7 +629,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [30.0, 5.01, 84.5],
     yawDeg: 90,
-    taskAnim: 'STAND',
+    taskAnim: 'STAND_IA',
     inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue' }),
     waypoints: [
       [30.0, 5.01, 84.5],
@@ -608,7 +649,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [43.8, 5.01, 103.5],
     yawDeg: 90,
-    taskAnim: 'STAND',
+    taskAnim: 'STAND_IA',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
     waypoints: [
       [43.8, 5.01, 103.5],
@@ -619,23 +660,23 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
   },
   {
     id: 'sgc_mil_patrol_l28_corridor_2',
-    description: 'Level 28 Lower Corridor East-to-West and Mess Archway Patrol',
+    description: 'Level 28 Lower Corridor East-to-West Security Patrol',
     role: 'L28 East Corridor Patrol',
     category: 'military',
     subLayer: 'Military_Patrols',
     gender: 'female',
     side: 'West',
     unitClass: 'B_Soldier_F',
-    hhdPos: [53.5, 5.01, 101.8],
-    yawDeg: 180,
-    taskAnim: 'STAND',
+    hhdPos: [52.8, 5.01, 102.4],
+    yawDeg: 270,
+    taskAnim: 'STAND_IA',
     face: 'MHF_Female_Okoye_Bun',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
     waypoints: [
-      [53.5, 5.01, 101.8],
-      [53.5, 5.01, 93.0],
-      [52.2, 5.01, 84.2],
-      [53.5, 5.01, 93.0],
+      [52.8, 5.01, 102.4],
+      [47.5, 5.01, 102.4],
+      [43.8, 5.01, 102.4],
+      [47.5, 5.01, 102.4],
     ],
   },
   {
@@ -649,8 +690,8 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [39.0, 5.01, 96.5],
     yawDeg: 0,
-    taskAnim: 'STAND',
-    inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_sgc_hat_blue' }),
+    taskAnim: 'STAND_U1',
+    inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_sgc_hat_blue', armed: false }),
     waypoints: [
       [39.0, 5.01, 96.5],
       [39.0, 5.01, 99.6],
@@ -669,8 +710,8 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [39.5, 5.01, 93.2],
     yawDeg: 180,
-    taskAnim: 'STAND',
-    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue' }),
+    taskAnim: 'STAND_U1',
+    inventory: milInv('SGA_SG1_Uniform', { headgear: 'sga_sgc_hat_blue', armed: false }),
     waypoints: [
       [39.5, 5.01, 93.2],
       [39.5, 5.01, 90.0],
@@ -689,7 +730,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [43.8, 5.01, 81.8],
     yawDeg: 180,
-    taskAnim: 'STAND',
+    taskAnim: 'STAND_U1',
     inventory: milInv('SGA_SGC_BLUE', { vest: false, armed: false }),
     waypoints: [
       [43.8, 5.01, 81.8],
@@ -709,7 +750,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [27.5, 11.68, 93.2],
     yawDeg: 90,
-    taskAnim: 'STAND',
+    taskAnim: 'STAND_IA',
     inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_H_Cap_blue' }),
     waypoints: [
       [27.5, 11.68, 93.2],
@@ -729,9 +770,9 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [42.5, 11.68, 90.2],
     yawDeg: 180,
-    taskAnim: 'STAND',
+    taskAnim: 'STAND_U1',
     face: 'MHF_Female_Kovacs_Bun',
-    inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_sgc_hat_blue' }),
+    inventory: milInv('SGA_SGC_BLUE', { headgear: 'sga_sgc_hat_blue', armed: false }),
     waypoints: [
       [42.5, 11.68, 90.2],
       [42.5, 11.68, 83.5],
@@ -752,7 +793,7 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     unitClass: 'B_Soldier_F',
     hhdPos: [27.2, 11.68, 97.1],
     yawDeg: 90,
-    taskAnim: 'STAND',
+    taskAnim: 'STAND_U1',
     face: 'MHF_Female_Lindqvist_Bun',
     inventory: milInv('SGA_SGC_BLUE', { vest: false, armed: false }),
     waypoints: [
@@ -831,38 +872,36 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
     gender: 'male',
     side: 'Civilian',
     unitClass: 'C_man_1',
-    hhdPos: [57.9, 5.01, 86.2],
+    hhdPos: [57.9, 5.01, 91.5],
     yawDeg: 0,
     taskAnim: 'STAND_U1',
     inventory: sciInv('rds_uniform_doctor'),
     waypoints: [
-      [57.9, 5.01, 86.2],
-      [57.9, 5.01, 92.2],
+      [57.9, 5.01, 91.5],
       [57.9, 5.01, 98.5],
-      [57.9, 5.01, 92.2],
+      [59.2, 5.01, 98.5],
+      [59.2, 5.01, 91.5],
     ],
   },
   {
     id: 'sgc_sci_patrol_l28_med_corridor',
-    description: 'Level 28 Infirmary, Observation and Lower Corridor Medic Patrol',
-    role: 'Medical Corridor Rounds',
+    description: 'Level 28 Infirmary South Triage Physician Patrol',
+    role: 'Infirmary Triage Rounds',
     category: 'scientist_labcoat',
     subLayer: 'Scientists_LabCoat',
     gender: 'female',
     side: 'Civilian',
     unitClass: 'C_man_1',
-    hhdPos: [57.5, 5.01, 95.0],
-    yawDeg: 270,
+    hhdPos: [57.9, 5.01, 85.4],
+    yawDeg: 0,
     taskAnim: 'STAND_U1',
     face: 'MHF_Female_Novak_Bun',
     inventory: sciInv('rds_uniform_doctor'),
     waypoints: [
-      [57.5, 5.01, 95.0],
-      [54.8, 5.01, 95.0],
-      [54.8, 5.01, 85.6],
-      [57.5, 5.01, 85.6],
-      [54.8, 5.01, 85.6],
-      [54.8, 5.01, 95.0],
+      [57.9, 5.01, 85.4],
+      [57.9, 5.01, 89.8],
+      [59.5, 5.01, 89.8],
+      [59.5, 5.01, 85.4],
     ],
   },
   {
@@ -887,22 +926,22 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
   },
   {
     id: 'sgc_sci_patrol_l27_interrog',
-    description: 'Level 27 East Corridor and Interrogation Wing Researcher Patrol',
-    role: 'L27 East Lab Patrol',
+    description: 'Level 28 Observation Room Lab Researcher Patrol',
+    role: 'Observation Lab Rounds',
     category: 'scientist_labcoat',
     subLayer: 'Scientists_LabCoat',
     gender: 'male',
     side: 'Civilian',
     unitClass: 'C_man_1',
-    hhdPos: [53.0, 11.68, 89.5],
-    yawDeg: 180,
+    hhdPos: [55.2, 5.01, 77.2],
+    yawDeg: 0,
     taskAnim: 'STAND_U1',
     inventory: sciInv('rds_uniform_assistant'),
     waypoints: [
-      [53.0, 11.68, 89.5],
-      [53.0, 11.68, 81.5],
-      [60.2, 11.68, 81.5],
-      [53.0, 11.68, 81.5],
+      [55.2, 5.01, 77.2],
+      [55.2, 5.01, 81.2],
+      [59.8, 5.01, 81.2],
+      [59.8, 5.01, 77.2],
     ],
   },
 
@@ -960,24 +999,22 @@ export const SGC_AMBIENT_STAFF: readonly SgcCrewMemberSpec[] = [
   },
   {
     id: 'sgc_civ_patrol_l27_research',
-    description: 'Level 27 Archeology, Science Lab and Upper Corridor Linguist Patrol',
-    role: 'Research Wing Patrol',
+    description: 'Level 27 Archeology Office Artifact Analyst Patrol',
+    role: 'Archeology Wing Assistant',
     category: 'civilian_smartcasual',
     subLayer: 'Civilians_SmartCasual',
     gender: 'male',
     side: 'Civilian',
     unitClass: 'C_man_1',
-    hhdPos: [46.0, 11.68, 92.0],
-    yawDeg: 180,
+    hhdPos: [56.2, 11.68, 94.7],
+    yawDeg: 90,
     taskAnim: 'STAND_U1',
     inventory: civInv('rds_uniform_Functionary2'),
     waypoints: [
-      [46.0, 11.68, 92.0],
-      [46.0, 11.68, 90.2],
-      [55.5, 11.68, 90.2],
-      [55.5, 11.68, 92.2],
-      [55.5, 11.68, 90.2],
-      [46.0, 11.68, 90.2],
+      [56.2, 11.68, 94.7],
+      [58.2, 11.68, 94.7],
+      [59.5, 11.68, 94.7],
+      [58.2, 11.68, 94.7],
     ],
   },
 ];
@@ -1089,8 +1126,32 @@ export function validateSgcAmbientRoster(options: ValidateSgcRosterOptions = {})
   }
 
   for (const storyMember of storyCrew) {
-    if (!storyMember.face || storyMember.face.trim().length === 0) {
-      errors.push(`Story crew member "${storyMember.id}" must declare a non-empty face`);
+    for (const field of ['face', 'displayName', 'firstName', 'lastName', 'rank'] as const) {
+      const value = storyMember[field];
+      if (!value || value.trim().length === 0) {
+        errors.push(`Story crew member "${storyMember.id}" must declare a non-empty ${field}`);
+      }
+    }
+  }
+
+  const bannedStationAnimSet = new Set(
+    BANNED_COMBAT_STATION_ANIMS.map((anim) => anim.toUpperCase()),
+  );
+  for (const ambientMember of ambientStaff) {
+    const animUpper = ambientMember.taskAnim.toUpperCase();
+    if (bannedStationAnimSet.has(animUpper)) {
+      errors.push(
+        `Ambient crew "${ambientMember.id}" uses banned combat station animation "${ambientMember.taskAnim}"`,
+      );
+    }
+    if (
+      !ambientMember.waypoints &&
+      Boolean(ambientMember.inventory.primaryWeapon) &&
+      animUpper === 'STAND'
+    ) {
+      errors.push(
+        `Stationary armed ambient crew "${ambientMember.id}" must use "STAND_IA" instead of "STAND"`,
+      );
     }
   }
 
