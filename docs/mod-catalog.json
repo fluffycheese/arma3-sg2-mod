@@ -6,7 +6,9 @@
     "publicWorkshopOnly": true,
     "allowUnapprovedPaidCdlc": false,
     "forbiddenHiddenDependencies": [
-      "ACE3"
+      "ACE3",
+      "LAMBS_Danger.fsm",
+      "VCOM AI"
     ],
     "armoryMustUseSeasonCoreOnly": true
   },
@@ -227,36 +229,38 @@
       "notes": "Verified on Arma 3 2.18+; supplies white lab coats (rds_uniform_doctor, rds_uniform_assistant) for Dr. Fraiser and SGC science staff, plus smart/casual civilian attire (rds_uniform_Functionary1, rds_uniform_Functionary2, rds_uniform_schoolteacher) for SGC civilian specialists."
     },
     {
-      "id": "sgc_uniforms_dress_formal_casual",
-      "title": "SGC Service Dress, Civilian Formal & Off-Duty Casual Pack",
-      "workshopId": null,
-      "category": "faction",
-      "modpackTier": "season_core",
-      "status": "scouted",
-      "targetEpisodes": [
-        "ep02",
-        "ep03",
-        "ep04",
-        "ep05",
-        "ep06",
-        "ep07",
-        "ep08",
-        "ep09",
-        "ep10"
-      ],
-      "dependencies": [
-        "cba_a3"
-      ],
-      "downloadFootprintMb": null,
-      "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Priority 2 Deployment Kit outfits phased in for ep02+: USAF Service Dress (Mercer, Hale, Hammond, Fraiser), US Navy Service Dress or veteran-suit fallback (Boone), civilian formal (Jules, Earth-style Talia), and personality-matched Off-Duty Casual outfits. 2999223052 (~10 GB) is deferred as last-resort fallback only; interim Hammond & SGC office staff use SGA_SGC_BLUE and TRYK_SUITS_BLK_F / rds_uniform_Functionary1, with a < 2 MB @SG2_Core USAF Service Dress retexture planned instead of a 10 GB dependency."
-    },
-    {
       "id": "sgc_weapons_core",
-      "title": "SG-2 Compact Weapons & Equipment Pack",
-      "workshopId": null,
+      "title": "CUP Weapons",
+      "workshopId": "497660133",
       "category": "props",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": 2300,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Canon 1997-2000 SG-1 Armory palette in one actively maintained CBA_A3-only pack (MP5A5/MP5SD, M9, M4A1, M16A2, G36, M249 SAW for Boone, marksman rifles, and C4 demolition charges), paired with P90 in stargate_workshop_core and vanilla SMG_03C_black. Replaces earlier SMA shortlist (which lacked MP5, M9, M16A2, G36, and C4); pending Eden verification."
+    },
+    {
+      "id": "sg2_gameplay_hatg",
+      "title": "Hide Among The Grass - HATG",
+      "workshopId": "3346427969",
+      "category": "utility",
       "modpackTier": "season_core",
       "status": "scouted",
       "targetEpisodes": [
@@ -278,13 +282,13 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Compact SG-1 weapons palette inside the ~1 to 2 GB Season Core wardrobe/weapons ceiling: P90, MP5, M9, C4 demolition charges, M4A1/M16A2/G36 mid/long-range rifles, M249 SAW for Boone, and a marksman rifle option. Shortlisted candidate: SMA (699630614), pending Eden verification."
+      "notes": "Lightweight Antistasi Ultimate Community foliage/stance/weather/night AI occlusion mod with minimal hidden indicator; complements B-004 biome camouflageCoef. During Eden verification, confirm HATG CBA settings do not overwrite setUnitTrait ['camouflageCoef', ...]."
     },
     {
-      "id": "sgc_hub_interior_props",
-      "title": "SGC Hub Modular Armory, Infirmary & Interior Props",
-      "workshopId": null,
-      "category": "props",
+      "id": "sg2_movement_em",
+      "title": "Enhanced Movement",
+      "workshopId": "333310405",
+      "category": "utility",
       "modpackTier": "season_core",
       "status": "scouted",
       "targetEpisodes": [
@@ -300,11 +304,98 @@
         "ep09",
         "ep10"
       ],
-      "dependencies": [],
+      "dependencies": [
+        "cba_a3"
+      ],
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Modular SGC Hub interior furniture and medical/rack props for the Armory, Infirmary, Lockers/Quarters, Mess Hall, and Science Lab supplementing Stargate Workshop core structures and vanilla Arma 3 assets."
+      "notes": "Required climbing/vaulting animation and walkable surface asset base for sg2_movement_emr; zero ACE3 dependency; pending Eden verification."
+    },
+    {
+      "id": "sg2_movement_emr",
+      "title": "Enhanced Movement Rework",
+      "workshopId": "2034363662",
+      "category": "utility",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3",
+        "sg2_movement_em"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Smooth action-adventure vaulting and climbing over ruins, ledges, and barricades, configured via CBA settings for low stamina cost; zero ACE3 dependency; pending Eden verification."
+    },
+    {
+      "id": "sg2_ai_lambs_suppression",
+      "title": "LAMBS_Suppression",
+      "workshopId": "1808238502",
+      "category": "utility",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Standalone ~1 MB CfgBrains config mod that penalizes AI turning snap-shots and lengthens firefights under suppression without hijacking AI waypoints/FSM; pairs with native @SG2_Core anti-aimbot setSkill profiles while keeping LAMBS_Danger.fsm and VCOM AI forbidden; pending Eden verification."
+    },
+    {
+      "id": "sg2_ui_dui_squad_radar",
+      "title": "DUI - Squad Radar",
+      "workshopId": "1638341685",
+      "category": "utility",
+      "modpackTier": "season_core",
+      "status": "scouted",
+      "targetEpisodes": [
+        "ep00",
+        "ep01",
+        "ep02",
+        "ep03",
+        "ep04",
+        "ep05",
+        "ep06",
+        "ep07",
+        "ep08",
+        "ep09",
+        "ep10"
+      ],
+      "dependencies": [
+        "cba_a3"
+      ],
+      "downloadFootprintMb": null,
+      "lastUpdated": null,
+      "arma218Compatible": null,
+      "notes": "Compact ~3 MB compass and squadmate radar/status HUD for Mass Effect-style squad situational awareness; zero ACE3 hard dependency; pending Eden verification."
     },
     {
       "id": "ep01_terrain_abydos_great_dunes",
