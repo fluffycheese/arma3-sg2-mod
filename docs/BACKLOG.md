@@ -29,7 +29,7 @@ This document captures deferred feature ideas, core mod polish items, and archit
 - **Target Slice**: Core Mod Packaging & Steam Workshop Release Pipeline
 - **Context & Design**:
   - Refactor `src/compiler/build-episodes.ts` to emit two targets matching `ADR-0006` canonical terms:
-    1. Persistent **`@SG2_Core`** addon inside the **Season Core Modpack** (shared SQF runtime via `CfgFunctions`, 2D **Portrait Dialogue** / **Recap Selector** UI, recurring **SG-2** and **SGC Hub** portraits, shared **SGC Research Unlock** configs).
+    1. Persistent **`@SG2_Core`** addon inside the **Season Core Modpack** (shared SQF runtime via `CfgFunctions`, custom unit subclasses so Arma's vanilla Friendly Tags display character names/roles instead of `"Rifleman"`, optional `< 2 MB` USAF Service Dress retexture fallback, 2D **Portrait Dialogue** / **Recap Selector** UI, recurring **SG-2** and **SGC Hub** portraits, shared **SGC Research Unlock** configs).
     2. Lean, disposable per-**Episode** `.pbo` missions paired with that Episode's **Episode Add-On Modpack** (containing only that Episode's **Thin Spatial Map**, compiled **Dialogue Graph**, Episode `.ogg` voice lines, and guest NPC portraits/backdrops).
   - Enforce at build/gate validation time against [`docs/mod-catalog.json`](mod-catalog.json) (`armoryMustUseSeasonCoreOnly: true`) that **SGC Research Unlocks** and recurring **SG-2** loadouts only reference vanilla Arma 3 or **Season Core Modpack** assets, never disposable **Episode Add-On Modpack** mods, so players can safely unsubscribe from past Episodes without breaking their **Season Dossier**.
 
@@ -63,4 +63,11 @@ This document captures deferred feature ideas, core mod polish items, and archit
 - **Context & Design**:
   - Built around the reusable **SGC Hub Master Prefab** workflow (`sgc_hub_master.VR` template and `SG2_SGC_Hub_Master` Eden Composition via `npm run sgc:build-master` / `npm run sgc:sync-from-eden`, using `HHD_SGC_FULL` `2978295647` strictly at design time with zero player subscription required).
   - `fn_sgcAmbientCrew.sqf` living-base runtime populates the **SGC Hub** Gate Room, Control Room, **Armory**, **Infirmary**, Lockers/Quarters, Mess Hall, and Science Lab with 40 ambient NPCs (70/30 military/scientists+civilians, 80/20 male/female, multi-floor indoor patrols) reusing **Season Core Modpack** uniforms, **MH Female Heads**, and **RDS Civilian Pack** lab coats/civilian attire.
+  - Verified in `sgc_hub_master.VR` and ready for `ep00`/`ep01` integration: living-base lighting (26 proximity-pooled world-space fixtures), off-world AI hibernation, Story Crew names/ranks/Draw3D nameplates, relaxed non-combat stances, and Gate Room survivability (`flags=3`, frame-0 `allowDamage=0`, static HMG `disableSimulation=1`).
   - Keep ambient NPCs lightweight (simple ambient idle animations and indoor patrols, zero heavy AI loops or extra player Workshop dependencies) inside the `[1000, 1000, 0]` **SGC Hub** coordinates box, with final `ep00`/`ep01` integration pending user walkthrough sign-off.
+
+### `B-006` · Generalized Bidirectional Interior/Exterior Hibernation & Large-Interior Lighting Manager (`@SG2_Core`)
+- **Status**: Scheduled (`ep01+` Large Interiors - Abydos Mine, Goa'uld bases, Ha'tak interiors; excludes small houses/huts)
+- **Target Slice**: `@SG2_Core` Large-Interior Runtime (`ep01+`)
+- **Context & Design**:
+  - Generalize `SG2_fnc_initSgcLighting` and `SG2_fnc_initSgcHibernation` into data-driven helpers (`SG2_fnc_registerInteriorZone` / `SG2_fnc_registerInteriorLighting`) so any large self-contained Episode interior automatically (1) hibernates non-essential outdoor map AI/assets when all players are inside, (2) hibernates interior AI and tears down interior `#lightpoint`s/`ColorCorrections`/ambience when all players leave, and (3) maintains room/chamber-calibrated proximity-pooled lighting (`~6-12` active lights max) with zero FPS drag in either direction.
