@@ -6,15 +6,17 @@ Authoritative technical specification for the **SGC Hub** Armory, wardrobe modpa
 
 ## 1. Modpack Split (`ADR-0006`) & Footprint Guardrails
 
-All recurring **SG-2** loadouts, **SGC Research Unlocks**, and **SGC Hub** interiors are strictly gated to vanilla Arma 3 and the **Season Core Modpack** (`guardrails.armoryMustUseSeasonCoreOnly: true` in [`docs/mod-catalog.json`](mod-catalog.json)).
+All recurring **SG-2** loadouts, **SGC Research Unlocks**, and **SGC Hub** interiors are strictly gated to vanilla Arma 3 and the finalized **14-mod Season Core Modpack** (8 `verified` + 6 `scouted` pending Eden verification; `guardrails.armoryMustUseSeasonCoreOnly: true` in [`docs/mod-catalog.json`](mod-catalog.json)).
 
-### Season Core Modpack (~1 to 2 GB Ceiling for Weapons, Gear & Uniforms)
+### Season Core Modpack (14 Mods: 8 Verified + 6 Scouted)
 - **Framework & Stargate Core**: `CBA_A3` plus placeable 3D Stargate Workshop **SGC Hub** core (Gate Room, Control Room, Briefing Room, Stargate, DHD, Iris, Jaffa/Goa'uld assets).
-- **Modular SGC Hub Rooms**: Placeable **Armory**, **Infirmary**, and bonus rooms (Lockers/Quarters, Mess Hall, Science Lab) arranged inside the isolated **SGC Hub** coordinates box (`[1000, 1000, 0]`) to preserve seamless same-terrain **Gate Transit** (`ADR-0002`).
+- **Modular SGC Hub Rooms (Zero Extra Workshop Slot)**: Placeable **Armory**, **Infirmary**, and bonus rooms (Lockers/Quarters, Mess Hall, Science Lab) arranged inside the isolated **SGC Hub** coordinates box (`[1000, 1000, 0]`) to preserve seamless same-terrain **Gate Transit** (`ADR-0002`). The legacy `sgc_hub_interior_props` external Workshop placeholder is retired, as **SGC Hub Master Prefab** interiors are fulfilled natively by `Stargate ARMA Beta` (`1100647027`) + vanilla Arma 3 props.
 - **Female Identity Continuity**: Compact female head/face identity mod compatible with standard modular uniforms across **Talia**, **Dr. Fraiser**, and `ep06` **Guest Detachment**.
-- **7 Squad-Wide Deployment Kits**: Sourced from compact, off-the-shelf Steam Workshop packs first (`@SG2_Core` retexture used only as a last-resort fallback).
-- **SGC Personnel & Populated SGC Hub**: **General Hammond** (USAF Service Dress), **Dr. Fraiser** (lab coat over SGC blues), and ambient **SGC Hub** personnel (technicians, gate guards, medics, scientists) reusing **Season Core Modpack** uniforms and lab coats.
-- **SG-1 Weapons Palette**: **P90**, **MP5**, **M9**, and **C4** demolition charges, plus mid/long-range **M4A1/M16A2/G36**, **M249 SAW** for **Boone**, and a marksman rifle option.
+- **7 Squad-Wide Deployment Kits**: Sourced from compact, off-the-shelf Steam Workshop packs (`TRYK`, `US Equipment Pack by Abb0tt`, `RDS Civilian Pack`, `Female Base`). The legacy `sgc_uniforms_dress_formal_casual` external Workshop placeholder is retired, fulfilled natively by existing `TRYK`/`RDS`/`Female Base` assets plus the planned `< 2 MB` `@SG2_Core` USAF Service Dress retexture.
+- **SGC Personnel & Populated SGC Hub**: **General Hammond** (interim `SGA_SGC_BLUE` / planned `< 2 MB` `@SG2_Core` USAF Service Dress), **Dr. Fraiser** (lab coat over SGC blues), and ambient **SGC Hub** personnel (technicians, gate guards, medics, scientists) reusing **Season Core Modpack** uniforms and lab coats.
+- **SG-1 Weapons Palette (~2.2-2.5 GB `CUP Weapons` + Core Wardrobe)**: `CUP Weapons` (`497660133`, ~2,300 MB) supplies the canon 1997-2000 SG-1 Armory palette (**MP5A5/MP5SD**, **M9**, **M4A1**, **M16A2**, **G36**, **M249 SAW** for **Boone**, marksman rifles, and **C4** demolition charges) in one actively maintained `CBA_A3`-only pack, paired with **P90** from `Stargate ARMA Beta` (`1100647027`) and vanilla `SMG_03C_black`.
+- **Action-Adventure Gameplay, Movement & Squad HUD**: **HATG** (`3346427969`), **Enhanced Movement** (`333310405`) + **Enhanced Movement Rework** (`2034363662`), **LAMBS_Suppression** (`1808238502`), and **DUI - Squad Radar** (`1638341685`), all `CBA_A3`-only with zero `ACE3` dependency.
+- **Excluded Mods & Optional Client-Side Audio/FX**: `ACE3`, `LAMBS_Danger.fsm`, `VCOM AI`, and third-party medical/revive mods are strictly excluded to protect **Engagement Posture**, **Garrison Alert**, **Yielded State**, and `@SG2_Core` survivability rules. **JSRS Soundmod** and **Blastcore Murr Edition** (`2257686620`) remain optional client-side player recommendations outside the required **Season Core Modpack**.
 
 ### Episode Add-On Modpack (Disposable per Planet)
 - **Single-Episode Planet Terrains**: Subscribed per **Episode** and safely unsubscribed afterward without breaking the **Season Dossier**, starting with `ep01` **Great Dunes** (`2649072767` by Jakerod, 7.6 km pure sand dunes).
@@ -31,6 +33,17 @@ All recurring **SG-2** loadouts, **SGC Research Unlocks**, and **SGC Hub** inter
 | `sgc_uniforms_base_and_tactical` + `sgc_uniforms_tryk_fix` + `sgc_uniforms_us_equipment_abbott` | **Tryk's Multi-play Uniforms Pack 0.9.4b** (`684872545`) + **TRYK Multiplay-Uniform Fix** (`741196544`) + **US Equipment Pack by Abb0tt** (`2285031150`) | `season_core` | Cover Temperate OD Green, Desert Recon, Arctic Cold-Weather, Black Ops Stealth, civilian formal suits, casual wear, and USAF OD/tan coveralls/vests/caps (ballistic armor restored by TRYK Fix; duplicate `779520435` omitted). |
 | `sgc_uniforms_rds_civilians` | **RDS Civilian Pack** (`612930542`) | `season_core` | Supplies white lab coats (`rds_uniform_doctor`, `rds_uniform_assistant`) for **Dr. Fraiser** and SGC science staff, plus smart/casual civilian attire (`rds_uniform_Functionary1`, `rds_uniform_Functionary2`, `rds_uniform_schoolteacher`) for SGC civilian specialists (~490 MB). |
 | `ep01_terrain_abydos_great_dunes` | **Great Dunes (Abydos Terrain)** (`2649072767`) | `episode_addon` | Disposable `ep01` **Episode Add-On Modpack** terrain for **Abydos** (safely unsubscribed after `ep01`). |
+
+### Scouted Season Core Modpack Additions (Pending Eden Verification)
+
+| Catalog ID | Mod Title (Workshop ID) | Tier | Armory & Gameplay Role |
+|---|---|---|---|
+| `sgc_weapons_core` | **CUP Weapons** (`497660133`) | `season_core` | Canon 1997-2000 SG-1 Armory palette (MP5A5/MP5SD, M9, M4A1, M16A2, G36, M249 SAW, marksman rifles, C4) paired with P90 in `stargate_workshop_core` / vanilla `SMG_03C_black` (~2,300 MB). |
+| `sg2_gameplay_hatg` | **Hide Among The Grass - HATG** (`3346427969`) | `season_core` | Lightweight foliage/stance/weather/night AI occlusion with minimal hidden indicator; complements `B-004` biome `camouflageCoef`. |
+| `sg2_movement_em` | **Enhanced Movement** (`333310405`) | `season_core` | Required climbing/vaulting animation and walkable surface asset base for `sg2_movement_emr` (zero `ACE3` dependency). |
+| `sg2_movement_emr` | **Enhanced Movement Rework** (`2034363662`) | `season_core` | Action-adventure vaulting and climbing over ruins, ledges, and barricades via CBA settings (low stamina cost, zero `ACE3` dependency). |
+| `sg2_ai_lambs_suppression` | **LAMBS_Suppression** (`1808238502`) | `season_core` | Standalone ~1 MB `CfgBrains` config mod penalizing AI snap-shots under suppression without altering AI waypoints/FSM (`LAMBS_Danger.fsm` and `VCOM AI` remain forbidden). |
+| `sg2_ui_dui_squad_radar` | **DUI - Squad Radar** (`1638341685`) | `season_core` | Compact ~3 MB compass and squadmate radar/status HUD for Mass Effect-style squad situational awareness (zero `ACE3` dependency). |
 
 ### Verified Classnames Inspected From Local PBOs
 
