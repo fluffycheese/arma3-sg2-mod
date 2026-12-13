@@ -7,7 +7,11 @@ SG2_fnc_applySgcUnitIdentity = {
         ["_unit", objNull, [objNull]],
         ["_face", "", [""]],
         ["_expectedUniform", "", [""]],
-        ["_expectedGoggles", "", [""]]
+        ["_expectedGoggles", "", [""]],
+        ["_displayName", "", [""]],
+        ["_firstName", "", [""]],
+        ["_lastName", "", [""]],
+        ["_rank", "", [""]]
     ];
     if (isNull _unit) exitWith {false};
 
@@ -23,10 +27,22 @@ SG2_fnc_applySgcUnitIdentity = {
         [_unit, _face] remoteExec ["setFace", 0, _unit];
     };
 
+    if (_displayName != "" && {_firstName != ""} && {_lastName != ""}) then {
+        [_unit, [_displayName, _firstName, _lastName]] remoteExec ["setName", 0, _unit];
+        _unit setVariable ["sg2_display_name", _displayName, true];
+    };
+
+    if (_rank != "") then {
+        _unit setRank _rank;
+    };
+
     if !(isPlayer _unit || {_unit in playableUnits} || {_unit in switchableUnits}) then {
         _unit allowDamage false;
         _unit setCaptive true;
-        _unit setBehaviour "CARELESS";
+        _unit setBehaviour "SAFE";
+        (group _unit) setBehaviour "SAFE";
+        (group _unit) setCombatMode "BLUE";
+        _unit disableAI "AUTOCOMBAT";
         _unit disableAI "AUTOTARGET";
         _unit disableAI "TARGET";
         _unit disableAI "FSM";
@@ -103,11 +119,12 @@ SG2_fnc_startStationTask = {
 
     private _allowedAnims = [
         "STAND",
+        "STAND_IA",
         "STAND_U1",
         "STAND_U2",
-        "WATCH",
-        "WATCH1",
-        "WATCH2",
+        "STAND_U3",
+        "GUARD",
+        "LISTEN_BRIEFING",
         "BRIEFING",
         "SIT_AT_TABLE",
         "SIT",
@@ -116,14 +133,21 @@ SG2_fnc_startStationTask = {
         "PRONE_INJURED"
     ];
     private _resolvedAnim = toUpper _animSet;
-    if !(_resolvedAnim in _allowedAnims) then {
-        _resolvedAnim = "STAND_U1";
+    if (_resolvedAnim in ["WATCH", "WATCH1", "WATCH2"]) then {
+        _resolvedAnim = if (primaryWeapon _unit != "") then {"STAND_IA"} else {"GUARD"};
+    } else {
+        if !(_resolvedAnim in _allowedAnims) then {
+            _resolvedAnim = "STAND_U1";
+        };
+    };
+    if (_resolvedAnim == "STAND" && {primaryWeapon _unit != ""}) then {
+        _resolvedAnim = "STAND_IA";
     };
 
     _unit disableAI "MOVE";
     _unit disableAI "PATH";
     _unit disableAI "FSM";
-    _unit setBehaviour "CARELESS";
+    _unit setBehaviour "SAFE";
     doStop _unit;
 
     // Only run SIT_AT_TABLE / SIT when directly at a supported chair (< 1.2m);
@@ -177,7 +201,7 @@ SG2_fnc_runIndoorPatrol = {
     private _allWps = waypoints _grp;
     private _nonCycleWps = _allWps select {(waypointType _x) != "CYCLE"};
     if (count _nonCycleWps < 2) exitWith {
-        [_unit, "STAND"] call SG2_fnc_startStationTask;
+        [_unit, (if (primaryWeapon _unit != "") then {"STAND_IA"} else {"STAND_U1"})] call SG2_fnc_startStationTask;
         false
     };
 
@@ -349,6 +373,48 @@ SG2_fnc_startSgcAmbience = {
     true
 };
 
+SG2_fnc_initStoryCrewNameplates = {
+    if (!hasInterface) exitWith {false};
+    if !(missionNamespace getVariable ["SG2_NAMEPLATES_ENABLED", true]) exitWith {false};
+    if (missionNamespace getVariable ["sg2_nameplates_eh_added", false]) exitWith {false};
+
+    missionNamespace setVariable ["sg2_nameplates_eh_added", true];
+    addMissionEventHandler ["Draw3D", {
+        if (!hasInterface || {isNull player}) exitWith {};
+        if !(missionNamespace getVariable ["SG2_NAMEPLATES_ENABLED", true]) exitWith {};
+
+        private _playerEye = eyePos player;
+        private _camDir = getCameraViewDirection player;
+
+        {
+            private _u = missionNamespace getVariable [_x, objNull];
+            if (isNull _u || {!alive _u} || {_u == player}) then {continue};
+
+            private _dist = player distance _u;
+            if (_dist > 10) then {continue};
+
+            private _isCursor = (cursorObject == _u);
+            if (!_isCursor) then {
+                if (_dist >= 7) then {continue};
+                private _unitEye = eyePos _u;
+                private _dirToUnit = vectorNormalized (_unitEye vectorDiff _playerEye);
+                if ((_camDir vectorDotProduct _dirToUnit) <= 0.93) then {continue};
+                if (([_u, "VIEW", player] checkVisibility [_playerEye, _unitEye]) <= 0.25) then {continue};
+            };
+
+            private _dName = _u getVariable ["sg2_display_name", name _u];
+            private _role = _u getVariable ["sg2_crew_role", ""];
+            private _label = if (_role != "") then {format ["%1 - %2", _dName, _role]} else {_dName};
+            private _alpha = if (_isCursor) then {0.95} else {0.82 * (1 - ((_dist - 2) max 0) / 8)};
+            private _pos = (_u modelToWorldVisual (_u selectionPosition "head")) vectorAdd [0, 0, 0.34];
+
+            drawIcon3D ["", [0.88, 0.95, 1, _alpha], _pos, 0, 0, 0, _label, 2, 0.032, "PuristaMedium"];
+        } forEach ["sg2_mercer", "npc_hammond", "npc_fraiser", "sg2_sterling", "sg2_hale", "sg2_boone"];
+    }];
+
+    true
+};
+
 SG2_fnc_initSgcAmbientCrew = {
     if (!isServer) exitWith {false};
 
@@ -366,30 +432,34 @@ SG2_fnc_initSgcAmbientCrew = {
 
         _unit setVariable ["sg2_ambient_initialized", true, true];
 
-        private _cfg = _tasks getOrDefault [_varName, ["staff", "STAND_U1", "", false, "", ""]];
+        private _cfg = _tasks getOrDefault [_varName, ["staff", "STAND_U1", "", false, "", "", "", "", "", ""]];
         _cfg params [
             ["_role", "staff", [""]],
             ["_taskAnim", "STAND_U1", [""]],
             ["_faceClass", "", [""]],
             ["_isPatrol", false, [false]],
             ["_expectedUniform", "", [""]],
-            ["_expectedGoggles", "", [""]]
+            ["_expectedGoggles", "", [""]],
+            ["_displayName", "", [""]],
+            ["_firstName", "", [""]],
+            ["_lastName", "", [""]],
+            ["_rank", "", [""]]
         ];
 
-        [_unit, _faceClass, _expectedUniform, _expectedGoggles] call SG2_fnc_applySgcUnitIdentity;
+        [_unit, _faceClass, _expectedUniform, _expectedGoggles, _displayName, _firstName, _lastName, _rank] call SG2_fnc_applySgcUnitIdentity;
         _unit setVariable ["sg2_crew_role", _role, true];
 
         if (isPlayer _unit || {_unit in playableUnits} || {_unit in switchableUnits}) then {
             _unit allowDamage false;
             _unit setDamage 0;
-            [_unit, _faceClass, _expectedUniform, _expectedGoggles] spawn {
-                params ["_u", "_f", "_uni", "_gog"];
+            [_unit, _faceClass, _expectedUniform, _expectedGoggles, _displayName, _firstName, _lastName, _rank] spawn {
+                params ["_u", "_f", "_uni", "_gog", "_dName", "_fName", "_lName", "_rnk"];
                 waitUntil {
                     sleep 0.1;
                     time > 0.1
                 };
                 if (!isNull _u) then {
-                    [_u, _f, _uni, _gog] call SG2_fnc_applySgcUnitIdentity;
+                    [_u, _f, _uni, _gog, _dName, _fName, _lName, _rnk] call SG2_fnc_applySgcUnitIdentity;
                 };
             };
             _initialized = _initialized + 1;
