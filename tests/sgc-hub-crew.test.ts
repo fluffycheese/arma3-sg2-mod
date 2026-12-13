@@ -178,8 +178,8 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.deepEqual(SGC_TALIA_APPEARANCE, {
       id: 'sg2_talia',
       unitClass: 'xs_female',
-      face: 'MHF_Female_Medrano_Bun',
-      altFace: 'xs_f_face_Nidia',
+      face: 'xs_f_face_Nidia',
+      altFace: 'xs_f_face_Nidia_y',
       goggles: 'TRYK_Shemagh',
       uniform: 'TRYK_U_B_PCUODs',
     });
