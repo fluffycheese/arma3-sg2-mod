@@ -34,7 +34,9 @@ All recurring **SG-2** loadouts, **SGC Research Unlocks**, and **SGC Hub** inter
 
 ### Verified Classnames Inspected From Local PBOs
 
-- **Stargate ARMA Beta (`1100647027`)**: `SGA_SGC_BLUE`, `SGA_SGC_OLIVE`, `SGA_SG1_Uniform`, `SGA_SG1_Uniform_Black`, `SGA_SG1_Uniform_blue`, `SGA_SG1_Uniform_desert`, `SGA_sgc_vest`, `sga_H_Cap_blue`, `sga_sgc_hat_blue`, `sga_sgc_helmet_olive`, `sga_sgc_base`, `SGC_xtra_wl`, `sga_gate_orbital`, `sga_ironstairs`, `sga_sgc_gate_computer`, `sgc_Table_wl`, `sgc_starMap_wl`, `sgc_server`.
+- **Stargate ARMA Beta (`1100647027`)**: `SGA_SGC_BLUE`, `SGA_SG1_Uniform` (SG1 Olive BDU -> `sga_sg1_olive_base_p90`), `SGA_SG1_Uniform_Black`, `SGA_SG1_Uniform_blue`, `SGA_SG1_Uniform_desert`, `SGA_sgc_vest`, `sga_H_Cap_blue`, `sga_sgc_hat_blue`, `sga_sgc_helmet_olive`, `sga_sgc_base`, `SGC_xtra_wl`, `sga_gate_orbital`, `sga_ironstairs`, `sga_sgc_gate_computer`, `sgc_Table_wl`, `sgc_starMap_wl`, `sgc_server`.
+  - **Never Assign `SGA_SGC_OLIVE`**: `SGA_SGC_OLIVE` has an upstream `sga_sgc_units.pbo` config typo (`uniformClass = "sga_sgc_olive_clean"` does not exist) causing units to spawn in underwear; always use `SGA_SG1_Uniform` (SG1 Olive BDU -> `sga_sg1_olive_base_p90`) instead.
+  - **SGC Ambient Soundscape (`SGCA1`)**: `sgc_props.pbo` provides `CfgSounds >> "SGCA1"` (~12m45s Cheyenne Mountain SGC ambient hum), played via `SG2_fnc_startSgcAmbience`.
 - **RDS Civilian Pack (`612930542`)**: `rds_uniform_doctor`, `rds_uniform_assistant`, `rds_uniform_Functionary1`, `rds_uniform_Functionary2`, `rds_uniform_schoolteacher`.
 - **TRYK (`684872545`)**: `TRYK_SUITS_BLK_F`, `TRYK_SUITS_BR_F`, `TRYK_U_B_Snow_CombatUniform`, `TRYK_U_B_PCUHsW`, `TRYK_U_B_OD_OD_CombatUniform`.
 - **MH Female Heads (`3840043520`)**: `MHF_Female_Fraser_Bun` (reserved for **Dr. Janet Fraiser**), `MHF_Female_Carter_Bun`, `MHF_Female_Medrano_Bun`, `MHF_Female_Kovacs_Bun`, `MHF_Female_Reyes_Bun`, `MHF_Female_Okoye_Bun`, `MHF_Female_Lindqvist_Bun`, `MHF_Female_Novak_Bun`, `MHF_Female_Kavanagh_Bun`.
