@@ -24,6 +24,8 @@ Executes *before* Stage 1 (`TECH-DOCUMENTER`) or Stage 2 (`ENGINE-TTS` / `MISSIO
    - Read `../arma3-sg2-story/dist/episodes/epXX-manifest.json` and `../arma3-sg2-story/docs/episodes/epXX-*.md` (read-only) to extract exact `spatialEntities` (`units`, `zones`, `triggers`), `voiceProfiles`, `worldStateFlags`, `recapSelector`, and `dialogueGraph` requirements.
 4. **Deliver Structured Technical Brief**:
    - Return a concise bulleted brief covering: Verified SQF/Dialog APIs, Workshop Classnames, Upstream Manifest Entity/Flag Contract, and Integration Risks.
+5. **Local Proton Read-Only Inspection**:
+   - When verifying installed mod classnames, textures, P3D memory points, or runtime errors on this Linux host, inspect local read-only paths directly rather than guessing: `/mnt/data/games/steamapps/common/Arma 3`, Workshop PBOs `/mnt/data/games/steamapps/workshop/content/107410/`, Proton Documents `/mnt/data/games/steamapps/compatdata/107410/pfx/drive_c/users/steamuser/Documents/Arma 3/`, and RPT logs under `.../AppData/Local/Arma 3/`.
 
 ### Mode 1b: Steam Workshop Mod Scouting & Health Check (`ADR-0006`)
 
@@ -40,6 +42,7 @@ Scouts public Steam Workshop candidates for the **Approved Mod Catalog** (`docs/
    - Check Portrait-to-3D visual continuity (including a Teryl Rothery-style Dr. Fraiser and Abydonian Talia, while never putting real actor names into **Voice Profiles**).
    - Emit a **Manual Review Shortlist** markdown table (`Slot ID`, `Candidate Title`, `Workshop URL & ID`, `Size (MB)`, `2.18+ / Deps Check`, `Visual & Lore Fit`) for human approval in Eden Editor.
 5. **Catalog Handoff**: Emit `GO / ADAPT / REJECT` with `Scouted` metadata (`id`, `title`, `workshopId`, `category`, `modpackTier`, `targetEpisodes`, `dependencies`, `downloadFootprintMb`, `lastUpdated`, `arma218Compatible`, `notes`) for Stage 1 (`TECH-DOCUMENTER`) to record in `docs/mod-catalog.json`.
+6. **Modular Female Identity Rule**: Reject uniform-locked female unit replacers (e.g., `ZEPHIK Female Units V2`) that break Armory kit swaps; require standalone face/head or modular body packs (`MH Female Heads`, `Female Base` `xs_female`).
 
 ### Mode 2: Standalone Cross-Repo Drift Audit
 
