@@ -58,8 +58,9 @@ This document captures deferred feature ideas, core mod polish items, and archit
   - Apply native SQF `setUnitTrait ["camouflageCoef", ...]` modifiers and manageable extreme-environment penalties (such as `ep08` arctic exposure without `kit_04_arctic`) while keeping **Brute-Force Fallback** paths free of progression blocks.
 
 ### `B-005` · Populated **SGC Hub** Ambient NPCs & Background Activity
-- **Status**: Deferred (Post-`ep00` **SGC Hub** Polish, Spec Locked in [`docs/armory-loadouts.md`](armory-loadouts.md))
+- **Status**: Scheduled / In Progress (Master Template & Living-Base Runtime Ready for Eden Review; Final `ep00`/`ep01` Integration Pending User Walkthrough Sign-Off)
 - **Target Slice**: **SGC Hub** Living Base (`ep00` Polish / `ep01+`)
 - **Context & Design**:
-  - Populate the **SGC Hub** Gate Room, Control Room, **Armory**, **Infirmary**, Lockers/Quarters, Mess Hall, and Science Lab with ambient SGC personnel (gate guards, control technicians, medics, scientists) reusing **Season Core Modpack** uniforms and lab coats.
-  - Keep ambient NPCs lightweight (simple ambient idle animations, zero heavy AI loops or extra Workshop dependencies) inside the `[1000, 1000, 0]` **SGC Hub** coordinates box.
+  - Built around the reusable **SGC Hub Master Prefab** workflow (`sgc_hub_master.VR` template and `SG2_SGC_Hub_Master` Eden Composition via `npm run sgc:build-master` / `npm run sgc:sync-from-eden`, using `HHD_SGC_FULL` `2978295647` strictly at design time with zero player subscription required).
+  - `fn_sgcAmbientCrew.sqf` living-base runtime populates the **SGC Hub** Gate Room, Control Room, **Armory**, **Infirmary**, Lockers/Quarters, Mess Hall, and Science Lab with 40 ambient NPCs (70/30 military/scientists+civilians, 80/20 male/female, multi-floor indoor patrols) reusing **Season Core Modpack** uniforms, **MH Female Heads**, and **RDS Civilian Pack** lab coats/civilian attire.
+  - Keep ambient NPCs lightweight (simple ambient idle animations and indoor patrols, zero heavy AI loops or extra player Workshop dependencies) inside the `[1000, 1000, 0]` **SGC Hub** coordinates box, with final `ep00`/`ep01` integration pending user walkthrough sign-off.
