@@ -30,7 +30,7 @@ The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, an
 ## Gate 2: Upstream Read-Only Parity
 
 - [ ] `CONTEXT.md` matches `../arma3-sg2-story/CONTEXT.md` byte-for-byte (`diff -u` exits `0`, 31 canonical terms).
-- [ ] All files in `docs/adr/*.md` (`0001..0008-*.md`) match `../arma3-sg2-story/docs/adr/*.md` byte-for-byte (`diff -ru` exits `0`).
+- [ ] All files in `docs/adr/*.md` (`0001..0009-*.md` and all ADRs in `docs/adr/`) match `../arma3-sg2-story/docs/adr/*.md` byte-for-byte (`diff -ru` exits `0`).
 - [ ] `README.md` lists every ADR in `docs/adr/` by exact filename.
 - [ ] Neither `../arma3-sg2-story` nor `../arma3-sg2-portal` contains any uncommitted or mod-originated edits (`git status -s` clean).
 
@@ -52,6 +52,7 @@ The `TECH-VALIDATOR` Sub-Agent serves as the deterministic compiler, runtime, an
 - [ ] Every `unit`, `zone`, and `trigger` ID in `../arma3-sg2-story/dist/episodes/epXX-manifest.json` and `docs/episodes/epXX-wiring.md` exists verbatim in `src/episodes/epXX/mission.sqm`.
 - [ ] Zero multi-line SQF logic exists inside `mission.sqm` `init` or `expActiv` fields.
 - [ ] **SGC Hub** coordinates box, **Engagement Posture** zones, and **Gate Transit** triggers match `docs/episodes/epXX-wiring.md`.
+- [ ] **SGC Hub & Large-Interior Milestones**: When `sgc-hub` or large-interior templates/runtime change, verify `npm run sgc:build-master`, `0` furniture clearance violations, `binarizationWanted=0`, interior crew `flags=3` + frame-0 `allowDamage=0`, `disableSimulation=1` on decorative static weapons, and proximity-pooled lighting + bidirectional hibernation contracts.
 
 ---
 
@@ -67,6 +68,6 @@ Every `TECH-VALIDATOR` sign-off MUST end with this table:
 | Audit Gate | Status | Notes |
 |---|---|---|
 | Gate 1: Build, Symlinks, Budgets & Hygiene | PASS / FAIL | `npm run build`, symlinks, guide/wiring budgets, zero `.yml`, zero em-dashes |
-| Gate 2: Upstream Read-Only Parity | PASS / FAIL | 31-term `CONTEXT.md` & `0001..0008` ADR byte parity, `README.md` ADR index, clean sibling repos |
+| Gate 2: Upstream Read-Only Parity | PASS / FAIL | 31-term `CONTEXT.md` & `0001..0009` ADR byte parity (all ADRs in `docs/adr/`), `README.md` ADR index, clean sibling repos |
 | Gate 3: Compiler, Brackets, State, Catalog & TTS | PASS / FAIL | `audit:gates`, `npm test`, SQF/HPP syntax, `ADR-0003` staging, `ADR-0006` catalog/`workshopDependencies`, `ADR-0007`/`ADR-0008` Ogg/portrait/`assetLock` parity |
 | Gate 4: `mission.sqm` Entity Parity & Thin Map | PASS / FAIL | 1:1 `units`/`zones`/`triggers` parity, zero inline multi-line SQF, SGC Hub box |
