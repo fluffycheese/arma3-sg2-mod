@@ -50,6 +50,7 @@ All recurring **SG-2** loadouts, **SGC Research Unlocks**, and **SGC Hub** inter
 ### Reusable SGC Hub Master Prefab Workflow
 
 - **Zero Player Dependency on `HHD_SGC_FULL`**: `HHD_SGC_FULL` (`2978295647`) serves strictly as a design-time reference shell to extract and furnish the **SGC Hub** geometry; players require zero Workshop subscription to `HHD_SGC_FULL`.
+- **Ambient Indoor Routes & Furniture Clearance**: `sgc_hub_master.VR` runs **16** active indoor patrol/work-room routes (40% of the 40 ambient staff) with automated furniture-clearance checks.
 - **Round-Trip Build & Eden Sync**:
   1. Run `npm run sgc:build-master` to generate the editable `sgc_hub_master.VR` mission and reusable `SG2_SGC_Hub_Master` Eden Composition inside the isolated `[1000, 1000, 0]` **SGC Hub** coordinates box.
   2. Refine object placements, lighting, and interior props inside Eden Editor on `sgc_hub_master.VR` / `SG2_SGC_Hub_Master`.
@@ -77,6 +78,18 @@ Each Deployment Kit configures uniform, matching vest, headgear, and backpack pe
 
 - **Zero Custom-Body Rigging Trap**: Pair a lightweight female head/face identity mod with standard Arma 3 / small modular Workshop uniforms so **Talia**, **Dr. Fraiser**, and `ep06` **Guest Detachment** retain 100% Armory Deployment Kit compatibility without broken vest/uniform proxies.
 - **Explicit Identity Mapping**: Each recurring unit binds exact `setFace`, eyewear, and headgear/hair pairings matching its 512x512 portrait in the **Media Asset Vault** (including a Teryl Rothery-style **Dr. Fraiser** and Abydonian **Talia**, while keeping **Voice Profiles** strictly free of real actor names per `ADR-0007`).
+
+### Portrait-to-3D Character Model Mapping (Tier 1 Regulars vs. `ART-BIBLE.md`)
+
+| Unit ID | Character | Face / Identity (`setFace`) | Eyewear / Facial Hair (`goggles`) | Headgear & Uniform Baseline (Verified Local Assets) |
+|---|---|---|---|---|
+| `sg2_mercer` | **Major Callum Mercer** (`vis_mercer`) | `Miller` (weathered late-30s/early-40s dark brown hair + stubble) | `TRYK_headset_glasses` (single-ear tactical comms headset w/ boom mic) | Bare head on base; `SGA_SGC_BLUE` on base / `SGA_SG1_Uniform` off-world. |
+| `sg2_sterling` | **Dr. Julian Sterling** (`vis_sterling`) | `WhiteHead_09` (refined late-30s medium-brown hair + light stubble) | `G_Spectacles` (thin dark wire-frame spectacles) | `rds_uniform_schoolteacher` (brown herringbone tweed blazer over Oxford shirt & tie). |
+| `sg2_hale` | **Captain Simon Hale** (`vis_hale`) | `Kerry_A_F` (clean-shaven late-20s angular face, short neat dark chestnut hair) | None | Bare head on base; `SGA_SGC_BLUE` + `SGA_sgc_vest`. |
+| `sg2_boone` | **Master Chief Marcus Boone** (`vis_boone`) | `WhiteHead_17` (weathered late-40s veteran) | `TRYK_Beard_Gr2` (thick full grizzled salt-and-pepper beard) | Bare head on base; `SGA_SG1_Uniform` + `SGA_sgc_vest`. |
+| `npc_hammond` | **Maj. Gen. George S. Hammond** (`vis_hammond`) | `WhiteHead_19` (older clean-shaven receding/bald silver-sided face) | None | Bare head; `SGA_SGC_BLUE` (interim until `< 2 MB` `@SG2_Core` USAF Service Dress retexture). |
+| `npc_fraiser` | **Dr. Janet Fraiser** (`vis_fraiser`) | `MHF_Female_Fraser_Bun` (exclusive) | None | `rds_uniform_doctor` (crisp white medical lab coat). |
+| `sg2_talia` | **Talia of Abydos** (`vis_talia`, `ep01+` roster spec) | `Female Base` (`3512123477`, `xs_female` / `xs_f_face_Nidia` or `MHF_Female_Medrano_Bun` warm olive complexion + dark brunette low nape bun) | `TRYK_Shemagh` (woven earth-tan Abydonian scarf) | `TRYK_U_B_PCUODs` (weathered oversized olive field jacket) or `xs_f_jacket_uni` / `xs_female_uni` off-duty/formal. |
 
 ---
 
