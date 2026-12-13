@@ -77,11 +77,11 @@ This document captures deferred feature ideas, core mod polish items, and archit
 ## 4. Core Combat Runtime, Squad Orders & Survivability
 
 ### `B-007` · Action-Adventure Combat Feel, Mass Effect Quick-Orders & SG-2 Survivability Runtime (`@SG2_Core`)
-- **Status**: Scheduled / Spec Locked via `/grill-with-docs`
+- **Status**: Implemented (Core Runtime & Stratis Combat Sandbox Ready for Eden Verification)
 - **Target Slice**: `@SG2_Core` Core Combat Runtime (`ep01+`)
 - **Context & Design**:
   - **Toned-Down Gunplay & Stamina**: Native SQF + CBA settings (`setUnitTrait ["loadCoef", 0.25]`, `setCustomAimCoef 0.25`, `setUnitRecoilCoefficient 0.45`, zero background loops).
   - **Anti-Aimbot Enemy AI Archetype Profiles**: Native per-spawn `setSkill` clamping `spotDistance` (~50-180m cinematic ranges), `spotTime`, `aimingAccuracy`, and raising `aimingShake`, paired with `LAMBS_Suppression` (`1808238502`), `HATG` (`3346427969`), and `B-004` `camouflageCoef` (explicitly excluding `LAMBS_Danger.fsm` and `VCOM AI` to protect **Engagement Posture**, **Garrison Alert**, and **Yielded State**).
-  - **Mass Effect Quick Squad Orders (4 CBA Keybinds)**: `Move / Take Cover Here` (`doMove`), `Focus Target` (`doTarget`/`doFire`), `Regroup on Me` (`doFollow`), and `Stealth Hold Fire / Weapons Free` (`setCombatMode`), keeping vanilla Arma F-keys intact and plugging into `B-001` combat barks.
+  - **Mass Effect Quick Squad Orders (4 CBA Keybinds under `"Stargate SG-2"`)**: `Alt+1` Move / Take Cover Here (`doMove`), `Alt+2` Focus Target (`doTarget`/`doFire`), `Alt+3` Regroup on Me (`doFollow`), and `Alt+4` Toggle Stealth / Hold Fire (`setCombatMode`, so squadmates do not fire immediately on spotting an enemy), keeping vanilla Arma F-keys intact and plugging into `B-001` combat barks.
   - **SG-2 Survivability, Field Recovery & `Incapacitated` State**: Single unified `@SG2_Core` `HandleDamage` handler (zero third-party medical/revive mods) with `~0.5x` CBA-tunable damage scaling, no instant 1-tap permadeath, squadmate auto-revive for **Mercer** (mission fail only on full squad wipe), and 1 field medical recovery per AI squadmate before transitioning cleanly into **`Incapacitated`** (`allowDamage false`, safe until **Episode Debrief** at the **SGC Hub** Infirmary, locked out of **Specialist Interjections**).
   - **Singleplayer Action-RPG QoL & Feedback**: Optional CBA-toggleable subtle hit/kill confirmation, AI squadmate anti-stuck catch-up (>120m out of combat or on `Regroup` so **Specialist Interjections** are never missed), AI squadmate reserve-ammo auto-top-up on reload (so **Boone**'s M249 never runs dry), and automatic `saveGame` checkpoints at story beats (post-**Gate Transit**, encounter zone entry, post-**Portrait Dialogue**).
