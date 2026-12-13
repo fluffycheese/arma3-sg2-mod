@@ -241,6 +241,11 @@ SG2_fnc_runIndoorPatrol = {
     while {alive _unit} do {
         sleep 2.0;
         if !(alive _unit) exitWith {};
+        if ((missionNamespace getVariable ["sg2_sgc_hibernated", false]) || {!(simulationEnabled _unit)}) then {
+            _stuckSeconds = 0;
+            _lastPosASL = getPosASL _unit;
+            continue;
+        };
 
         private _currASL = getPosASL _unit;
         private _wpIdx = currentWaypoint _grp;
@@ -411,6 +416,220 @@ SG2_fnc_initStoryCrewNameplates = {
             drawIcon3D ["", [0.88, 0.95, 1, _alpha], _pos, 0, 0, 0, _label, 2, 0.032, "PuristaMedium"];
         } forEach ["sg2_mercer", "npc_hammond", "npc_fraiser", "sg2_sterling", "sg2_hale", "sg2_boone"];
     }];
+
+    true
+};
+
+SG2_fnc_findSgcBase = {
+    params [
+        ["_anchor", [2000, 2000, 5], [[], objNull]],
+        ["_radius", 5000, [0]],
+        ["_preferNearest", false, [false]]
+    ];
+    private _base = objNull;
+    private _anchorValid = !(_anchor isEqualType objNull) || {!isNull _anchor};
+
+    if (_preferNearest && {_anchor isEqualType objNull} && {!isNull _anchor}) then {
+        _base = nearestObject [_anchor, "sga_sgc_base"];
+    };
+    if (isNull _base && {_preferNearest} && {_anchorValid}) then {
+        private _near = nearestObjects [_anchor, ["sga_sgc_base"], _radius];
+        if (count _near > 0) then {
+            _base = _near select 0;
+        };
+    };
+    if (isNull _base) then {
+        private _ents = entities "sga_sgc_base";
+        if (count _ents > 0) then {
+            _base = _ents select 0;
+        };
+    };
+    if (isNull _base && {!_preferNearest} && {_anchorValid}) then {
+        private _near = nearestObjects [_anchor, ["sga_sgc_base"], _radius];
+        if (count _near > 0) then {
+            _base = _near select 0;
+        };
+    };
+    _base
+};
+
+SG2_fnc_initSgcLighting = {
+    if (!hasInterface) exitWith {false};
+    if !(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) exitWith {false};
+    if (missionNamespace getVariable ["sg2_sgc_lighting_started", false]) exitWith {false};
+
+    missionNamespace setVariable ["sg2_sgc_lighting_started", true];
+
+    waitUntil {
+        sleep 0.1;
+        !(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) || {!isNull player && {time > 0}}
+    };
+    if !(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) exitWith {
+        missionNamespace setVariable ["sg2_sgc_lighting_started", false];
+        false
+    };
+
+    private _sgcBase = [player, 180, true] call SG2_fnc_findSgcBase;
+    while {isNull _sgcBase && {missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]}} do {
+        sleep 5.0;
+        _sgcBase = [player, 180, true] call SG2_fnc_findSgcBase;
+    };
+    if (isNull _sgcBase || {!(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true])}) exitWith {
+        missionNamespace setVariable ["sg2_sgc_lighting_started", false];
+        false
+    };
+
+    private _lightProfiles = [
+        [true, "light27_conf1_1", [1.0, 0.98, 0.94], [0.22, 0.22, 0.24], 1400, [0.5, 1.5, 1.5, 0.05, 5, 11]],
+        [true, "light27_hammond1_1", [1.0, 0.90, 0.76], [0.16, 0.14, 0.12], 850, [0.5, 2.0, 2.0, 0.08, 4, 8]],
+        [true, "light28_controlroom1_1", [0.38, 0.58, 0.88], [0.06, 0.09, 0.14], 520, [0.5, 2.0, 2.0, 0.08, 4, 9]],
+        [true, "light28_gateroomfront_1", [0.76, 0.85, 0.98], [0.08, 0.10, 0.13], 1150, [0.5, 1.5, 1.5, 0.05, 6, 13]],
+        [true, "light28_gateroomback_1", [0.55, 0.65, 0.80], [0.05, 0.06, 0.08], 500, [0.5, 2.0, 2.0, 0.08, 5, 10]],
+        [true, "light28_medical1_1", [0.92, 0.97, 1.0], [0.20, 0.22, 0.24], 1350, [0.5, 1.5, 1.5, 0.05, 6, 12]],
+        [true, "light28_hall2_2", [0.68, 0.74, 0.82], [0.05, 0.06, 0.07], 380, [0.5, 2.5, 2.5, 0.10, 5, 10]],
+        [false, [-1.85, 8.91, 2.6], [0.96, 0.91, 0.82], [0.12, 0.11, 0.10], 850, [0.5, 2.0, 2.0, 0.06, 5, 10]],
+        [false, [1.55, -9.59, 2.6], [1.0, 0.89, 0.74], [0.14, 0.12, 0.10], 900, [0.5, 1.8, 1.8, 0.06, 6, 11]],
+        [false, [9.65, 6.11, 9.2], [0.88, 0.94, 1.0], [0.15, 0.16, 0.18], 1050, [0.5, 1.8, 1.8, 0.06, 6, 12]]
+    ];
+
+    private _lights = [];
+    private _pp = -1;
+    private _ppEnabled = false;
+    private _lastDayMode = false;
+    private _lastPpDay = false;
+
+    while {!isNull _sgcBase && {alive player || {time > 0}}} do {
+        if ((missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) && {!isNull player} && {(player distance _sgcBase) <= 55}) then {
+            private _isDay = (sunOrMoon > 0.25);
+            private _mult = if (_isDay) then {2.2} else {1.0};
+
+            if ((count _lights) == 0 || {_isDay isNotEqualTo _lastDayMode}) then {
+                if ((count _lights) == 0) then {
+                    {
+                        _x params ["_useMem", "_target", "_col", "_amb", "_baseIntensity", "_atten"];
+                        private _l = "#lightpoint" createVehicleLocal [0, 0, 0];
+                        if (!isNull _l) then {
+                            if (_useMem) then {
+                                _l attachTo [_sgcBase, [0, 0, -1.2], _target];
+                            } else {
+                                _l attachTo [_sgcBase, _target];
+                            };
+                            _l setLightUseFlare false;
+                            _l setLightDayLight true;
+                            _l setLightColor _col;
+                            _l setLightAmbient _amb;
+                            _l setLightAttenuation _atten;
+                        };
+                        _lights pushBack _l;
+                    } forEach _lightProfiles;
+                };
+
+                {
+                    if (!isNull _x) then {
+                        private _baseIntensity = (_lightProfiles select _forEachIndex) select 4;
+                        _x setLightIntensity (_baseIntensity * _mult);
+                    };
+                } forEach _lights;
+                _lastDayMode = _isDay;
+            };
+
+            if (_pp < 0) then {
+                _pp = ppEffectCreate ["ColorCorrections", 1505];
+                _ppEnabled = false;
+            };
+            if (_pp >= 0 && {!_ppEnabled || {_isDay isNotEqualTo _lastPpDay}}) then {
+                _pp ppEffectEnable true;
+                if (_isDay) then {
+                    _pp ppEffectAdjust [0.62, 1.12, -0.04, [0.0, 0.01, 0.03, 0.10], [0.86, 0.92, 1.0, 0.92], [0.299, 0.587, 0.114, 0]];
+                } else {
+                    _pp ppEffectAdjust [1.0, 1.04, -0.02, [0, 0, 0, 0], [0.96, 0.98, 1.02, 0.97], [0.299, 0.587, 0.114, 0]];
+                };
+                _pp ppEffectCommit 0.5;
+                _ppEnabled = true;
+                _lastPpDay = _isDay;
+            };
+        } else {
+            if ((count _lights) > 0) then {
+                {
+                    if (!isNull _x) then {
+                        deleteVehicle _x;
+                    };
+                } forEach _lights;
+                _lights = [];
+            };
+            if (_pp >= 0 && {_ppEnabled}) then {
+                _pp ppEffectEnable false;
+                _pp ppEffectCommit 0.25;
+                _ppEnabled = false;
+            };
+        };
+
+        sleep 1.0;
+    };
+
+    {
+        if (!isNull _x) then {
+            deleteVehicle _x;
+        };
+    } forEach _lights;
+    _lights = [];
+
+    if (_pp >= 0) then {
+        _pp ppEffectEnable false;
+        ppEffectDestroy _pp;
+    };
+
+    missionNamespace setVariable ["sg2_sgc_lighting_started", false];
+    true
+};
+
+SG2_fnc_initSgcHibernation = {
+    if (!isServer) exitWith {false};
+    if !(missionNamespace getVariable ["SG2_SGC_HIBERNATION_ENABLED", true]) exitWith {false};
+    if (missionNamespace getVariable ["sg2_sgc_hibernation_started", false]) exitWith {false};
+
+    missionNamespace setVariable ["sg2_sgc_hibernation_started", true];
+
+    waitUntil {
+        sleep 0.25;
+        time > 1
+    };
+
+    private _sgcBase = [[2000, 2000, 5], 5000, false] call SG2_fnc_findSgcBase;
+    while {isNull _sgcBase} do {
+        sleep 3.0;
+        _sgcBase = [[2000, 2000, 5], 5000, false] call SG2_fnc_findSgcBase;
+    };
+
+    while {true} do {
+        sleep 3.0;
+        if (isNull _sgcBase) then {
+            _sgcBase = [[2000, 2000, 5], 5000, false] call SG2_fnc_findSgcBase;
+            if (isNull _sgcBase) then {continue};
+        };
+
+        private _players = if (isMultiplayer) then {allPlayers} else {[player] select {!isNull _x}};
+        private _anyNear = ({(_x distance _sgcBase) <= 120} count _players) > 0;
+        private _shouldHibernate = (missionNamespace getVariable ["SG2_SGC_HIBERNATION_ENABLED", true]) && {!_anyNear} && {(count _players) > 0};
+        private _isHibernated = missionNamespace getVariable ["sg2_sgc_hibernated", false];
+
+        if (_shouldHibernate isNotEqualTo _isHibernated) then {
+            missionNamespace setVariable ["sg2_sgc_hibernated", _shouldHibernate, true];
+            {
+                private _u = _x;
+                private _var = vehicleVarName _u;
+                if (_var != "" && {(_var select [0, 4]) == "sgc_"} && {!(isPlayer _u || {_u in playableUnits} || {_u in switchableUnits})}) then {
+                    if (_shouldHibernate) then {
+                        _u enableSimulationGlobal false;
+                        _u hideObjectGlobal true;
+                    } else {
+                        _u hideObjectGlobal false;
+                        _u enableSimulationGlobal true;
+                    };
+                };
+            } forEach allUnits;
+        };
+    };
 
     true
 };
