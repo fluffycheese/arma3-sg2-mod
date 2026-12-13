@@ -41,3 +41,18 @@
    - Never create `.yml` files, never insert em-dashes in marker text, briefing labels, or `mission.sqm` strings, and verify parity before handing off to Stage 3 (`TECH-VALIDATOR`).
 5. **Per-File Commit & Push (`dev`)**:
    - After completing Stage 2b parity verification, verify `git branch --show-current` is `dev`, commit each created/modified/deleted file individually (`git add <file> && git commit -m "..."`) with a clear descriptive message (zero em-dashes), and run `git push origin dev` automatically (never touching `../arma3-sg2-story` or `../arma3-sg2-portal`).
+
+---
+
+## 4. Large Interior Structures & Eden SQM Guardrails
+
+Applicable to **SGC Hub**, `ep01` Abydos Mine, Goa'uld bases, Ha'tak interiors - not small houses/huts:
+
+1. **Multi-Story Interior Unit Placement (`flags=3` + Frame-0 `allowDamage=0`)**:
+   - Inside multi-story interiors, never use `flags=7` (surface-snap can drop lower-floor units from overhead geometry on frame 0). Emit `flags=3`, exact `atlOffset`, and `CustomAttributes` `allowDamage=0` (keeping `Attributes.init = ""`) for frame-0 physics safety.
+2. **Decorative Static Weapons & Interior Physics Props**:
+   - Set `disableSimulation=1` and `allowDamage=0` (preserving existing `CustomAttributes` such as `VehicleCustomization`) on decorative indoor static weapons (`I_HMG_02_high_F`) and non-interactive props to prevent PhysX collision deaths on patrolling NPCs.
+3. **Unbinarized Plaintext SQM (`binarizationWanted=0`)**:
+   - Always keep templates and spatial maps unbinarized (`binarizationWanted=0`) so prefab export (`npm run sgc:sync-from-eden`) and Gate 4 audits parse cleanly.
+4. **Large-Interior Spatial Isolation & Bidirectional Hibernation Boundaries**:
+   - Place the embedded **SGC Hub** `2.5-4km` away from off-world mission zones on planet terrains (`ep01+`). For any large self-contained off-world interior (Abydos Mine, Goa'uld base), define clean interior entry/exit zone boundaries and tag exterior ambient/distant groups so Stage 2a can hibernate outdoor assets while players are inside and hibernate interior assets/lights once players exit.
