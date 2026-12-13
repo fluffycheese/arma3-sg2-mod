@@ -523,6 +523,54 @@ function stripGroupsAndEmptyPnjLayers(layerBlock, isTopLevelRoom = false) {
     return null;
   }
 
+  if (dt === 'Object' && getProp(layerBlock, 'type') === 'I_HMG_02_high_F') {
+    let attrsBlock = getClass(layerBlock, 'Attributes');
+    if (!attrsBlock) {
+      attrsBlock = makeBlock([]);
+      setClass(layerBlock, 'Attributes', attrsBlock);
+    }
+    setProp(attrsBlock, 'disableSimulation', 1);
+
+    let customAttrsBlock = getClass(layerBlock, 'CustomAttributes');
+    if (!customAttrsBlock) {
+      customAttrsBlock = makeBlock([prop('nAttributes', 0)]);
+      setClass(layerBlock, 'CustomAttributes', customAttrsBlock);
+    }
+
+    const attrEntries = customAttrsBlock.entries.filter(
+      (e) => e.kind === 'class' && /^Attribute\d+$/.test(e.name),
+    );
+    const existingAllowDamage = attrEntries.find(
+      (e) => getProp(e.block, 'property') === 'allowDamage',
+    );
+    if (existingAllowDamage) {
+      const valBlock = getClass(existingAllowDamage.block, 'Value');
+      const dataBlock = valBlock ? getClass(valBlock, 'data') : null;
+      if (dataBlock) {
+        setProp(dataBlock, 'singleType', 'BOOL');
+        setProp(dataBlock, 'value', 0);
+      }
+    } else {
+      const nextIdx = attrEntries.length;
+      const allowDamageAttr = cls(`Attribute${nextIdx}`, [
+        prop('property', 'allowDamage'),
+        prop('expression', '_this allowdamage _value;'),
+        cls('Value', [
+          cls('data', [
+            prop('singleType', 'BOOL'),
+            prop('value', 0),
+          ]),
+        ]),
+      ]);
+      customAttrsBlock.entries = customAttrsBlock.entries.filter(
+        (e) => !(e.kind === 'prop' && e.key === 'nAttributes'),
+      );
+      customAttrsBlock.entries.push(allowDamageAttr);
+      setProp(customAttrsBlock, 'nAttributes', nextIdx + 1);
+    }
+    return layerBlock;
+  }
+
   if (dt === 'Layer') {
     const rawName = sanitizeNoEmDash(String(getProp(layerBlock, 'name') ?? ''));
     const nextName = isTopLevelRoom ? FRENCH_TO_ENGLISH_LAYERS[rawName] ?? rawName : rawName;
@@ -655,10 +703,8 @@ function buildWaypointBlock(wpHhd, wpType) {
 function buildCrewGroupBlock(member) {
   const vrPos = toVrPosition(member.hhdPos);
   const yawRad = roundCoord((member.yawDeg * Math.PI) / 180);
-  const isElevatedUnit = vrPos[1] > 5.05;
-  const isSeatedUnit = member.taskAnim === 'SIT_AT_TABLE' || member.taskAnim === 'SIT';
-  const unitFlags = isElevatedUnit || isSeatedUnit ? 3 : 7;
-  const unitAtlOffset = isElevatedUnit || isSeatedUnit ? roundCoord(vrPos[1] - 5.0) : 0;
+  const unitFlags = 3;
+  const unitAtlOffset = roundCoord(vrPos[1] - 5.0);
 
   const attrEntries = [
     prop('name', member.id),
@@ -676,6 +722,36 @@ function buildCrewGroupBlock(member) {
   attrEntries.push(prop('init', ''));
   attrEntries.push(buildInventoryClass(member.inventory));
 
+  const customAttrs = [
+    cls('Attribute0', [
+      prop('property', 'allowDamage'),
+      prop('expression', '_this allowdamage _value;'),
+      cls('Value', [
+        cls('data', [
+          prop('singleType', 'BOOL'),
+          prop('value', 0),
+        ]),
+      ]),
+    ]),
+  ];
+
+  if (member.face) {
+    customAttrs.push(
+      cls('Attribute1', [
+        prop('property', 'face'),
+        prop('expression', '_this setface _value;'),
+        cls('Value', [
+          cls('data', [
+            prop('singleType', 'STRING'),
+            prop('value', member.face),
+          ]),
+        ]),
+      ]),
+    );
+  }
+
+  customAttrs.push(prop('nAttributes', member.face ? 2 : 1));
+
   const unitEntries = [
     prop('dataType', 'Object'),
     cls('PositionInfo', [
@@ -688,25 +764,8 @@ function buildCrewGroupBlock(member) {
     prop('id', 0),
     prop('type', member.unitClass),
     prop('atlOffset', unitAtlOffset),
+    cls('CustomAttributes', customAttrs),
   ];
-
-  if (member.face) {
-    unitEntries.push(
-      cls('CustomAttributes', [
-        cls('Attribute0', [
-          prop('property', 'face'),
-          prop('expression', '_this setface _value;'),
-          cls('Value', [
-            cls('data', [
-              prop('singleType', 'STRING'),
-              prop('value', member.face),
-            ]),
-          ]),
-        ]),
-        prop('nAttributes', 1),
-      ]),
-    );
-  }
 
   const groupEntities = [makeBlock(unitEntries)];
 
