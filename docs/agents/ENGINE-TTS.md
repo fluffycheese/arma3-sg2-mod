@@ -53,3 +53,20 @@
    - Verify bracket/quote balance on every generated `.sqf` and `.hpp`, use `.yaml` (never `.yml`), insert zero em-dashes anywhere, and run `npm run check` (`npm run build && npm run audit:gates && npm test`) before reporting completion.
 5. **Per-File Commit & Push (`dev`)**:
    - After completing Stage 2a verification (`npm run check`), verify `git branch --show-current` is `dev`, commit each created/modified/deleted file individually (`git add <file> && git commit -m "..."`) with a clear descriptive message (zero em-dashes), and run `git push origin dev` automatically (never touching `../arma3-sg2-story` or `../arma3-sg2-portal`).
+
+---
+
+## 4. Large Interior Structures, Lighting & Living-Base Guardrails
+
+Applies to **any large self-contained interior structure** (**SGC Hub**, `ep01` Abydos Mine, Goa'uld bases, Ha'tak interiors - excluding small houses/huts):
+
+1. **World-Space `#lightpoint` Placement (Never `attachTo` on Static `House` Objects)**:
+   - Non-skeleton memory points collapse to the building center and offset `attachTo` anchors to `boundingCenter` (~6m high). Place interior fixtures via `(getPosASL _base) vectorAdd (_base vectorModelToWorld _offset)` + `setPosASL`.
+2. **Room-Calibrated Lighting Hierarchy & Proximity Pooling**:
+   - Tune fixtures per room function (bright clinical/briefing/work spaces, moody readable corridors/tunnels, dramatically layered hero chambers). Proximity-pool active `#lightpoint`s with hysteresis (`~6-12` active near player, under Arma 3's `~16` hardware light limit) and expose a live scale variable (`SG2_SGC_LIGHT_SCALE` or zone equivalent).
+3. **Bidirectional Interior <-> Exterior Hibernation**:
+   - When all players are outdoors/off-world outside a large interior, delete all interior `#lightpoint`s, disable interior `ColorCorrections`/ambience, and hibernate interior ambient AI (`enableSimulationGlobal false`, `hideObjectGlobal true`). Conversely, when all players are deep inside a large self-contained interior, hibernate non-essential outdoor map ambient/distant AI (`enableSimulationGlobal false`, `hideObjectGlobal true`) and wake them cleanly on exit.
+4. **Non-Combat Base Animations, Native Patrols & TeamSwitch Safety**:
+   - Ban `WATCH`, `WATCH1`, `WATCH2`, and armed `STAND` on non-combat base crew (use `STAND_IA` for armed security, `GUARD`/`STAND_U1..U3` for unarmed staff, `SIT_AT_TABLE` only within `1.2m` of supported vanilla chairs). Drive indoor patrols via native `SAFE`/`LIMITED`/`BLUE` + `forceWalk true` + Eden waypoints (never `switchMove` walking loops or micro-teleports). Never run `BIS_fnc_ambientAnim` on player/playable units and always restore movement on `TeamSwitch`.
+5. **Broken/DLC Classname Denylists**:
+   - Enforce automated test denylists against broken mod uniforms (e.g., `SGA_SGC_OLIVE`, which renders underwear) and unapproved paid DLC classnames.
