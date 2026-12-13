@@ -29,7 +29,29 @@ All recurring **SG-2** loadouts, **SGC Research Unlocks**, and **SGC Hub** inter
 | `sgc_identities_female_heads` | **MH Female Heads** (`3840043520`) | `season_core` | Covers **Dr. Fraiser**, ambient female **SGC Hub** NPCs, and `ep06` **Guest Detachment**. |
 | `sgc_identities_female_base` | **Female Base** (`3512123477`) | `season_core` | Covers **Talia**'s character model and replaceable head plus Earth formal dress and casual jeans/jacket. |
 | `sgc_uniforms_base_and_tactical` + `sgc_uniforms_tryk_fix` + `sgc_uniforms_us_equipment_abbott` | **Tryk's Multi-play Uniforms Pack 0.9.4b** (`684872545`) + **TRYK Multiplay-Uniform Fix** (`741196544`) + **US Equipment Pack by Abb0tt** (`2285031150`) | `season_core` | Cover Temperate OD Green, Desert Recon, Arctic Cold-Weather, Black Ops Stealth, civilian formal suits, casual wear, and USAF OD/tan coveralls/vests/caps (ballistic armor restored by TRYK Fix; duplicate `779520435` omitted). |
+| `sgc_uniforms_rds_civilians` | **RDS Civilian Pack** (`612930542`) | `season_core` | Supplies white lab coats (`rds_uniform_doctor`, `rds_uniform_assistant`) for **Dr. Fraiser** and SGC science staff, plus smart/casual civilian attire (`rds_uniform_Functionary1`, `rds_uniform_Functionary2`, `rds_uniform_schoolteacher`) for SGC civilian specialists (~490 MB). |
 | `ep01_terrain_abydos_great_dunes` | **Great Dunes (Abydos Terrain)** (`2649072767`) | `episode_addon` | Disposable `ep01` **Episode Add-On Modpack** terrain for **Abydos** (safely unsubscribed after `ep01`). |
+
+### Verified Classnames Inspected From Local PBOs
+
+- **Stargate ARMA Beta (`1100647027`)**: `SGA_SGC_BLUE`, `SGA_SGC_OLIVE`, `SGA_SG1_Uniform`, `SGA_SG1_Uniform_Black`, `SGA_SG1_Uniform_blue`, `SGA_SG1_Uniform_desert`, `SGA_sgc_vest`, `sga_H_Cap_blue`, `sga_sgc_hat_blue`, `sga_sgc_helmet_olive`, `sga_sgc_base`, `SGC_xtra_wl`, `sga_gate_orbital`, `sga_ironstairs`, `sga_sgc_gate_computer`, `sgc_Table_wl`, `sgc_starMap_wl`, `sgc_server`.
+- **RDS Civilian Pack (`612930542`)**: `rds_uniform_doctor`, `rds_uniform_assistant`, `rds_uniform_Functionary1`, `rds_uniform_Functionary2`, `rds_uniform_schoolteacher`.
+- **TRYK (`684872545`)**: `TRYK_SUITS_BLK_F`, `TRYK_SUITS_BR_F`, `TRYK_U_B_Snow_CombatUniform`, `TRYK_U_B_PCUHsW`, `TRYK_U_B_OD_OD_CombatUniform`.
+- **MH Female Heads (`3840043520`)**: `MHF_Female_Fraser_Bun` (reserved for **Dr. Janet Fraiser**), `MHF_Female_Carter_Bun`, `MHF_Female_Medrano_Bun`, `MHF_Female_Kovacs_Bun`, `MHF_Female_Reyes_Bun`, `MHF_Female_Okoye_Bun`, `MHF_Female_Lindqvist_Bun`, `MHF_Female_Novak_Bun`, `MHF_Female_Kavanagh_Bun`.
+- **Vanilla Free-Platform SGC Guard Weapon**: `SMG_03C_black` (P90, `50Rnd_570x28_SMG_03`) + `hgun_P07_F` (`16Rnd_9x21_Mag`) to prevent DLC watermarks.
+
+### USAF Dress Uniform Decision
+
+- **Avoid 10 GB Workshop Dependency (`2999223052`)**: `2999223052` (~10 GB) is deferred as a last-resort fallback only and is excluded from the **Season Core Modpack** ceiling.
+- **Interim + Long-Term Plan**: Interim **General Hammond** and SGC office staff use `SGA_SGC_BLUE` and `TRYK_SUITS_BLK_F` / `rds_uniform_Functionary1` now, with a `< 2 MB` `@SG2_Core` USAF Service Dress retexture planned later instead of a 10 GB dependency.
+
+### Reusable SGC Hub Master Prefab Workflow
+
+- **Zero Player Dependency on `HHD_SGC_FULL`**: `HHD_SGC_FULL` (`2978295647`) serves strictly as a design-time reference shell to extract and furnish the **SGC Hub** geometry; players require zero Workshop subscription to `HHD_SGC_FULL`.
+- **Round-Trip Build & Eden Sync**:
+  1. Run `npm run sgc:build-master` to generate the editable `sgc_hub_master.VR` mission and reusable `SG2_SGC_Hub_Master` Eden Composition inside the isolated `[1000, 1000, 0]` **SGC Hub** coordinates box.
+  2. Refine object placements, lighting, and interior props inside Eden Editor on `sgc_hub_master.VR` / `SG2_SGC_Hub_Master`.
+  3. Run `npm run sgc:sync-from-eden` to capture Eden layout updates back into the master prefab sources for reuse across `ep00..ep10`.
 
 ---
 
