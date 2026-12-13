@@ -6,12 +6,17 @@ SG2_fnc_applySgcUnitIdentity = {
     params [
         ["_unit", objNull, [objNull]],
         ["_face", "", [""]],
-        ["_expectedUniform", "", [""]]
+        ["_expectedUniform", "", [""]],
+        ["_expectedGoggles", "", [""]]
     ];
     if (isNull _unit) exitWith {false};
 
     if (_expectedUniform != "" && {(uniform _unit) == ""}) then {
         _unit forceAddUniform _expectedUniform;
+    };
+
+    if (_expectedGoggles != "" && {toLower (goggles _unit) != toLower _expectedGoggles}) then {
+        _unit addGoggles _expectedGoggles;
     };
 
     if (_face != "") then {
@@ -121,31 +126,19 @@ SG2_fnc_startStationTask = {
     _unit setBehaviour "CARELESS";
     doStop _unit;
 
-    // BIS_fnc_ambientAnim applies negative Z attach offsets (-0.5 / -0.9) for SIT sets
-    // unless a supported Land_CampingChair_V2_F / Box_NATO_Wps_F snappoint is within 2m.
+    // Only run SIT_AT_TABLE / SIT when directly at a supported chair (< 1.2m);
+    // otherwise fall back cleanly to STAND_U1 at exact floor Z without altering elevation.
     if (_resolvedAnim in ["SIT_AT_TABLE", "SIT"]) then {
         private _hasVanillaChair = false;
         {
             private _nearObj = nearestObject [_unit, _x];
-            if (!isNull _nearObj && {(_nearObj distance2D _unit) < 2.0}) exitWith {
+            if (!isNull _nearObj && {(_nearObj distance2D _unit) < 1.2}) exitWith {
                 _hasVanillaChair = true;
             };
         } forEach ["Land_CampingChair_V2_F", "Land_ChairPlastic_F", "Land_ChairWood_F"];
 
         if (!_hasVanillaChair) then {
-            private _hasOfficeChair = false;
-            {
-                private _nearObj = nearestObject [_unit, _x];
-                if (!isNull _nearObj && {(_nearObj distance2D _unit) < 2.0}) exitWith {
-                    _hasOfficeChair = true;
-                };
-            } forEach ["Land_OfficeChair_01_F", "Land_CampingChair_V2_white_F", "Land_Bench_05_F"];
-
-            if (_hasOfficeChair) then {
-                _unit setPosASL ((getPosASL _unit) vectorAdd [0, 0, 0.50]);
-            } else {
-                _resolvedAnim = "STAND_U1";
-            };
+            _resolvedAnim = "STAND_U1";
         };
     };
 
@@ -373,21 +366,32 @@ SG2_fnc_initSgcAmbientCrew = {
 
         _unit setVariable ["sg2_ambient_initialized", true, true];
 
-        private _cfg = _tasks getOrDefault [_varName, ["staff", "STAND_U1", "", false, ""]];
+        private _cfg = _tasks getOrDefault [_varName, ["staff", "STAND_U1", "", false, "", ""]];
         _cfg params [
             ["_role", "staff", [""]],
             ["_taskAnim", "STAND_U1", [""]],
             ["_faceClass", "", [""]],
             ["_isPatrol", false, [false]],
-            ["_expectedUniform", "", [""]]
+            ["_expectedUniform", "", [""]],
+            ["_expectedGoggles", "", [""]]
         ];
 
-        [_unit, _faceClass, _expectedUniform] call SG2_fnc_applySgcUnitIdentity;
+        [_unit, _faceClass, _expectedUniform, _expectedGoggles] call SG2_fnc_applySgcUnitIdentity;
         _unit setVariable ["sg2_crew_role", _role, true];
 
         if (isPlayer _unit || {_unit in playableUnits} || {_unit in switchableUnits}) then {
             _unit allowDamage false;
             _unit setDamage 0;
+            [_unit, _faceClass, _expectedUniform, _expectedGoggles] spawn {
+                params ["_u", "_f", "_uni", "_gog"];
+                waitUntil {
+                    sleep 0.1;
+                    time > 0.1
+                };
+                if (!isNull _u) then {
+                    [_u, _f, _uni, _gog] call SG2_fnc_applySgcUnitIdentity;
+                };
+            };
             _initialized = _initialized + 1;
             continue;
         };
