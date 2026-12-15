@@ -5,6 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
+  DEFAULT_PROTAGONIST_ZONE_BACKDROPS,
+  computeCompositeTileId,
+  isWidescreenSceneBackdrop,
+  resolvePortraitGaze,
+  resolveTileFileBase,
+} from '../src/compiler/gaze-layout.ts';
+import {
   collectManifestLines,
   computeTtsCacheKey,
   loadEpisodeManifest,
@@ -43,12 +50,18 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
       firstLine.voiceProfile,
       firstLine.text,
       firstLine.toneInstruction,
+      firstLine.audioEffect,
     );
     assert.match(computed, /^[a-f0-9]{64}$/);
     assert.equal(computed, firstLine.ttsCacheKey);
     assert.notEqual(
       computed,
-      computeTtsCacheKey(firstLine.voiceProfile, `${firstLine.text} `, firstLine.toneInstruction),
+      computeTtsCacheKey(
+        firstLine.voiceProfile,
+        `${firstLine.text} `,
+        firstLine.toneInstruction,
+        firstLine.audioEffect,
+      ),
     );
   });
 
@@ -62,10 +75,11 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
       const firstRun = await syncEpisodeTtsAssets(manifest, missionDir, {
         textOnly: true,
         cacheDir,
+        vaultDir: path.join(tmpBase, 'empty-vault'),
       });
       assert.equal(firstRun.textOnly, true);
-      assert.equal(firstRun.totalLines, 37);
-      assert.equal(firstRun.stubsCreated, 37);
+      assert.equal(firstRun.totalLines, 58);
+      assert.equal(firstRun.stubsCreated, 58);
       assert.equal(firstRun.cacheHits, 0);
       assert.equal(firstRun.tokensBurned, 0);
       assert.ok(fs.existsSync(firstRun.indexPath));
@@ -79,9 +93,10 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
       const secondRun = await syncEpisodeTtsAssets(manifest, missionDir, {
         textOnly: true,
         cacheDir,
+        vaultDir: path.join(tmpBase, 'empty-vault'),
       });
       assert.equal(secondRun.stubsCreated, 0);
-      assert.equal(secondRun.cacheHits, 37);
+      assert.equal(secondRun.cacheHits, 58);
       assert.equal(secondRun.tokensBurned, 0);
     } finally {
       fs.rmSync(tmpBase, { recursive: true, force: true });
@@ -89,7 +104,12 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
   });
 
   it('calls OpenAI speech endpoint only for uncached lines in live mode and preserves cache hits', async () => {
-    const manifest = loadEpisodeManifest('ep00', STORY_REPO_DIR);
+    const manifest = structuredClone(loadEpisodeManifest('ep00', STORY_REPO_DIR));
+    for (const node of Object.values(manifest.dialogueGraph.nodes)) {
+      for (const line of node.lines) {
+        delete line.curatedAudioSha256;
+      }
+    }
     const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'sg2-tts-live-'));
     try {
       const cacheDir = path.join(tmpBase, 'tts-cache');
@@ -116,8 +136,8 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
         transcodeImpl: mockTranscode,
       });
       assert.equal(liveRun.textOnly, false);
-      assert.equal(liveRun.liveSynthesized, 37);
-      assert.equal(fetchCalls, 37);
+      assert.equal(liveRun.liveSynthesized, 58);
+      assert.equal(fetchCalls, 58);
       assert.ok(liveRun.tokensBurned > 0);
 
       const repeatLiveRun = await syncEpisodeTtsAssets(manifest, missionDir, {
@@ -128,9 +148,9 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
         transcodeImpl: mockTranscode,
       });
       assert.equal(repeatLiveRun.liveSynthesized, 0);
-      assert.equal(repeatLiveRun.cacheHits, 37);
+      assert.equal(repeatLiveRun.cacheHits, 58);
       assert.equal(repeatLiveRun.tokensBurned, 0);
-      assert.equal(fetchCalls, 37);
+      assert.equal(fetchCalls, 58);
     } finally {
       fs.rmSync(tmpBase, { recursive: true, force: true });
     }
@@ -158,13 +178,14 @@ describe('validateSqfBracketBalance', () => {
 });
 
 describe('Manifest loader and SQF/HPP compiler on ep00', () => {
-  it('compiles 20 nodes, 37 lines, 37 CfgSounds entries, 5 flags, and 4 recap questions', () => {
+  it('compiles 40 nodes, 58 lines, 58 CfgSounds entries, 0 flags, and 0 recap questions', () => {
     const manifest = loadEpisodeManifest('ep00', STORY_REPO_DIR);
     assert.equal(manifest.episodeId, 'ep00');
-    assert.equal(Object.keys(manifest.dialogueGraph.nodes).length, 20);
-    assert.equal(collectManifestLines(manifest).length, 37);
-    assert.equal(Object.keys(manifest.worldStateFlags).length, 5);
-    assert.equal(manifest.recapSelector.questions.length, 4);
+    assert.equal(manifest.commitTrigger, 'prologue_cold_open');
+    assert.equal(Object.keys(manifest.dialogueGraph.nodes).length, 40);
+    assert.equal(collectManifestLines(manifest).length, 58);
+    assert.equal(Object.keys(manifest.worldStateFlags).length, 0);
+    assert.equal(manifest.recapSelector.questions.length, 0);
 
     const files = compileEpisodeToFiles(manifest);
     assert.deepEqual(Object.keys(files).sort(), [
@@ -186,12 +207,23 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
 
     const cfgSounds = files['generated/ep00_cfg_sounds.hpp'];
     const classMatches = [...cfgSounds.matchAll(/^\s*class\s+(ep00_l\d{3})\b/gm)];
-    assert.equal(classMatches.length, 37);
+    assert.equal(classMatches.length, 58);
     const dialogueGraphSqf = files['generated/ep00_dialogue_graph.sqf'];
     assert.ok(dialogueGraphSqf.includes('["protagonistUnitId", "sg2_mercer"]'));
     assert.ok(dialogueGraphSqf.includes('["modVerificationStatus", "core_only"]'));
-    assert.ok(dialogueGraphSqf.includes('SG2_EP_SQUAD_ROSTER = [\n    ["Sterling", "sg2_sterling"],\n    ["Hale", "sg2_hale"],\n    ["Boone", "sg2_boone"]\n];'));
-    assert.ok(dialogueGraphSqf.includes('["audioEffect", "none"]'));
+    assert.ok(dialogueGraphSqf.includes('["commitTrigger", "prologue_cold_open"]'));
+    assert.ok(
+      dialogueGraphSqf.includes(
+        'SG2_EP_SQUAD_ROSTER = [\n    ["Boone", "sg2_boone"],\n    ["Sterling", "sg2_sterling"],\n    ["Hale", "sg2_hale"]\n];',
+      ),
+    );
+    assert.ok(dialogueGraphSqf.includes('SG2_EP_PORTRAIT_GAZE = createHashMapFromArray'));
+    assert.ok(dialogueGraphSqf.includes('SG2_EP_DEFAULT_LISTENER_TILES = createHashMapFromArray'));
+    assert.ok(dialogueGraphSqf.includes('["audioEffect", "sgc_intercom"]'));
+    assert.ok(dialogueGraphSqf.includes('["pacingMode", "standard_banter"]'));
+    assert.ok(dialogueGraphSqf.includes('["durationSec", '));
+    assert.ok(dialogueGraphSqf.includes('["compositeTexId", "comp_'));
+    assert.ok(dialogueGraphSqf.includes('["isScenePlate", true]'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initStagedState;'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcHub.sqf'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_buildSgcHubFacility;'));
@@ -305,15 +337,23 @@ describe('512x512 Baseline JPEG portraits and buildEpisode packaging', () => {
 
       assert.equal(summary.episodeId, 'ep00');
       assert.equal(summary.missionSqmCopied, true);
-      assert.equal(summary.lineCount, 37);
+      assert.equal(summary.lineCount, 58);
       assert.ok(summary.runtimeFilesCopied.includes('functions/fn_sgcHub.sqf'));
       assert.equal(summary.portraitsCopied.length, 7);
       assert.equal(summary.portraitsFromVault, 0);
       assert.equal(summary.portraitsStubbed, 7);
+      assert.ok(summary.compositesCopied.length > 0);
+      assert.ok(
+        summary.scenePlatesCopied.includes('portraits/scene_backdrop_scene_sgc_observation_finale.jpg'),
+      );
       for (const fileName of EXPECTED_PORTRAITS) {
         assert.ok(summary.portraitsCopied.includes(`portraits/${fileName}`));
         const builtJpg = path.join(summary.missionBuildDir, 'portraits', fileName);
         assert.deepEqual(validateBaselineJpeg512(fs.readFileSync(builtJpg), fileName), []);
+      }
+      for (const relComp of summary.compositesCopied) {
+        const compAbs = path.join(summary.missionBuildDir, relComp);
+        assert.deepEqual(validateBaselineJpeg512(fs.readFileSync(compAbs), relComp), []);
       }
       assert.ok(fs.existsSync(path.join(summary.missionBuildDir, 'functions/fn_sgcHub.sqf')));
     } finally {
@@ -323,24 +363,26 @@ describe('512x512 Baseline JPEG portraits and buildEpisode packaging', () => {
 });
 
 describe('validateMissionSqmThinContract (Gate 4 shared helper)', () => {
-  it('accepts a valid Thin Spatial Map with all 11 ep00 entities and single-line expActiv', () => {
+  it('accepts a valid Thin Spatial Map with all 13 ep00 entities and single-line expActiv', () => {
     const manifest = loadEpisodeManifest('ep00', STORY_REPO_DIR);
     const validSqm = [
       'version = 54;',
       'class Mission {',
       '  class Entities {',
-      '    items = 11;',
+      '    items = 13;',
       '    class Item0 { dataType = "Object"; name = "sg2_mercer"; init = ""; };',
-      '    class Item1 { dataType = "Object"; name = "sg2_sterling"; init = ""; };',
-      '    class Item2 { dataType = "Object"; name = "sg2_hale"; init = ""; };',
-      '    class Item3 { dataType = "Object"; name = "sg2_boone"; init = ""; };',
-      '    class Item4 { dataType = "Object"; name = "npc_hammond"; init = ""; };',
-      '    class Item5 { dataType = "Object"; name = "npc_fraiser"; init = ""; };',
-      '    class Item6 { dataType = "Marker"; name = "zone_sgc_briefing"; };',
-      '    class Item7 { dataType = "Marker"; name = "zone_sgc_infirmary"; };',
-      '    class Item8 { dataType = "Marker"; name = "zone_sgc_armory"; };',
-      '    class Item9 { dataType = "Marker"; name = "zone_sgc_gateroom"; };',
-      '    class Item10 { dataType = "Trigger"; name = "trig_gate_transit_abydos"; expActiv = "[] call SG2_fnc_onGateTransit;"; };',
+      '    class Item1 { dataType = "Object"; name = "sg2_boone"; init = ""; };',
+      '    class Item2 { dataType = "Object"; name = "sg2_sterling"; init = ""; };',
+      '    class Item3 { dataType = "Object"; name = "sg2_hale"; init = ""; };',
+      '    class Item4 { dataType = "Object"; name = "npc_fraiser"; init = ""; };',
+      '    class Item5 { dataType = "Object"; name = "npc_hammond"; init = ""; };',
+      '    class Item6 { dataType = "Marker"; name = "zone_sgc_elevator"; };',
+      '    class Item7 { dataType = "Marker"; name = "zone_sgc_armory"; };',
+      '    class Item8 { dataType = "Marker"; name = "zone_sgc_controlroom"; };',
+      '    class Item9 { dataType = "Marker"; name = "zone_sgc_malpbay"; };',
+      '    class Item10 { dataType = "Marker"; name = "zone_sgc_infirmary"; };',
+      '    class Item11 { dataType = "Marker"; name = "zone_sgc_briefing"; };',
+      '    class Item12 { dataType = "Trigger"; name = "trig_ep00_observation_finale"; expActiv = "[] call SG2_fnc_onObservationFinale;"; };',
       '  };',
       '};',
     ].join('\n');
@@ -359,11 +401,13 @@ describe('validateMissionSqmThinContract (Gate 4 shared helper)', () => {
       '    class Item2 { name = "sg2_hale"; };',
       '    class Item4 { name = "npc_hammond"; };',
       '    class Item5 { name = "npc_fraiser"; };',
-      '    class Item6 { name = "zone_sgc_briefing"; };',
-      '    class Item7 { name = "zone_sgc_infirmary"; };',
-      '    class Item8 { name = "zone_sgc_armory"; };',
-      '    class Item9 { name = "zone_sgc_gateroom"; };',
-      '    class Item10 { name = "trig_gate_transit_abydos"; expActiv = "hint ""1"";\\nhint ""2"";"; };',
+      '    class Item6 { name = "zone_sgc_elevator"; };',
+      '    class Item7 { name = "zone_sgc_armory"; };',
+      '    class Item8 { name = "zone_sgc_controlroom"; };',
+      '    class Item9 { name = "zone_sgc_malpbay"; };',
+      '    class Item10 { name = "zone_sgc_infirmary"; };',
+      '    class Item11 { name = "zone_sgc_briefing"; };',
+      '    class Item12 { name = "trig_ep00_observation_finale"; expActiv = "hint ""1"";\\nhint ""2"";"; };',
       '  };',
       '};',
     ].join('\n');
@@ -830,6 +874,134 @@ describe('ADR-0006 workshopDependencies & ADR-0008 assetLock / curatedAudioSha25
         r2Errors.some((e) => e.includes('bad_entry') && e.includes('r2Key')),
         `Expected unsafe r2Key "${unsafeKey}" to be rejected`,
       );
+    }
+  });
+});
+
+describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane IDD 5200 contracts', () => {
+  it('enforces inquiry_hub >= 2 choices, ADR-0011 player_lanes anti-silent-convergence, backdropId & pacingMode', () => {
+    const manifest = createGuestDetachmentManifest();
+    manifest.assetLock = {
+      backdrop_portrait_sgc_armory_a: {
+        sha256: 'a'.repeat(64),
+        kind: 'backdrop',
+        r2Key: 'backdrops/portrait/sgc_armory_a.png',
+        mimeType: 'image/png',
+      },
+    };
+    manifest.dialogueGraph.nodes.ep07_seal_bottleneck.backdropId = 'backdrop_portrait_sgc_armory_a';
+    manifest.dialogueGraph.nodes.ep07_seal_bottleneck.backdropFlip = true;
+    manifest.dialogueGraph.nodes.ep07_seal_bottleneck.lines[0].pacingMode = 'high_octane';
+    assert.deepEqual(validateEpisodeManifest(manifest), []);
+
+    // Reject single-choice inquiry_hub
+    const badHub = createGuestDetachmentManifest();
+    badHub.dialogueGraph.nodes.ep07_seal_bottleneck.kind = 'inquiry_hub';
+    badHub.dialogueGraph.nodes.ep07_seal_bottleneck.choices = [
+      badHub.dialogueGraph.nodes.ep07_seal_bottleneck.choices[0],
+    ];
+    assert.ok(validateEpisodeManifest(badHub).some((e) => e.includes('inquiry_hub')));
+
+    // Reject silent-convergence player_lanes (all 3 lanes point to identical nextNodeId with empty setFlags)
+    const silentLanes = createGuestDetachmentManifest();
+    silentLanes.dialogueGraph.nodes.ep07_seal_bottleneck.kind = 'player_lanes';
+    silentLanes.dialogueGraph.nodes.ep07_seal_bottleneck.choices = [
+      { id: 'c_s', label: 'Sardonic', lane: 'sardonic', nextNodeId: 'ep07_confront_hathor' },
+      { id: 'c_d', label: 'Diplomatic', lane: 'diplomatic', nextNodeId: 'ep07_confront_hathor' },
+      { id: 'c_p', label: 'Pragmatic', lane: 'pragmatic', nextNodeId: 'ep07_confront_hathor' },
+    ];
+    assert.ok(validateEpisodeManifest(silentLanes).some((e) => e.includes('silently converge')));
+
+    // Accept player_lanes with distinct setFlags mutations
+    silentLanes.dialogueGraph.nodes.ep07_seal_bottleneck.choices[0].setFlags = {
+      flag_ep7_gate_bypass: true,
+    };
+    silentLanes.dialogueGraph.nodes.ep07_seal_bottleneck.choices[1].setFlags = {
+      flag_ep7_gate_bypass: false,
+    };
+    assert.deepEqual(validateEpisodeManifest(silentLanes), []);
+
+    // Reject undeclared backdropId when assetLock is present and invalid pacingMode
+    const badMedia = createGuestDetachmentManifest();
+    badMedia.assetLock = {};
+    badMedia.dialogueGraph.nodes.ep07_seal_bottleneck.backdropId = 'backdrop_missing';
+    badMedia.dialogueGraph.nodes.ep07_seal_bottleneck.lines[0].pacingMode =
+      'hyper_speed' as EpisodeManifest['dialogueGraph']['nodes']['ep07_seal_bottleneck']['lines'][0]['pacingMode'];
+    const mediaErrs = validateEpisodeManifest(badMedia);
+    assert.ok(mediaErrs.some((e) => e.includes('backdrop_missing')));
+    assert.ok(mediaErrs.some((e) => e.includes('pacingMode')));
+  });
+
+  it('resolves gaze slotting, composite tile IDs, and widescreen scene plates deterministically', () => {
+    assert.equal(resolvePortraitGaze('portrait_hammond'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_boone'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_hale'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_fraiser'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_mercer'), 'left');
+    assert.equal(resolvePortraitGaze('portrait_sterling'), 'left');
+    assert.equal(resolvePortraitGaze('portrait_talia'), 'left');
+    assert.equal(resolvePortraitGaze('portrait_guest_right'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_unknown'), 'left');
+
+    assert.equal(isWidescreenSceneBackdrop('backdrop_scene_sgc_observation_finale'), true);
+    assert.equal(isWidescreenSceneBackdrop('backdrop_wide_abydos'), true);
+    assert.equal(isWidescreenSceneBackdrop('backdrop_portrait_sgc_armory_a'), false);
+    assert.equal(isWidescreenSceneBackdrop(undefined), false);
+
+    assert.equal(computeCompositeTileId('portrait_mercer'), 'portrait_mercer');
+    assert.equal(
+      computeCompositeTileId('portrait_mercer', 'backdrop_scene_sgc_observation_finale'),
+      'scene_backdrop_scene_sgc_observation_finale',
+    );
+    const compNoFlip = computeCompositeTileId('portrait_mercer', 'backdrop_portrait_sgc_armory_a', false);
+    const compFlip = computeCompositeTileId('portrait_mercer', 'backdrop_portrait_sgc_armory_a', true);
+    assert.match(compNoFlip, /^comp_[a-f0-9]{12}$/);
+    assert.match(compFlip, /^comp_[a-f0-9]{12}$/);
+    assert.notEqual(compNoFlip, compFlip);
+    assert.equal(
+      resolveTileFileBase('portrait_mercer', 'backdrop_portrait_sgc_armory_a', true),
+      compFlip,
+    );
+    assert.equal(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_sgc_armory.backdropFlip, true);
+    assert.equal(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_sgc_controlroom.backdropFlip, false);
+  });
+
+  it('implements Dual-Pane IDD 5200 controls, playSoundUI/stopSound, and prologue_cold_open finale', () => {
+    const hpp = fs.readFileSync(path.join(ROOT_DIR, 'src/runtime/ui/portrait_dialogue.hpp'), 'utf8');
+    for (const token of ['5201', '5205', '5206', '5207', '5208', 'ScenePlateWide', 'LeftPaneDimmer', 'RightPaneDimmer']) {
+      assert.ok(hpp.includes(token), `portrait_dialogue.hpp missing ${token}`);
+    }
+
+    const dialogueSqf = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/runtime/functions/fn_portraitDialogue.sqf'),
+      'utf8',
+    );
+    for (const token of [
+      'playSoundUI',
+      'stopSound',
+      'SG2_fnc_renderDialogueLine',
+      'SG2_fnc_advanceDialogueLine',
+      'SG2_fnc_onObservationFinale',
+      'SG2_EP_PORTRAIT_GAZE',
+      'SG2_EP_DEFAULT_LISTENER_TILES',
+      'sg2_visited_hubs',
+      'sg2_visited_choices',
+      'portraits\\%1.jpg',
+    ]) {
+      assert.ok(dialogueSqf.includes(token), `fn_portraitDialogue.sqf missing ${token}`);
+    }
+
+    const gateSqf = fs.readFileSync(
+      path.join(ROOT_DIR, 'src/runtime/functions/fn_gateTransit.sqf'),
+      'utf8',
+    );
+    for (const token of [
+      'SG2_fnc_onObservationFinale',
+      'BIS_fnc_playVideo',
+      'video\\intro_s01_sterling.ogv',
+      '"END1" call BIS_fnc_endMission',
+    ]) {
+      assert.ok(gateSqf.includes(token), `fn_gateTransit.sqf missing ${token}`);
     }
   });
 });
