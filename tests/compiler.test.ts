@@ -982,6 +982,7 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
       'SG2_fnc_renderDialogueLine',
       'SG2_fnc_advanceDialogueLine',
       'SG2_fnc_onObservationFinale',
+      '[] spawn SG2_fnc_onObservationFinale;',
       'SG2_EP_PORTRAIT_GAZE',
       'SG2_EP_DEFAULT_LISTENER_TILES',
       'sg2_visited_hubs',
@@ -990,6 +991,7 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
     ]) {
       assert.ok(dialogueSqf.includes(token), `fn_portraitDialogue.sqf missing ${token}`);
     }
+    assert.equal(dialogueSqf.includes('[Continue] Observation Window Cold Open'), false);
 
     const gateSqf = fs.readFileSync(
       path.join(ROOT_DIR, 'src/runtime/functions/fn_gateTransit.sqf'),
@@ -997,6 +999,14 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
     );
     for (const token of [
       'SG2_fnc_onObservationFinale',
+      'ctrlSetPosition',
+      'ctrlCommit 1.65',
+      'WHITE OUT',
+      'WHITE IN',
+      '0.5065',
+      '0.3756',
+      'SG2_EP_WORLD_STATE_FLAGS',
+      'commitsSeasonDossier',
       'BIS_fnc_playVideo',
       'video\\intro_s01_sterling.ogv',
       '"END1" call BIS_fnc_endMission',
