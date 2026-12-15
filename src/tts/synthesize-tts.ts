@@ -294,22 +294,41 @@ export async function syncEpisodeTtsAssets(
               `expected ${line.curatedAudioSha256}, got ${actualSha}`,
           );
         }
-        const vorbisBuffer =
-          isOggVorbisBuffer(raw) && effect === 'none'
-            ? raw
-            : transcodeImpl(raw, effect);
-        fs.writeFileSync(cachedFilePath, vorbisBuffer);
-        mode = 'curated-vault-override';
-        entryTokens = 0;
-        curatedOverrides += 1;
+        if (
+          hasCachedFile &&
+          existingEntry?.mode === 'curated-vault-override' &&
+          existingEntry?.curatedAudioSha256 === line.curatedAudioSha256 &&
+          (existingEntry?.audioEffect ?? 'none') === effect
+        ) {
+          mode = 'curated-vault-override';
+          entryTokens = 0;
+          curatedOverrides += 1;
+        } else {
+          const vorbisBuffer =
+            isOggVorbisBuffer(raw) && effect === 'none'
+              ? raw
+              : transcodeImpl(raw, effect);
+          fs.writeFileSync(cachedFilePath, vorbisBuffer);
+          mode = 'curated-vault-override';
+          entryTokens = 0;
+          curatedOverrides += 1;
+        }
       } else if (effectiveTextOnly) {
-        const stubBuffer = createTtsStubOggBuffer(expectedKey, line);
-        fs.writeFileSync(cachedFilePath, stubBuffer);
-        mode = 'text-only-stub';
-        entryTokens = 0;
-        curatedFallback = true;
-        curatedFallbacks += 1;
-        stubsCreated += 1;
+        if (hasCachedFile) {
+          mode = existingEntry?.mode === 'live-openai-vorbis' ? 'live-openai-vorbis' : 'text-only-stub';
+          entryTokens = mode === 'live-openai-vorbis' ? (existingEntry?.tokensBurned ?? 0) : 0;
+          curatedFallback = true;
+          curatedFallbacks += 1;
+          cacheHits += 1;
+        } else {
+          const stubBuffer = createTtsStubOggBuffer(expectedKey, line);
+          fs.writeFileSync(cachedFilePath, stubBuffer);
+          mode = 'text-only-stub';
+          entryTokens = 0;
+          curatedFallback = true;
+          curatedFallbacks += 1;
+          stubsCreated += 1;
+        }
       } else {
         throw new Error(
           `Curated voice_audio asset "${assetEntry.r2Key}" (${line.curatedAudioSha256}) for line "${line.id}" ` +
