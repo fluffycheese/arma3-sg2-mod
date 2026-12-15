@@ -40,6 +40,7 @@ arma3-sg2-mod/
 ├── src/
 │   ├── assets/                      # Cloudflare R2 Media Asset Vault 3-tier sync & push CLI
 │   ├── compiler/                    # TypeScript manifest-to-SQF/HPP compiler
+│   ├── preview/                     # Standalone browser Portrait Dialogue simulator
 │   ├── runtime/                     # 2D Portrait Dialogue GUI, Recap Selector & Season Dossier SQF
 │   ├── tts/                         # SHA-256 cached OpenAI TTS .ogg synthesizer (--text-only default)
 │   └── episodes/ep00/mission.sqm    # Eden Thin Spatial Map for SGC Hub Prologue
@@ -52,12 +53,12 @@ arma3-sg2-mod/
 
 ## Key Documents
 
-- [`CONTEXT.md`](CONTEXT.md): Canonical 31-term ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
+- [`CONTEXT.md`](CONTEXT.md): Canonical 36-term ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
 - [`AGENTS.md`](AGENTS.md): Core compiler rules, 5-stage pipeline, worker model discipline, and git workflow (`CLAUDE.md` and `GEMINI.md` symlink here).
 - [`docs/mod-catalog.json`](docs/mod-catalog.json): **Approved Mod Catalog** tracking Season 1 **Season Core Modpack** and **Episode Add-On Modpack** Workshop candidates from `scouted` to `verified` (`ADR-0006`).
 - [`docs/armory-loadouts.md`](docs/armory-loadouts.md): **SGC Hub** Armory, wardrobe modpack split (`ADR-0006`), 7 squad-wide Deployment Kits, Portrait-to-3D continuity, and `camouflageCoef` consequence spec.
-- [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist (`B-001`..`B-005`).
-- [`docs/episodes/ep00-wiring.md`](docs/episodes/ep00-wiring.md): Episode 0 ("Prologue: The Second Chance") technical wiring specification, `IDD 5200` / `IDD 5300` mapping, and `mission.sqm` entity ID table.
+- [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist (`B-001`..`B-009`).
+- [`docs/episodes/ep00-wiring.md`](docs/episodes/ep00-wiring.md): Episode 0 ("Prologue: The Second Chance") technical wiring specification, Dual-Pane `IDD 5200` / `IDD 5300` mapping, and `mission.sqm` entity ID table.
 - [`docs/agents/ARMA-RESEARCHER.md`](docs/agents/ARMA-RESEARCHER.md), [`docs/agents/TECH-DOCUMENTER.md`](docs/agents/TECH-DOCUMENTER.md), [`docs/agents/ENGINE-TTS.md`](docs/agents/ENGINE-TTS.md), [`docs/agents/MISSION-INTEGRATOR.md`](docs/agents/MISSION-INTEGRATOR.md), [`docs/agents/TECH-VALIDATOR.md`](docs/agents/TECH-VALIDATOR.md): Bounded stage guides (`<= 140` lines, `<= 10,240` bytes).
 - Architectural Decision Records ([`docs/adr/`](docs/adr/), byte-for-byte mirror of upstream):
   - [`0001-arma-3-engine-with-2d-portrait-dialogue.md`](docs/adr/0001-arma-3-engine-with-2d-portrait-dialogue.md)
@@ -69,6 +70,8 @@ arma3-sg2-mod/
   - [`0007-provider-agnostic-voice-design-and-alternate-pov-manifest.md`](docs/adr/0007-provider-agnostic-voice-design-and-alternate-pov-manifest.md)
   - [`0008-external-media-asset-vault-and-hybrid-voice-overrides.md`](docs/adr/0008-external-media-asset-vault-and-hybrid-voice-overrides.md)
   - [`0009-provider-agnostic-visual-direction-and-art-bible.md`](docs/adr/0009-provider-agnostic-visual-direction-and-art-bible.md)
+  - [`0010-provider-agnostic-musical-direction-and-music-bible.md`](docs/adr/0010-provider-agnostic-musical-direction-and-music-bible.md)
+  - [`0011-field-banter-and-episodic-poi-pacing.md`](docs/adr/0011-field-banter-and-episodic-poi-pacing.md)
 
 ---
 
@@ -79,6 +82,9 @@ arma3-sg2-mod/
 ```bash
 # Compile upstream epXX-manifest.json into disposable build/missions/ (--text-only default, zero tokens)
 npm run build
+
+# Launch standalone browser Portrait Dialogue simulator for ep00 pacing & dual-pane QA
+npm run preview:dialogue
 
 # Hydrate assetLock entries from private R2 sg2-media-vault into .sg2-vault/ using repo-local .env S3 SigV4 credentials (offline builds stay credential-free)
 npm run assets:sync
