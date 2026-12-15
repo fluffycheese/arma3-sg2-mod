@@ -1,5 +1,5 @@
-// Stargate SG-2: 2D Portrait Dialogue Overlay (IDD 5200)
-// Fallout 1/2-inspired tactical CRT conversation interface (ADR-0001).
+// Stargate SG-2: Gaze-Aware Dual-Pane 2D Portrait Dialogue Overlay (IDD 5200)
+// Centered graphic-novel conversation interface (ADR-0001, ADR-0011).
 
 #ifndef SG2_UI_BASE_DEFINED
 #define SG2_UI_BASE_DEFINED
@@ -29,7 +29,7 @@ class SG2_RscStructuredText
     style = 0;
     w = 0.5;
     h = 0.1;
-    size = 0.036;
+    size = 0.034;
     colorBackground[] = {0, 0, 0, 0};
     colorText[] = {0.86, 0.96, 0.88, 1};
     text = "";
@@ -83,10 +83,10 @@ class SG2_RscButton
     x = 0;
     y = 0;
     w = 0.5;
-    h = 0.045;
+    h = 0.032;
     shadow = 1;
     font = "PuristaMedium";
-    sizeEx = 0.033;
+    sizeEx = 0.030;
     offsetX = 0;
     offsetY = 0;
     offsetPressedX = 0.002;
@@ -107,54 +107,96 @@ class SG2_PortraitDialogue
         class CRT_OuterBezel : SG2_RscText
         {
             idc = -1;
-            x = "safezoneX + safezoneW * 0.11";
-            y = "safezoneY + safezoneH * 0.10";
-            w = "safezoneW * 0.78";
-            h = "safezoneH * 0.80";
+            x = "safezoneX + safezoneW * 0.19";
+            y = "safezoneY + safezoneH * 0.04";
+            w = "safezoneW * 0.62";
+            h = "safezoneH * 0.92";
             colorBackground[] = {0.02, 0.04, 0.03, 0.94};
         };
 
         class CRT_InnerFrame : SG2_RscText
         {
             idc = -1;
-            x = "safezoneX + safezoneW * 0.12";
-            y = "safezoneY + safezoneH * 0.115";
-            w = "safezoneW * 0.76";
-            h = "safezoneH * 0.77";
+            x = "safezoneX + safezoneW * 0.196";
+            y = "safezoneY + safezoneH * 0.05";
+            w = "safezoneW * 0.608";
+            h = "safezoneH * 0.90";
             colorBackground[] = {0.04, 0.08, 0.06, 0.96};
         };
 
-        class Portrait_Bezel : SG2_RscText
+        class PortraitStage_Bezel : SG2_RscText
         {
             idc = -1;
-            x = "safezoneX + safezoneW * 0.135";
-            y = "safezoneY + safezoneH * 0.135";
-            w = "safezoneW * 0.21";
-            h = "safezoneH * 0.37";
+            x = "safezoneX + safezoneW * 0.199";
+            y = "safezoneY + safezoneH * 0.056";
+            w = "safezoneW * 0.602";
+            h = "safezoneH * 0.528";
             colorBackground[] = {0.01, 0.02, 0.02, 1};
         };
     };
 
     class Controls
     {
-        class SpeakerPortrait : SG2_RscPicture
+        class SpeakerPortraitLeft : SG2_RscPicture
         {
             idc = 5201;
-            x = "safezoneX + safezoneW * 0.14";
-            y = "safezoneY + safezoneH * 0.142";
-            w = "safezoneW * 0.20";
-            h = "safezoneH * 0.355";
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.06";
+            w = "safezoneW * 0.2925";
+            h = "safezoneH * 0.52";
             text = "#(argb,8,8,3)color(0.08,0.16,0.12,1)";
+        };
+
+        class LeftPaneDimmer : SG2_RscText
+        {
+            idc = 5206;
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.06";
+            w = "safezoneW * 0.2925";
+            h = "safezoneH * 0.52";
+            colorBackground[] = {0, 0, 0, 0.45};
+            text = "";
+        };
+
+        class SpeakerPortraitRight : SG2_RscPicture
+        {
+            idc = 5205;
+            x = "safezoneX + safezoneW * 0.505";
+            y = "safezoneY + safezoneH * 0.06";
+            w = "safezoneW * 0.2925";
+            h = "safezoneH * 0.52";
+            text = "#(argb,8,8,3)color(0.08,0.16,0.12,1)";
+        };
+
+        class RightPaneDimmer : SG2_RscText
+        {
+            idc = 5207;
+            x = "safezoneX + safezoneW * 0.505";
+            y = "safezoneY + safezoneH * 0.06";
+            w = "safezoneW * 0.2925";
+            h = "safezoneH * 0.52";
+            colorBackground[] = {0, 0, 0, 0.45};
+            text = "";
+        };
+
+        class ScenePlateWide : SG2_RscPicture
+        {
+            idc = 5208;
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.06";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.52";
+            text = "#(argb,8,8,3)color(0.05,0.10,0.08,1)";
         };
 
         class SpeakerHeader : SG2_RscText
         {
             idc = 5202;
-            x = "safezoneX + safezoneW * 0.36";
-            y = "safezoneY + safezoneH * 0.135";
-            w = "safezoneW * 0.505";
-            h = "safezoneH * 0.048";
-            sizeEx = 0.042;
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.588";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.036";
+            sizeEx = 0.036;
             font = "PuristaSemiBold";
             colorBackground[] = {0.07, 0.15, 0.11, 0.9};
             colorText[] = {0.65, 0.98, 0.75, 1};
@@ -164,10 +206,11 @@ class SG2_PortraitDialogue
         class DialogueBody : SG2_RscStructuredText
         {
             idc = 5203;
-            x = "safezoneX + safezoneW * 0.36";
-            y = "safezoneY + safezoneH * 0.195";
-            w = "safezoneW * 0.505";
-            h = "safezoneH * 0.31";
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.628";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.095";
+            size = 0.033;
             colorBackground[] = {0.02, 0.05, 0.04, 0.85};
             text = "";
         };
@@ -175,11 +218,11 @@ class SG2_PortraitDialogue
         class SpecialistTelemetryBar : SG2_RscStructuredText
         {
             idc = 5204;
-            x = "safezoneX + safezoneW * 0.135";
-            y = "safezoneY + safezoneH * 0.52";
-            w = "safezoneW * 0.73";
-            h = "safezoneH * 0.055";
-            size = 0.031;
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.727";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.030";
+            size = 0.026;
             colorBackground[] = {0.05, 0.11, 0.08, 0.9};
             text = "SG-2 TELEMETRY: STANDBY";
         };
@@ -187,60 +230,60 @@ class SG2_PortraitDialogue
         class ChoiceBtn0 : SG2_RscButton
         {
             idc = 5210;
-            x = "safezoneX + safezoneW * 0.135";
-            y = "safezoneY + safezoneH * 0.588";
-            w = "safezoneW * 0.73";
-            h = "safezoneH * 0.044";
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.763";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.028";
             action = "[0] call SG2_fnc_selectDialogueChoice;";
         };
 
         class ChoiceBtn1 : SG2_RscButton
         {
             idc = 5211;
-            x = "safezoneX + safezoneW * 0.135";
-            y = "safezoneY + safezoneH * 0.637";
-            w = "safezoneW * 0.73";
-            h = "safezoneH * 0.044";
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.794";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.028";
             action = "[1] call SG2_fnc_selectDialogueChoice;";
         };
 
         class ChoiceBtn2 : SG2_RscButton
         {
             idc = 5212;
-            x = "safezoneX + safezoneW * 0.135";
-            y = "safezoneY + safezoneH * 0.686";
-            w = "safezoneW * 0.73";
-            h = "safezoneH * 0.044";
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.825";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.028";
             action = "[2] call SG2_fnc_selectDialogueChoice;";
         };
 
         class ChoiceBtn3 : SG2_RscButton
         {
             idc = 5213;
-            x = "safezoneX + safezoneW * 0.135";
-            y = "safezoneY + safezoneH * 0.735";
-            w = "safezoneW * 0.73";
-            h = "safezoneH * 0.044";
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.856";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.028";
             action = "[3] call SG2_fnc_selectDialogueChoice;";
         };
 
         class ChoiceBtn4 : SG2_RscButton
         {
             idc = 5214;
-            x = "safezoneX + safezoneW * 0.135";
-            y = "safezoneY + safezoneH * 0.784";
-            w = "safezoneW * 0.73";
-            h = "safezoneH * 0.044";
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.887";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.028";
             action = "[4] call SG2_fnc_selectDialogueChoice;";
         };
 
         class ChoiceBtn5 : SG2_RscButton
         {
             idc = 5215;
-            x = "safezoneX + safezoneW * 0.135";
-            y = "safezoneY + safezoneH * 0.833";
-            w = "safezoneW * 0.73";
-            h = "safezoneH * 0.044";
+            x = "safezoneX + safezoneW * 0.2025";
+            y = "safezoneY + safezoneH * 0.918";
+            w = "safezoneW * 0.595";
+            h = "safezoneH * 0.028";
             action = "[5] call SG2_fnc_selectDialogueChoice;";
         };
     };
