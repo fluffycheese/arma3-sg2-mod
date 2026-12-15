@@ -105,7 +105,7 @@ This document captures deferred feature ideas, core mod polish items, and archit
 ## 6. Agent Context Efficiency (Code Breakout)
 
 ### `B-010` · Split Oversized Modules for Targeted Agent Reads
-- **Status**: Deferred (Next Engineering Slice)
+- **Status**: Implemented (all listed modules split behind unchanged entry points; ep00 wiring spec thinned to pointers)
 - **Target Slice**: Tooling and engine refactor (no behavior change; `npm run check` must stay green)
 - **Context & Design**:
   - Agents pay for every line they read. Split the largest files so a worker opens only the module it needs, one logical commit per split:
