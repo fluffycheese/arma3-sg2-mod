@@ -100,7 +100,9 @@ class SG2_RecapSelector
 {
     idd = 5300;
     movingEnable = 0;
-    enableSimulation = 1;
+    enableSimulation = 0;
+    onLoad = "_this call SG2_fnc_onRecapSelectorLoad;";
+    onUnload = "_this call SG2_fnc_onRecapSelectorUnload;";
 
     class ControlsBackground
     {

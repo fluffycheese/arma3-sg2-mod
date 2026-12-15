@@ -83,11 +83,27 @@ export const DEFAULT_PROTAGONIST_ZONE_BACKDROPS: Record<string, ZoneBackdropSpec
  * Right-gazing portraits belong on the Left Pane; left-gazing portraits belong on the Right Pane.
  */
 export function resolvePortraitGaze(portraitId: string): PortraitGaze {
-  if (RIGHT_GAZING_PORTRAITS.has(portraitId) || portraitId.endsWith('_right')) {
+  if (portraitId.endsWith('_right')) {
     return 'right';
   }
-  if (LEFT_GAZING_PORTRAITS.has(portraitId) || portraitId.endsWith('_left')) {
+  if (portraitId.endsWith('_left')) {
     return 'left';
+  }
+  if (RIGHT_GAZING_PORTRAITS.has(portraitId)) {
+    return 'right';
+  }
+  if (LEFT_GAZING_PORTRAITS.has(portraitId)) {
+    return 'left';
+  }
+  for (const baseId of RIGHT_GAZING_PORTRAITS) {
+    if (portraitId.startsWith(`${baseId}_`)) {
+      return 'right';
+    }
+  }
+  for (const baseId of LEFT_GAZING_PORTRAITS) {
+    if (portraitId.startsWith(`${baseId}_`)) {
+      return 'left';
+    }
   }
   return 'left';
 }

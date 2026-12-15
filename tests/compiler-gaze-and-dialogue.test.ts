@@ -80,6 +80,15 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
     assert.equal(resolvePortraitGaze('portrait_mercer'), 'left');
     assert.equal(resolvePortraitGaze('portrait_sterling'), 'left');
     assert.equal(resolvePortraitGaze('portrait_talia'), 'left');
+    assert.equal(resolvePortraitGaze('portrait_boone_onbase'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_hammond_onbase'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_hale_onbase'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_fraiser_onbase'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_mercer_onbase'), 'left');
+    assert.equal(resolvePortraitGaze('portrait_sterling_onbase'), 'left');
+    assert.equal(resolvePortraitGaze('portrait_talia_onbase'), 'left');
+    assert.equal(resolvePortraitGaze('portrait_mercer_right'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_boone_left'), 'left');
     assert.equal(resolvePortraitGaze('portrait_guest_right'), 'right');
     assert.equal(resolvePortraitGaze('portrait_unknown'), 'left');
 
@@ -108,9 +117,28 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
 
   it('implements Dual-Pane IDD 5200 controls, playSoundUI/stopSound, and prologue_cold_open finale', () => {
     const hpp = fs.readFileSync(path.join(ROOT_DIR, 'src/runtime/ui/portrait_dialogue.hpp'), 'utf8');
-    for (const token of ['5201', '5205', '5206', '5207', '5208', 'ScenePlateWide', 'LeftPaneDimmer', 'RightPaneDimmer']) {
+    for (const token of [
+      '5201',
+      '5205',
+      '5206',
+      '5207',
+      '5208',
+      'ScenePlateWide',
+      'LeftPaneDimmer',
+      'RightPaneDimmer',
+      'enableSimulation = 0;',
+      'onLoad',
+      'onUnload',
+    ]) {
       assert.ok(hpp.includes(token), `portrait_dialogue.hpp missing ${token}`);
     }
+    assert.equal(hpp.includes('enableSimulation = 1;'), false);
+
+    const recapHpp = fs.readFileSync(path.join(ROOT_DIR, 'src/runtime/ui/recap_selector.hpp'), 'utf8');
+    for (const token of ['enableSimulation = 0;', 'onLoad', 'onUnload']) {
+      assert.ok(recapHpp.includes(token), `recap_selector.hpp missing ${token}`);
+    }
+    assert.equal(recapHpp.includes('enableSimulation = 1;'), false);
 
     const dialogueSqf = fs.readFileSync(
       path.join(ROOT_DIR, 'src/runtime/functions/fn_portraitDialogue.sqf'),
@@ -121,8 +149,16 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
       'stopSound',
       'SG2_fnc_renderDialogueLine',
       'SG2_fnc_advanceDialogueLine',
+      'SG2_fnc_setDialogueCeasefire',
+      'isDamageAllowed',
+      'SG2_fnc_onPortraitDialogueLoad',
+      'SG2_fnc_onPortraitDialogueUnload',
+      'SG2_fnc_onPortraitDialogueKeyDown',
+      'SG2_fnc_onPortraitDialogueEachFrame',
+      'diag_tickTime',
+      'sg2_ready_for_observation_finale',
       'SG2_fnc_onObservationFinale',
-      '[] spawn SG2_fnc_onObservationFinale;',
+      '[] call SG2_fnc_onObservationFinale;',
       'SG2_EP_PORTRAIT_GAZE',
       'SG2_EP_DEFAULT_LISTENER_TILES',
       'sg2_visited_hubs',
@@ -132,6 +168,7 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
       assert.ok(dialogueSqf.includes(token), `fn_portraitDialogue.sqf missing ${token}`);
     }
     assert.equal(dialogueSqf.includes('[Continue] Observation Window Cold Open'), false);
+    assert.equal(dialogueSqf.includes('sleep (_dur'), false);
 
     const gateSqf = fs.readFileSync(
       path.join(ROOT_DIR, 'src/runtime/functions/fn_gateTransit.sqf'),
@@ -139,6 +176,8 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
     );
     for (const token of [
       'SG2_fnc_onObservationFinale',
+      'sg2_ready_for_observation_finale',
+      'EachFrame',
       'ctrlSetPosition',
       'ctrlCommit 1.65',
       'WHITE OUT',

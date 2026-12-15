@@ -21,74 +21,100 @@ SG2_fnc_executeGateTransit = {
     true
 };
 
+SG2_fnc_finishObservationFinalePostDialog = {
+    if (!isNull (findDisplay 5200)) then {
+        closeDialog 0;
+    };
+
+    cutText ["", "WHITE OUT", 0.45];
+    uiSleep 0.45;
+    cutText ["", "WHITE IN", 0.35];
+
+    private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
+    private _commitTrigger = _meta getOrDefault ["commitTrigger", "prologue_cold_open"];
+    private _flagsMap = missionNamespace getVariable ["SG2_EP_WORLD_STATE_FLAGS", createHashMap];
+    private _nodeId = missionNamespace getVariable ["sg2_active_dialogue_node_id", ""];
+    private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
+    private _activeNode = _nodes getOrDefault [_nodeId, createHashMap];
+    private _commitsNode = _activeNode getOrDefault ["commitsSeasonDossier", false];
+
+    if ((count _flagsMap > 0 || {_commitsNode}) && {!isNil "SG2_fnc_commitSeasonDossier"}) then {
+        [_commitTrigger] call SG2_fnc_commitSeasonDossier;
+    };
+
+    if (hasInterface && {fileExists "video\intro_s01_sterling.ogv"} && {!isNil "BIS_fnc_playVideo"}) then {
+        private _videoScript = ["video\intro_s01_sterling.ogv"] call BIS_fnc_playVideo;
+        if (!isNil "_videoScript" && {_videoScript isEqualType scriptNull}) then {
+            waitUntil {
+                sleep 0.2;
+                scriptDone _videoScript
+            };
+        };
+    };
+
+    if (!isNil "BIS_fnc_endMission") then {
+        "END1" call BIS_fnc_endMission;
+    };
+    true
+};
+
 SG2_fnc_onObservationFinale = {
+    disableSerialization;
+
+    private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
+    if (count _nodes > 0 && {!(missionNamespace getVariable ["sg2_ready_for_observation_finale", false])}) exitWith {false};
     if (missionNamespace getVariable ["sg2_observation_finale_fired", false]) exitWith {false};
     missionNamespace setVariable ["sg2_observation_finale_fired", true];
 
-    [] spawn {
-        disableSerialization;
-        if (!isNil "SG2_fnc_stopLineAudio") then {
-            [] call SG2_fnc_stopLineAudio;
+    if (!isNil "SG2_fnc_stopLineAudio") then {
+        [] call SG2_fnc_stopLineAudio;
+    };
+    uiNamespace setVariable ["sg2_auto_advance_at", -1];
+
+    private _display = findDisplay 5200;
+    if (!isNull _display) then {
+        {
+            private _ctrl = _display displayCtrl _x;
+            _ctrl ctrlShow false;
+            _ctrl ctrlEnable false;
+        } forEach [5201, 5202, 5203, 5204, 5205, 5206, 5207, 5210, 5211, 5212, 5213, 5214, 5215];
+
+        private _sceneCtrl = _display displayCtrl 5208;
+        if (!isNull _sceneCtrl) then {
+            _sceneCtrl ctrlShow true;
+            (ctrlPosition _sceneCtrl) params ["_x0", "_y0", "_w0", "_h0"];
+            private _scale = 6.0;
+            private _anchorU = 0.5065;
+            private _anchorV = 0.3756;
+            private _newW = _w0 * _scale;
+            private _newH = _h0 * _scale;
+            private _newX = _x0 + (_w0 * _anchorU) - (_newW * _anchorU);
+            private _newY = _y0 + (_h0 * _anchorV) - (_newH * _anchorV);
+            _sceneCtrl ctrlSetPosition [_newX, _newY, _newW, _newH];
+            _sceneCtrl ctrlCommit 1.65;
         };
 
-        private _display = findDisplay 5200;
-        if (!isNull _display) then {
-            {
-                private _ctrl = _display displayCtrl _x;
-                _ctrl ctrlShow false;
-                _ctrl ctrlEnable false;
-            } forEach [5201, 5202, 5203, 5204, 5205, 5206, 5207, 5210, 5211, 5212, 5213, 5214, 5215];
-
-            private _sceneCtrl = _display displayCtrl 5208;
-            if (!isNull _sceneCtrl) then {
-                _sceneCtrl ctrlShow true;
-                (ctrlPosition _sceneCtrl) params ["_x0", "_y0", "_w0", "_h0"];
-                private _scale = 6.0;
-                private _anchorU = 0.5065;
-                private _anchorV = 0.3756;
-                private _newW = _w0 * _scale;
-                private _newH = _h0 * _scale;
-                private _newX = _x0 + (_w0 * _anchorU) - (_newW * _anchorU);
-                private _newY = _y0 + (_h0 * _anchorV) - (_newH * _anchorV);
-                _sceneCtrl ctrlSetPosition [_newX, _newY, _newW, _newH];
-                _sceneCtrl ctrlCommit 1.65;
-            };
-
-            uiSleep 1.20;
-            cutText ["", "WHITE OUT", 0.45];
-            uiSleep 0.45;
-
-            if (!isNull (findDisplay 5200)) then {
-                closeDialog 0;
-            };
-            cutText ["", "WHITE IN", 0.35];
+        missionNamespace setVariable ["sg2_obs_zoom_end_at", diag_tickTime + 1.25];
+        private _oldEh = missionNamespace getVariable ["sg2_obs_finale_eh", -1];
+        if (_oldEh >= 0) then {
+            removeMissionEventHandler ["EachFrame", _oldEh];
         };
-
-        private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
-        private _commitTrigger = _meta getOrDefault ["commitTrigger", "prologue_cold_open"];
-        private _flagsMap = missionNamespace getVariable ["SG2_EP_WORLD_STATE_FLAGS", createHashMap];
-        private _nodeId = missionNamespace getVariable ["sg2_active_dialogue_node_id", ""];
-        private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
-        private _activeNode = _nodes getOrDefault [_nodeId, createHashMap];
-        private _commitsNode = _activeNode getOrDefault ["commitsSeasonDossier", false];
-
-        if ((count _flagsMap > 0 || {_commitsNode}) && {!isNil "SG2_fnc_commitSeasonDossier"}) then {
-            [_commitTrigger] call SG2_fnc_commitSeasonDossier;
-        };
-
-        if (hasInterface && {fileExists "video\intro_s01_sterling.ogv"} && {!isNil "BIS_fnc_playVideo"}) then {
-            private _videoScript = ["video\intro_s01_sterling.ogv"] call BIS_fnc_playVideo;
-            if (!isNil "_videoScript" && {_videoScript isEqualType scriptNull}) then {
-                waitUntil {
-                    sleep 0.2;
-                    scriptDone _videoScript
+        private _ehId = addMissionEventHandler ["EachFrame", {
+            if (isNull (findDisplay 5200) || {diag_tickTime >= (missionNamespace getVariable ["sg2_obs_zoom_end_at", 0])}) then {
+                private _thisEh = missionNamespace getVariable ["sg2_obs_finale_eh", -1];
+                if (_thisEh >= 0) then {
+                    removeMissionEventHandler ["EachFrame", _thisEh];
+                    missionNamespace setVariable ["sg2_obs_finale_eh", -1];
                 };
+                if (!isNull (findDisplay 5200)) then {
+                    closeDialog 0;
+                };
+                [] spawn SG2_fnc_finishObservationFinalePostDialog;
             };
-        };
-
-        if (!isNil "BIS_fnc_endMission") then {
-            "END1" call BIS_fnc_endMission;
-        };
+        }];
+        missionNamespace setVariable ["sg2_obs_finale_eh", _ehId];
+    } else {
+        [] spawn SG2_fnc_finishObservationFinalePostDialog;
     };
 
     true
