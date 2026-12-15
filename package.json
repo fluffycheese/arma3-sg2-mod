@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node src/compiler/build-episodes.ts",
+    "preview:dialogue": "node src/preview/dialogue-preview-server.ts",
     "tts:sync": "node src/tts/synthesize-tts.ts --text-only",
     "assets:sync": "node src/assets/vault.ts sync",
     "assets:push": "node src/assets/vault.ts push",
