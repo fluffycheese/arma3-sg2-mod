@@ -8,8 +8,8 @@ import { validateMissionSqmThinContract } from '../../src/compiler/sqf-codegen.t
 import { ROOT_DIR, addViolation } from './shared.mjs';
 
 export function runGate4(ep00Manifest, ep00WiringContent) {
-  const missionBuildDir = path.join(ROOT_DIR, 'build/missions/ep00.sgc_hub');
-  const missionBuildRel = 'build/missions/ep00.sgc_hub';
+  const missionBuildDir = path.join(ROOT_DIR, 'build/missions/ep00.VR');
+  const missionBuildRel = 'build/missions/ep00.VR';
   const sqmRel = 'src/episodes/ep00/mission.sqm';
   const sqmPath = path.join(ROOT_DIR, sqmRel);
 
@@ -38,14 +38,14 @@ export function runGate4(ep00Manifest, ep00WiringContent) {
         'Gate 4',
         'Mission Build Map Copy',
         `${missionBuildRel}/mission.sqm`,
-        'Missing mission.sqm copy in build/missions/ep00.sgc_hub/; run "npm run build"',
+        'Missing mission.sqm copy in build/missions/ep00.VR/; run "npm run build"',
       );
     } else if (!fs.readFileSync(sqmPath).equals(fs.readFileSync(builtSqmPath))) {
       addViolation(
         'Gate 4',
         'Mission Build Map Parity',
         `${missionBuildRel}/mission.sqm`,
-        'build/missions/ep00.sgc_hub/mission.sqm differs from src/episodes/ep00/mission.sqm; run "npm run build"',
+        'build/missions/ep00.VR/mission.sqm differs from src/episodes/ep00/mission.sqm; run "npm run build"',
       );
     }
   }

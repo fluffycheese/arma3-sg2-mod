@@ -11,6 +11,7 @@
     "assets:push": "node src/assets/vault.ts push",
     "sgc:build-master": "node scripts/build-sgc-hub-master.mjs",
     "sgc:sync-from-eden": "node scripts/export-sgc-hub-prefab.mjs",
+    "ep00:build-sqm": "node scripts/build-ep00-mission.mjs",
     "sg2:build-squad": "node scripts/build-sg2-combat-squad.mjs",
     "audit:gates": "node scripts/audit-gates.mjs",
     "hooks:install": "git config core.hooksPath .githooks",

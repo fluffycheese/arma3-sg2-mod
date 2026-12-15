@@ -37,14 +37,19 @@ import {
 } from './sqf-codegen.ts';
 
 export const EPISODE_BUILD_TARGETS: Record<string, { mapSuffix: string }> = {
-  ep00: { mapSuffix: 'sgc_hub' },
+  ep00: { mapSuffix: 'VR' },
 };
+
+const DEFAULT_ARMA_DOCS_DIR =
+  '/mnt/data/games/steamapps/compatdata/107410/pfx/drive_c/users/steamuser/Documents/Arma 3';
 
 export interface BuildEpisodeOptions {
   rootDir?: string;
   storyRepoDir?: string;
   vaultDir?: string;
   textOnly?: boolean;
+  syncArmaDocs?: boolean;
+  armaDocsDir?: string;
 }
 
 export interface BuildEpisodeSummary {
@@ -59,6 +64,7 @@ export interface BuildEpisodeSummary {
   portraitsFromVault: number;
   portraitsStubbed: number;
   missionSqmCopied: boolean;
+  syncedToArmaDocs: boolean;
   lineCount: number;
 }
 
@@ -378,7 +384,7 @@ export async function buildEpisode(
   const ffmpegBin = resolveFfmpegBinary();
 
   const manifest = loadEpisodeManifest(episodeId, options.storyRepoDir);
-  const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'sgc_hub' };
+  const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'VR' };
   const missionDirName = `${manifest.episodeId}.${target.mapSuffix}`;
   const missionBuildDir = path.join(rootDir, 'build', 'missions', missionDirName);
 
@@ -585,6 +591,26 @@ export async function buildEpisode(
     missionSqmCopied = true;
   }
 
+  let syncedToArmaDocs = false;
+  if (options.syncArmaDocs) {
+    const legacyBuildDir = path.join(rootDir, 'build', 'missions', `${manifest.episodeId}.sgc_hub`);
+    if (legacyBuildDir !== missionBuildDir && fs.existsSync(legacyBuildDir)) {
+      fs.rmSync(legacyBuildDir, { recursive: true, force: true });
+    }
+    const armaDocsDir = options.armaDocsDir ?? DEFAULT_ARMA_DOCS_DIR;
+    const docsMissionsParent = path.join(armaDocsDir, 'missions');
+    if (fs.existsSync(docsMissionsParent)) {
+      const legacyDocsTarget = path.join(docsMissionsParent, `${manifest.episodeId}.sgc_hub`);
+      const docsTarget = path.join(docsMissionsParent, missionDirName);
+      if (legacyDocsTarget !== docsTarget && fs.existsSync(legacyDocsTarget)) {
+        fs.rmSync(legacyDocsTarget, { recursive: true, force: true });
+      }
+      fs.rmSync(docsTarget, { recursive: true, force: true });
+      fs.cpSync(missionBuildDir, docsTarget, { recursive: true });
+      syncedToArmaDocs = true;
+    }
+  }
+
   return {
     episodeId: manifest.episodeId,
     missionBuildDir,
@@ -597,6 +623,7 @@ export async function buildEpisode(
     portraitsFromVault,
     portraitsStubbed,
     missionSqmCopied,
+    syncedToArmaDocs,
     lineCount: ttsResult.totalLines || collectManifestLines(manifest).length,
   };
 }
@@ -608,13 +635,14 @@ const isMainEntry =
 if (isMainEntry) {
   (async () => {
     const epArg = process.argv[2] && !process.argv[2].startsWith('-') ? process.argv[2] : 'ep00';
-    const summary = await buildEpisode(epArg, { textOnly: true });
+    const summary = await buildEpisode(epArg, { textOnly: true, syncArmaDocs: true });
     console.log(
       `[build] Built ${summary.episodeId} -> ${path.relative(process.cwd(), summary.missionBuildDir)} ` +
         `(${summary.generatedFiles.length} generated, ${summary.runtimeFilesCopied.length} runtime, ` +
         `${summary.portraitsCopied.length} portraits [${summary.portraitsFromVault} vault, ${summary.portraitsStubbed} stubbed], ` +
         `${summary.compositesCopied.length} composites, ${summary.scenePlatesCopied.length} scenes, ` +
-        `${summary.videoFilesCopied.length} video, ${summary.lineCount} TTS assets, mission.sqm=${summary.missionSqmCopied})`,
+        `${summary.videoFilesCopied.length} video, ${summary.lineCount} TTS assets, mission.sqm=${summary.missionSqmCopied}, ` +
+        `docsSync=${summary.syncedToArmaDocs})`,
     );
   })().catch((err) => {
     const message = err instanceof Error ? err.message : String(err);

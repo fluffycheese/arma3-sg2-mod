@@ -20,6 +20,7 @@ import {
   type EpisodeManifest,
   type VoiceProfileSpec,
 } from './manifest-loader.ts';
+import { SGC_STORY_CREW, resolveEpisodeSgcCrew } from './sgc-hub-roster.ts';
 
 export interface CompileEpisodeOptions {
   cacheDir?: string;
@@ -334,8 +335,56 @@ function generateRecapSelectorSqf(manifest: EpisodeManifest): string {
   ].join('\n');
 }
 
+function generateSgcCrewTasksSqf(manifest: EpisodeManifest): string {
+  const epId = manifest.episodeId;
+  const crew = resolveEpisodeSgcCrew(epId);
+  const taskMap: Record<string, unknown[]> = {};
+  for (const member of crew) {
+    const isPatrol = Boolean(member.waypoints && member.waypoints.length >= 2);
+    taskMap[member.id] = [
+      member.role,
+      member.taskAnim,
+      member.face ?? '',
+      isPatrol,
+      member.inventory.uniform,
+      member.inventory.goggles ?? '',
+      member.displayName ?? '',
+      member.firstName ?? '',
+      member.lastName ?? '',
+      member.rank ?? '',
+    ];
+  }
+
+  return [
+    `// Generated SGC Hub crew task table for ${epId} (${manifest.title})`,
+    '// Cattle, Not Pets: Do not edit manually; regenerate via "npm run build".',
+    '',
+    `SG2_SGC_CREW_TASKS = ${toSqfValue(taskMap, 0)};`,
+    '',
+  ].join('\n');
+}
+
 function generateDescriptionExt(manifest: EpisodeManifest): string {
   const epId = manifest.episodeId;
+  const identityClasses = SGC_STORY_CREW.map((member) => {
+    const idSuffix = member.id.replace(/^(?:sg2_|npc_)/, '');
+    const className = `sg2_id_${idSuffix}`;
+    const displayName = member.displayName ?? member.description;
+    const face = member.face ?? 'Default';
+    const glasses = member.inventory.goggles ?? 'None';
+    const speaker = member.gender === 'female' ? 'NoVoice' : 'Male01ENG';
+    return [
+      `    class ${className}`,
+      '    {',
+      `        name = ${escapeSqfString(displayName)};`,
+      `        face = ${escapeSqfString(face)};`,
+      `        glasses = ${escapeSqfString(glasses)};`,
+      `        speaker = ${escapeSqfString(speaker)};`,
+      '        pitch = 1.0;',
+      '    };',
+    ].join('\n');
+  });
+
   return [
     `// Generated mission description.ext for ${epId} (${manifest.title})`,
     '// Cattle, Not Pets: Do not edit manually; regenerate via "npm run build".',
@@ -356,6 +405,11 @@ function generateDescriptionExt(manifest: EpisodeManifest): string {
     'respawnDelay = 5;',
     'disabledAI = 0;',
     'enableDebugConsole = 1;',
+    '',
+    'class CfgIdentities',
+    '{',
+    ...identityClasses,
+    '};',
     '',
     '#include "ui\\portrait_dialogue.hpp"',
     '#include "ui\\recap_selector.hpp"',
@@ -378,9 +432,11 @@ function generateInitSqf(manifest: EpisodeManifest): string {
     'call compile preprocessFileLineNumbers "functions\\fn_gateTransit.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_sgcHub.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_combatFeel.sqf";',
+    'call compile preprocessFileLineNumbers "functions\\fn_sgcAmbientCrew.sqf";',
     '',
     `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_dialogue_graph.sqf`)};`,
     `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_recap_selector.sqf`)};`,
+    `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_sgc_crew_tasks.sqf`)};`,
     '',
     '[] call SG2_fnc_initStagedState;',
     '[] call SG2_fnc_initCombatFeel;',
@@ -415,6 +471,7 @@ export function compileEpisodeToFiles(
     [`generated/${epId}_dialogue_graph.sqf`]: generateDialogueGraphSqf(manifest, cacheDir),
     [`generated/${epId}_cfg_sounds.hpp`]: generateCfgSoundsHpp(manifest),
     [`generated/${epId}_recap_selector.sqf`]: generateRecapSelectorSqf(manifest),
+    [`generated/${epId}_sgc_crew_tasks.sqf`]: generateSgcCrewTasksSqf(manifest),
   };
 }
 

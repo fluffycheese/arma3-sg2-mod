@@ -35,8 +35,8 @@ const FORBIDDEN_SRC_BINARY_EXTS = new Set([
 ]);
 
 export function runGate3(ep00Manifest) {
-  const missionBuildDir = path.join(ROOT_DIR, 'build/missions/ep00.sgc_hub');
-  const missionBuildRel = 'build/missions/ep00.sgc_hub';
+  const missionBuildDir = path.join(ROOT_DIR, 'build/missions/ep00.VR');
+  const missionBuildRel = 'build/missions/ep00.VR';
 
   if (ep00Manifest) {
     if (!fs.existsSync(missionBuildDir)) {
@@ -132,7 +132,7 @@ export function runGate3(ep00Manifest) {
         }
       }
 
-      // Verify 512x512 baseline JPEG portraits & composite tiles + 1024x576 scene plates in build/missions/ep00.sgc_hub/portraits/
+      // Verify 512x512 baseline JPEG portraits & composite tiles + 1024x576 scene plates in build/missions/ep00.VR/portraits/
       const requiredPortraits = collectRequiredPortraitIds(ep00Manifest);
       for (const portraitId of requiredPortraits) {
         const jpgRel = `${missionBuildRel}/portraits/${portraitId}.jpg`;
@@ -263,7 +263,7 @@ export function runGate3(ep00Manifest) {
         );
       }
 
-      // Verify bracket/quote balance across src/runtime and build/missions/ep00.sgc_hub
+      // Verify bracket/quote balance across src/runtime and build/missions/ep00.VR
       const syntaxFiles = [
         ...walkFiles(path.join(ROOT_DIR, 'src/runtime')),
         ...walkFiles(missionBuildDir),

@@ -52,7 +52,7 @@ if (isMainEntry) {
       `[preview] Vault sync (${manifest.episodeId}): ${vaultSummary.localHits}/${vaultSummary.totalAssets} local`,
     );
 
-    const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'sgc_hub' };
+    const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'VR' };
     const missionBuildDir = path.join(
       rootDir,
       'build',

@@ -5,8 +5,7 @@
 import type { SgcCrewMemberSpec } from './types.ts';
 import {
   FRAISER_EXCLUSIVE_FACE,
-  STANDARD_P07_LOADOUT,
-  milInv,
+  STANDARD_P90_LOADOUT,
   sciInv,
 } from './constants.ts';
 
@@ -32,7 +31,6 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     inventory: {
       uniform: 'SGA_SGC_BLUE',
       goggles: 'TRYK_headset_glasses',
-      handgun: STANDARD_P07_LOADOUT,
     },
   },
   {
@@ -54,7 +52,6 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     face: 'WhiteHead_19',
     inventory: {
       uniform: 'SGA_SGC_BLUE',
-      handgun: STANDARD_P07_LOADOUT,
     },
   },
   {
@@ -113,11 +110,13 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     side: 'West',
     unitClass: 'B_engineer_F',
     isPlayable: true,
-    hhdPos: [41.8, 5.01, 96.5],
-    yawDeg: 0,
+    hhdPos: [41.5, 5.01, 89.5],
+    yawDeg: 330,
     taskAnim: 'STAND_U1',
     face: 'Kerry_A_F',
-    inventory: milInv('SGA_SGC_BLUE', { vest: true, armed: false }),
+    inventory: {
+      uniform: 'SGA_SGC_BLUE',
+    },
   },
   {
     id: 'sg2_boone',
@@ -135,11 +134,12 @@ export const SGC_STORY_CREW: readonly SgcCrewMemberSpec[] = [
     isPlayable: true,
     hhdPos: [43.2, 5.01, 96.5],
     yawDeg: 0,
-    taskAnim: 'STAND_U2',
+    taskAnim: 'STAND_IA',
     face: 'WhiteHead_17',
     inventory: {
-      ...milInv('SGA_SG1_Uniform', { vest: true, armed: false }),
+      uniform: 'SGA_SGC_BLUE',
       goggles: 'TRYK_Beard_Gr2',
+      primaryWeapon: STANDARD_P90_LOADOUT,
     },
   },
 ];

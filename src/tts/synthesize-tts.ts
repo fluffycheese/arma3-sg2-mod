@@ -74,7 +74,7 @@ export interface SyncTtsResult {
 
 const DEFAULT_MISSION_ROOT = path.resolve(process.cwd(), 'build/missions');
 const EPISODE_MAP_SUFFIX: Record<string, string> = {
-  ep00: 'sgc_hub',
+  ep00: 'VR',
 };
 
 function oggCrc32(data: Buffer): number {
@@ -454,7 +454,7 @@ if (isMainEntry) {
   (async () => {
     const { episode, textOnly, vaultDir } = parseCliArgs(process.argv.slice(2));
     const manifest = loadEpisodeManifest(episode);
-    const mapSuffix = EPISODE_MAP_SUFFIX[manifest.episodeId] ?? 'sgc_hub';
+    const mapSuffix = EPISODE_MAP_SUFFIX[manifest.episodeId] ?? 'VR';
     const missionBuildDir = path.join(DEFAULT_MISSION_ROOT, `${manifest.episodeId}.${mapSuffix}`);
 
     const result = await syncEpisodeTtsAssets(manifest, missionBuildDir, { textOnly, vaultDir });

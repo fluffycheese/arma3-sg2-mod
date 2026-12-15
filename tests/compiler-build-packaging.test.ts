@@ -9,12 +9,17 @@ import {
   resolveVaultPath,
 } from '../src/assets/vault.ts';
 import { buildEpisode } from '../src/compiler/build-episodes.ts';
+import { collectRequiredPortraitIds } from '../src/compiler/gaze-layout.ts';
 import {
   createPortraitStubJpeg512,
   inspectJpegMarkers,
   validateBaselineJpeg512,
 } from '../src/compiler/jpeg-validator.ts';
-import { type EpisodeManifest } from '../src/compiler/manifest-loader.ts';
+import {
+  collectManifestLines,
+  loadEpisodeManifest,
+  type EpisodeManifest,
+} from '../src/compiler/manifest-loader.ts';
 import {
   ROOT_DIR,
   STORY_REPO_DIR,
@@ -100,6 +105,10 @@ describe('512x512 Baseline JPEG portraits and buildEpisode packaging', () => {
         recursive: true,
       });
 
+      const manifest = loadEpisodeManifest('ep00', STORY_REPO_DIR);
+      const expectedLineCount = collectManifestLines(manifest).length;
+      const requiredPortraits = collectRequiredPortraitIds(manifest);
+
       const summary = await buildEpisode('ep00', {
         rootDir: tmpRoot,
         storyRepoDir: STORY_REPO_DIR,
@@ -107,12 +116,15 @@ describe('512x512 Baseline JPEG portraits and buildEpisode packaging', () => {
       });
 
       assert.equal(summary.episodeId, 'ep00');
+      assert.equal(summary.missionBuildDir.endsWith('ep00.VR'), true);
       assert.equal(summary.missionSqmCopied, true);
-      assert.equal(summary.lineCount, 58);
+      assert.equal(summary.lineCount, expectedLineCount);
+      assert.ok(expectedLineCount >= 58);
       assert.ok(summary.runtimeFilesCopied.includes('functions/fn_sgcHub.sqf'));
-      assert.equal(summary.portraitsCopied.length, 7);
+      assert.equal(summary.portraitsCopied.length, requiredPortraits.length);
+      assert.ok(requiredPortraits.length >= 7);
       assert.equal(summary.portraitsFromVault, 0);
-      assert.equal(summary.portraitsStubbed, 7);
+      assert.equal(summary.portraitsStubbed, requiredPortraits.length);
       assert.ok(summary.compositesCopied.length > 0);
       assert.ok(
         summary.scenePlatesCopied.includes('portraits/scene_backdrop_scene_sgc_observation_finale.jpg'),
@@ -163,13 +175,14 @@ describe('buildEpisode 3-tier portrait priority', () => {
         'utf8',
       );
 
+      const expectedPortraitCount = collectRequiredPortraitIds(unpinnedEp00).length;
       const stubSummary = await buildEpisode('ep00', {
         rootDir: tmpRoot,
         storyRepoDir: storyUnpinnedDir,
         textOnly: true,
       });
       assert.equal(stubSummary.portraitsFromVault, 0);
-      assert.equal(stubSummary.portraitsStubbed, 7);
+      assert.equal(stubSummary.portraitsStubbed, expectedPortraitCount);
 
       // Tier 2 local draft override for portrait_mercer
       const vaultPortraitsDir = path.join(tmpRoot, '.sg2-vault', 'portraits');
@@ -183,7 +196,7 @@ describe('buildEpisode 3-tier portrait priority', () => {
         textOnly: true,
       });
       assert.equal(draftSummary.portraitsFromVault, 1);
-      assert.equal(draftSummary.portraitsStubbed, 6);
+      assert.equal(draftSummary.portraitsStubbed, expectedPortraitCount - 1);
       assert.deepEqual(
         fs.readFileSync(path.join(draftSummary.missionBuildDir, 'portraits', 'portrait_mercer.jpg')),
         customDraft,
