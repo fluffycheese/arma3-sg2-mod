@@ -4,6 +4,8 @@
  */
 
 import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { AudioEffect } from '../compiler/manifest-loader.ts';
 
 export const AUDIO_EFFECT_FFMPEG_FILTERS: Record<AudioEffect, string | null> = {
@@ -18,6 +20,102 @@ export const AUDIO_EFFECT_FFMPEG_FILTERS: Record<AudioEffect, string | null> = {
 const OGG_MAGIC = Buffer.from('OggS', 'ascii');
 const VORBIS_IDENT = Buffer.from([0x01, 0x76, 0x6f, 0x72, 0x62, 0x69, 0x73]); // "\x01vorbis"
 const OPUS_HEAD = Buffer.from('OpusHead', 'ascii');
+const STUB_MARKER = Buffer.from('SG2TTS0', 'ascii');
+
+function isExecutableFile(filePath: string): boolean {
+  try {
+    const stat = fs.statSync(filePath);
+    if (!stat.isFile()) return false;
+    fs.accessSync(filePath, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolves the ffmpeg executable cleanly across explicit overrides, FFMPEG_PATH, PATH,
+ * and NixOS /nix/store/*-ffmpeg-*-bin/bin/ffmpeg profiles.
+ */
+export function resolveFfmpegBinary(explicitPath?: string): string {
+  if (explicitPath !== undefined && explicitPath.length > 0) {
+    return explicitPath;
+  }
+
+  const envPath = process.env.FFMPEG_PATH?.trim();
+  if (envPath) {
+    return envPath;
+  }
+
+  const pathEntries = (process.env.PATH ?? '').split(path.delimiter).filter(Boolean);
+  for (const dir of pathEntries) {
+    const candidate = path.join(dir, 'ffmpeg');
+    if (isExecutableFile(candidate)) {
+      return 'ffmpeg';
+    }
+  }
+
+  try {
+    if (fs.existsSync('/nix/store')) {
+      const nixDirs = fs
+        .readdirSync('/nix/store')
+        .filter((name) => /-ffmpeg-.*-bin$/.test(name))
+        .sort((a, b) => b.localeCompare(a));
+      for (const dirName of nixDirs) {
+        const candidate = path.join('/nix/store', dirName, 'bin', 'ffmpeg');
+        if (isExecutableFile(candidate)) {
+          return candidate;
+        }
+      }
+    }
+  } catch {
+    // Fall through to default 'ffmpeg'.
+  }
+
+  return 'ffmpeg';
+}
+
+/**
+ * Pure-Node Ogg Vorbis duration probe in seconds (rounded to 2 decimal places).
+ * Returns 0 for SG2TTS0 --text-only stubs or buffers missing valid Vorbis/OggS headers.
+ */
+export function probeOggDurationSec(buf: Buffer): number {
+  if (!Buffer.isBuffer(buf) || buf.length < 27) {
+    return 0;
+  }
+  if (!buf.subarray(0, 4).equals(OGG_MAGIC)) {
+    return 0;
+  }
+  if (buf.includes(STUB_MARKER) || buf.subarray(0, Math.min(buf.length, 256)).includes(OPUS_HEAD)) {
+    return 0;
+  }
+
+  const identIdx = buf.indexOf(VORBIS_IDENT);
+  if (identIdx === -1 || identIdx + 16 > buf.length) {
+    return 0;
+  }
+  const sampleRate = buf.readUInt32LE(identIdx + 12);
+  if (!Number.isFinite(sampleRate) || sampleRate <= 0) {
+    return 0;
+  }
+
+  let searchFrom = buf.length - 27;
+  while (searchFrom >= 0) {
+    const pageOffset = buf.lastIndexOf(OGG_MAGIC, searchFrom);
+    if (pageOffset === -1) {
+      break;
+    }
+    if (pageOffset + 27 <= buf.length && buf[pageOffset + 4] === 0) {
+      const granule = buf.readBigInt64LE(pageOffset + 6);
+      if (granule > 0n) {
+        return Math.round((Number(granule) / sampleRate) * 100) / 100;
+      }
+    }
+    searchFrom = pageOffset - 1;
+  }
+
+  return 0;
+}
 
 /**
  * Verifies that buffer begins with an Ogg container header (OggS) containing a Vorbis
@@ -62,7 +160,7 @@ export function transcodeToOggVorbis(
   audioEffect: AudioEffect = 'none',
   options?: { ffmpegPath?: string },
 ): Buffer {
-  const ffmpegPath = options?.ffmpegPath ?? 'ffmpeg';
+  const ffmpegPath = resolveFfmpegBinary(options?.ffmpegPath);
   const args = buildFfmpegVorbisArgs(audioEffect);
 
   const result = spawnSync(ffmpegPath, args, {
