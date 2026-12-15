@@ -12,7 +12,8 @@
 1. **Files You Own (Stage 2a Scope)**:
    - `src/assets/` (Cloudflare R2 **Media Asset Vault** 3-tier sync/push CLI & deterministic 512x512 baseline JPEG portrait stubs)
    - `src/compiler/` (TypeScript compiler consuming `../arma3-sg2-story/dist/episodes/epXX-manifest.json`)
-   - `src/runtime/` (2D **Portrait Dialogue** GUI `.hpp` + SQF, **Recap Selector** `.hpp` + SQF, **Season Dossier** commit helpers, **Engagement Posture** & **Yielded State** handlers)
+   - `src/preview/` (Standalone browser **Portrait Dialogue** Dual-Pane `IDD 5200` simulator via `npm run preview:dialogue`)
+   - `src/runtime/` (Dual-Pane 2D **Portrait Dialogue** GUI `.hpp` + SQF, **Recap Selector** `.hpp` + SQF, **Season Dossier** commit helpers, **Engagement Posture** & **Yielded State** handlers)
    - `src/tts/` (SHA-256 content-addressed OpenAI TTS `.ogg` synthesizer & `--text-only` stub generator)
    - `scripts/audit-gates.mjs`, `tests/`, `package.json`, and `example.env`
 2. **Files You Must NOT Touch**:
@@ -26,11 +27,12 @@
 
 1. **Cattle, Not Pets (`build/missions/epXX.<map>/`)**:
    - Compile upstream `epXX-manifest.json` cleanly into disposable `build/missions/epXX.<map>/` outputs: `description.ext`, `ui/sg2_dialogue.hpp`, `ui/sg2_recap.hpp`, `functions/epXX/*.sqf`, `sound/epXX/*.ogg` (or `--text-only` manifest), and `CfgSounds` definitions.
-2. **2D Portrait Dialogue & Recap Selector IDDs**:
-   - Implement **Portrait Dialogue** on `IDD 5200` (`IDC 5201` portrait `.paa`, `IDC 5202` speaker header, `IDC 5203` dialogue body, `IDC 5204` specialist telemetry bar, `IDC 5210..5215` choice buttons) and **Recap Selector** on `IDD 5300`.
-3. **Staged Episode State & Commit Rule (`ADR-0003`)**:
-   - Stage flags transiently in `missionNamespace` (`sg2_staged_<flagId>`) during mission play.
-   - Commit to `profileNamespace` **Season Dossier** (`sg2_dossier_season1` + `saveProfileNamespace`) strictly via `SG2_fnc_commitSeasonDossier` at **Episode Debrief** (`ep01..ep10`) or outbound **Gate Transit** (`ep00`, `trig_gate_transit_abydos`).
+2. **Gaze-Aware Dual-Pane `IDD 5200` & `IDD 5300` Contracts (`ADR-0001`, `ADR-0011`)**:
+   - Implement **Portrait Dialogue** on Dual-Pane `IDD 5200`: `IDC 5201` Left `1:1` Portrait, `IDC 5205` Right `1:1` Portrait, `IDC 5206`/`IDC 5207` gaze dimmers, `IDC 5208` `16:9` Scene Plate (`backdropId` + `backdropFlip`), `IDC 5202` speaker header, `IDC 5203` active single-line subtitle, `IDC 5204` specialist telemetry bar, and `IDC 5210..5215` choice/continue buttons; implement **Recap Selector** on `IDD 5300` (`ep02+`).
+   - Step multi-line nodes sequentially via `playSoundUI` auto-advance + `stopSound` cut-off on skip, keep `inquiry_hub` return loops quiet, and handle `prologue_cold_open` `.ogv` transition (`video\intro_s01_sterling.ogv`) via `SG2_fnc_onObservationFinale`.
+3. **Staged Episode State & Commit Rule (`ADR-0003`, `ADR-0011`)**:
+   - Stage flags transiently in `missionNamespace` (`sg2_staged_<flagId>`) during off-world missions (`ep01..ep10`); `ep00` emits `0` flags (`worldStateFlags: {}`) and closes on `prologue_cold_open`.
+   - Commit to `profileNamespace` **Season Dossier** (`sg2_dossier_season1` + `saveProfileNamespace`) strictly via `SG2_fnc_commitSeasonDossier` at **Episode Debrief** (`ep01..ep10`).
 4. **Specialist Interjections, Brute-Force Fallbacks & Alternate-POV (`ADR-0007`)**:
    - Honor `protagonistUnitId` (default `sg2_mercer`) and generalized `SpecialistId` (any unit declared in `spatialEntities.units`) for **Guest Detachment** Episodes.
    - Evaluate `requiresConsciousNearby` at runtime using Arma consciousness (`lifeState` != `"INCAPACITATED"` / `alive`) and squad proximity; disable/hide gated buttons when unavailable while always exposing the **Brute-Force Fallback** option.
