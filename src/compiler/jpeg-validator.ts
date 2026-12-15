@@ -176,11 +176,15 @@ function buildDhtSegment(
 }
 
 /**
- * Generates a deterministic, spec-compliant, decodable 512x512 baseline (SOF0 0xFFC0,
- * 8-bit YCbCr 4:4:4) JPEG stub with a muted tactical color derived from portraitId.
+ * Generates a deterministic, spec-compliant, decodable baseline (SOF0 0xFFC0, 8-bit YCbCr 4:4:4)
+ * JPEG stub with dimensions divisible by 8 and muted tactical color derived from seed.
  */
-export function createPortraitStubJpeg512(portraitId: string): Buffer {
-  const digest = createHash('sha256').update(portraitId, 'utf8').digest();
+export function createBaselineStubJpeg(seed: string, width: number, height: number): Buffer {
+  if (width <= 0 || height <= 0 || width % 8 !== 0 || height % 8 !== 0) {
+    throw new Error(`JPEG stub dimensions must be positive multiples of 8 (got ${width}x${height})`);
+  }
+
+  const digest = createHash('sha256').update(seed, 'utf8').digest();
   // Muted tactical YCbCr color (even steps align directly with uniform Q=16 DC quantization)
   const y = 64 + (digest[0] % 40) * 2;
   const cb = 112 + (digest[1] % 17) * 2;
@@ -216,8 +220,8 @@ export function createPortraitStubJpeg512(portraitId: string): Buffer {
   const sof0 = Buffer.from([
     0xff, 0xc0, 0x00, 0x11,
     0x08, // 8-bit sample precision
-    0x02, 0x00, // height = 512
-    0x02, 0x00, // width = 512
+    (height >> 8) & 0xff, height & 0xff,
+    (width >> 8) & 0xff, width & 0xff,
     0x03, // 3 components (Y, Cb, Cr)
     0x01, 0x11, 0x00, // Y: 1x1 sampling, quant table 0
     0x02, 0x11, 0x01, // Cb: 1x1 sampling, quant table 1
@@ -238,13 +242,13 @@ export function createPortraitStubJpeg512(portraitId: string): Buffer {
     0x00, 0x3f, 0x00, // Ss=0, Se=63, Ah|Al=0
   ]);
 
+  const totalMcus = (width / 8) * (height / 8);
   const writer = new JpegBitWriter();
-  // 512x512 at 4:4:4 (8x8 MCUs) = 64 x 64 = 4096 MCUs
   encodeMcuBlock(writer, dcY, DC_LUM_ENCODE, AC_LUM_ENCODE);
   encodeMcuBlock(writer, dcCb, DC_CHR_ENCODE, AC_CHR_ENCODE);
   encodeMcuBlock(writer, dcCr, DC_CHR_ENCODE, AC_CHR_ENCODE);
 
-  for (let mcu = 1; mcu < 4096; mcu += 1) {
+  for (let mcu = 1; mcu < totalMcus; mcu += 1) {
     encodeMcuBlock(writer, 0, DC_LUM_ENCODE, AC_LUM_ENCODE);
     encodeMcuBlock(writer, 0, DC_CHR_ENCODE, AC_CHR_ENCODE);
     encodeMcuBlock(writer, 0, DC_CHR_ENCODE, AC_CHR_ENCODE);
@@ -269,10 +273,30 @@ export function createPortraitStubJpeg512(portraitId: string): Buffer {
 }
 
 /**
- * Inspects JPEG marker segments to verify SOI (0xFFD8FF), SOF0 baseline (0xFFC0) at 512x512,
- * and absence of progressive SOF2 (0xFFC2).
+ * Generates a deterministic, spec-compliant, decodable 512x512 baseline (SOF0 0xFFC0,
+ * 8-bit YCbCr 4:4:4) JPEG stub with a muted tactical color derived from portraitId.
  */
-export function inspectJpegMarkers(buffer: Buffer, fileLabel = 'portrait.jpg'): JpegValidationResult {
+export function createPortraitStubJpeg512(portraitId: string): Buffer {
+  return createBaselineStubJpeg(portraitId, 512, 512);
+}
+
+/**
+ * Generates a deterministic 1024x576 baseline (SOF0) JPEG stub for widescreen scene plates.
+ */
+export function createSceneStubJpeg1024x576(backdropId: string): Buffer {
+  return createBaselineStubJpeg(backdropId, 1024, 576);
+}
+
+/**
+ * Inspects JPEG marker segments to verify SOI (0xFFD8FF), SOF0 baseline (0xFFC0) at expected
+ * dimensions (default 512x512), and absence of progressive SOF2 (0xFFC2).
+ */
+export function inspectJpegMarkers(
+  buffer: Buffer,
+  fileLabel = 'portrait.jpg',
+  expectedWidth = 512,
+  expectedHeight = 512,
+): JpegValidationResult {
   const errors: string[] = [];
   let width: number | null = null;
   let height: number | null = null;
@@ -340,8 +364,10 @@ export function inspectJpegMarkers(buffer: Buffer, fileLabel = 'portrait.jpg'): 
   if (hasSof2) {
     errors.push(`${fileLabel}: progressive SOF2 marker (0xFFC2) is unsupported by Arma 3 RscPicture`);
   }
-  if (width !== 512 || height !== 512) {
-    errors.push(`${fileLabel}: expected 512x512 dimensions, got ${String(width)}x${String(height)}`);
+  if (width !== expectedWidth || height !== expectedHeight) {
+    errors.push(
+      `${fileLabel}: expected ${expectedWidth}x${expectedHeight} dimensions, got ${String(width)}x${String(height)}`,
+    );
   }
 
   return {
@@ -355,8 +381,20 @@ export function inspectJpegMarkers(buffer: Buffer, fileLabel = 'portrait.jpg'): 
 }
 
 /**
+ * Returns validation error strings if buffer is not a baseline (SOF0) JPEG with expected dimensions.
+ */
+export function validateBaselineJpegDimensions(
+  buffer: Buffer,
+  expectedWidth: number,
+  expectedHeight: number,
+  fileLabel = 'image.jpg',
+): string[] {
+  return inspectJpegMarkers(buffer, fileLabel, expectedWidth, expectedHeight).errors;
+}
+
+/**
  * Returns validation error strings if buffer is not a 512x512 baseline (SOF0) JPEG.
  */
 export function validateBaselineJpeg512(buffer: Buffer, fileLabel = 'portrait.jpg'): string[] {
-  return inspectJpegMarkers(buffer, fileLabel).errors;
+  return inspectJpegMarkers(buffer, fileLabel, 512, 512).errors;
 }
