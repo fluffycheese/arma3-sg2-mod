@@ -101,3 +101,18 @@ This document captures deferred feature ideas, core mod polish items, and archit
 - **Target Slice**: Dual-Pane `IDD 5200` Visual Polish (`ep01+`)
 - **Context & Design**:
   - Dual-Pane `IDD 5200` (`IDC 5201` Left / `IDC 5205` Right) already keeps active conversation pairs side-by-side with `IDC 5206`/`IDC 5207` gaze dimmers. Once upstream `B-007` ships an un-mirrored right-facing `portrait_mercer_right` cutout in `assetLock`, wire it into the right-hand pane so **Mercer** faces his conversation partner eye-to-eye during 1-on-1 scenes without horizontally flipping asymmetrical uniform insignia.
+
+## 6. Agent Context Efficiency (Code Breakout)
+
+### `B-010` · Split Oversized Modules for Targeted Agent Reads
+- **Status**: Deferred (Next Engineering Slice)
+- **Target Slice**: Tooling and engine refactor (no behavior change; `npm run check` must stay green)
+- **Context & Design**:
+  - Agents pay for every line they read. Split the largest files so a worker opens only the module it needs, one logical commit per split:
+    - `src/preview/dialogue-preview-server.ts`: HTTP routes, inline HTML/CSS/JS assets, audio endpoints (`sg2-compiler`).
+    - `scripts/build-sgc-hub-master.mjs`: roster data, placement math, SQM emitter (`sg2-mission-sqm`).
+    - `src/compiler/sgc-hub-roster.ts`: data tables vs validation logic (`sg2-compiler`).
+    - `scripts/audit-gates.mjs`: one module per gate under `scripts/gates/` (`sg2-compiler`).
+    - `src/compiler/manifest-loader.ts`: schema/types vs validation (`sg2-compiler`).
+    - `tests/vault-and-voice.test.ts`, `tests/compiler.test.ts`: one test file per module.
+  - Thin wiring specs: move numeric contracts still restated in `docs/episodes/ep00-wiring.md` (IDC tables, counts) to pointers at the owning module, per `sg2-docs-sync` section 3.
