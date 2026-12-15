@@ -48,12 +48,16 @@ _Avoid_: Ragdoll, dead state, prisoner script
 A conversation interaction presenting a static 2D character portrait alongside branching player dialogue options and NPC responses.
 _Avoid_: Cutscene, talking head, radio chat
 
+**Field Banter**:
+A non-blocking, trigger- or condition-driven voiced squad exchange that plays during real-time movement or combat without halting player control or opening a choice menu.
+_Avoid_: Walk-and-talk script, ambient bark, radio cutscene
+
 **Dialogue Graph**:
-The declarative, statically validated tree of Portrait Dialogue nodes, player choices, Specialist Interjections, Brute-Force Fallbacks, and World State Flag mutations authored for an Episode.
+The declarative, statically validated tree of Portrait Dialogue nodes, player choices, optional lore inquiry hubs, Specialist Interjections, Brute-Force Fallbacks, and World State Flag mutations authored for an Episode.
 _Avoid_: Raw SQF script, conversation file, stringtable
 
 **Voice Profile**:
-The persistent, provider-agnostic vocal identity, accent, cadence, likeness-safe actor design prompt, and optional audio effect tags assigned to a character for automated voice line synthesis across Portrait Dialogues.
+The persistent, provider-agnostic vocal identity, accent, cadence, likeness-safe actor design prompt, and optional audio effect tags assigned to a character for automated voice line synthesis across Portrait Dialogues and Field Banter.
 _Avoid_: Audio preset, TTS prompt, sound config
 
 **Specialist Interjection**:
@@ -89,7 +93,7 @@ The persistent cross-episode record storing all committed World State Flags, SGC
 _Avoid_: Save file, profile state, global DB
 
 **Episode Debrief**:
-The concluding interaction in the SGC Hub after SG-2 completes return Gate Transit from an off-world mission, where mission outcomes are reviewed and staged Episode choices are permanently committed to the Season Dossier (whereas the SGC-only Prologue commits its staged choices upon outbound Gate Transit).
+The concluding interaction in the SGC Hub after SG-2 completes return Gate Transit from an off-world mission, where mission outcomes are reviewed and staged Episode choices are permanently committed to the Season Dossier (whereas the SGC-only Prologue serves as a consequence-free character and lore introduction prior to Episode 1 deployment).
 _Avoid_: Level end screen, mission summary, victory trigger
 
 **Recap Selector**:
@@ -125,7 +129,7 @@ A temporary mission squad led by an alternate playable protagonist (capped at on
 _Avoid_: B-team, cameo squad, temp party
 
 **Media Asset Vault**:
-The external shared store holding approved character design references, portraits, Episode backdrops, and pre-recorded voice acting addressed by content hash so repositories remain pure text and code.
+The external shared store holding approved character design references, portraits, Episode backdrops, pre-recorded voice acting, musical score tracks, and compiled title or cinematic video sequences addressed by content hash so repositories remain pure text and code.
 _Avoid_: Repo binaries, asset folder, media dump
 
 **Visual Profile**:
@@ -135,3 +139,11 @@ _Avoid_: Art prompt, character sheet, image preset
 **Culture Visual Guide**:
 A reusable visual specification in `docs/ART-BIBLE.md` defining uniform cuts, faction armor, textiles, weapons, insignia, and lighting palettes for a canon or original off-world culture so worlds and recurring characters remain visually cohesive across Seasons.
 _Avoid_: Mood board, faction style note, camo list
+
+**Score Cue**:
+A provider-agnostic musical specification in `docs/MUSIC-BIBLE.md` defining orchestration, leitmotif mix, tempo, key, pacing timeline, and loopability (`one_shot` or `loopable`) for a Season theme, Episode underscore, or Arma 3 Engagement Posture music track.
+_Avoid_: BGM, song prompt, MP3 loop
+
+**Culture Music Guide**:
+A reusable musical specification in `docs/MUSIC-BIBLE.md` defining acoustic instrumentation, harmonic modes, rhythmic pulse, and mix guardrails for a canon or original faction or world so themes and Episode scores remain sonically cohesive across Seasons.
+_Avoid_: Genre tag, soundtrack note, vibe prompt
