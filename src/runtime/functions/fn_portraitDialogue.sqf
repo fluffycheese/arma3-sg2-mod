@@ -1,5 +1,6 @@
-// Stargate SG-2: 2D Portrait Dialogue Controller (IDD 5200)
-// Evaluates Specialist Interjections, Brute-Force Fallbacks, squad attachment, and CfgSounds lines.
+// Stargate SG-2: Gaze-Aware Dual-Pane 2D Portrait Dialogue Controller (IDD 5200)
+// Evaluates Specialist Interjections, Brute-Force Fallbacks, Dual-Pane gaze slotting,
+// sequential playSoundUI/stopSound stepping, quiet inquiry_hub loops, and zone handoffs.
 
 SG2_fnc_checkSpecialistConsciousNearby = {
     params [["_unitIds", [], [[], ""]]];
@@ -74,14 +75,27 @@ SG2_fnc_evalChoicePredicates = {
     [true, ""]
 };
 
+SG2_fnc_stopLineAudio = {
+    private _handle = missionNamespace getVariable ["sg2_active_sound_handle", -1];
+    if (!isNil "_handle" && {_handle isEqualType 0} && {_handle >= 0}) then {
+        stopSound _handle;
+    };
+    missionNamespace setVariable ["sg2_active_sound_handle", -1];
+    true
+};
+
 SG2_fnc_playLineAudio = {
     params [
         ["_lineId", "", [""]],
         ["_speakerObj", objNull, [objNull]]
     ];
+    [] call SG2_fnc_stopLineAudio;
     if (_lineId == "") exitWith {false};
 
-    playSound _lineId;
+    private _handle = playSoundUI _lineId;
+    if (!isNil "_handle" && {_handle isEqualType 0}) then {
+        missionNamespace setVariable ["sg2_active_sound_handle", _handle];
+    };
     missionNamespace setVariable ["sg2_last_played_line_id", _lineId];
     true
 };
@@ -90,9 +104,9 @@ SG2_fnc_buildTelemetrySummary = {
     private _specialists = missionNamespace getVariable [
         "SG2_EP_SQUAD_ROSTER",
         [
+            ["Boone", "sg2_boone"],
             ["Sterling", "sg2_sterling"],
-            ["Hale", "sg2_hale"],
-            ["Boone", "sg2_boone"]
+            ["Hale", "sg2_hale"]
         ]
     ];
     private _parts = [];
@@ -125,79 +139,194 @@ SG2_fnc_buildTelemetrySummary = {
     format ["SG-2 TELEMETRY: %1", _parts joinString "  |  "]
 };
 
-SG2_fnc_openDialogueNode = {
-    params [["_nodeId", "", [""]]];
+SG2_fnc_renderDialogueLine = {
+    params [
+        ["_lineIndex", 0, [0]],
+        ["_suppressAudio", false, [true]]
+    ];
     disableSerialization;
-
-    private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
-    if !(_nodeId in _nodes) exitWith {
-        diag_log format ["[SG2] Unknown dialogue node: %1", _nodeId];
-        false
-    };
-
-    private _node = _nodes get _nodeId;
-    missionNamespace setVariable ["sg2_active_dialogue_node_id", _nodeId];
-
-    private _nodeZoneId = _node getOrDefault ["zoneId", ""];
-    private _nodeTriggerId = _node getOrDefault ["triggerId", ""];
-    private _nodeIsTerminal = _node getOrDefault ["isTerminal", false];
-    if (!_nodeIsTerminal && {_nodeZoneId != ""} && {_nodeTriggerId != "trig_gate_transit_abydos"}) then {
-        missionNamespace setVariable [format ["sg2_last_node_%1", _nodeZoneId], _nodeId];
-    };
-
-    private _posture = _node getOrDefault ["engagementPosture", ""];
-    if (_posture != "") then {
-        [_node getOrDefault ["zoneId", ""], _posture] call SG2_fnc_setZonePosture;
-    };
-
-    if (isNull (findDisplay 5200)) then {
-        createDialog "SG2_PortraitDialogue";
-    };
 
     private _display = findDisplay 5200;
     if (isNull _display) exitWith {false};
 
+    private _nodeId = missionNamespace getVariable ["sg2_active_dialogue_node_id", ""];
+    private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
+    if !(_nodeId in _nodes) exitWith {false};
+
+    private _node = _nodes get _nodeId;
+    private _lines = _node getOrDefault ["lines", []];
+    private _lineCount = count _lines;
+    if (_lineCount == 0) exitWith {false};
+
+    if (_lineIndex < 0) then {_lineIndex = 0;};
+    if (_lineIndex >= _lineCount) then {_lineIndex = _lineCount - 1;};
+
+    private _lineToken = (missionNamespace getVariable ["sg2_dialogue_line_token", 0]) + 1;
+    missionNamespace setVariable ["sg2_dialogue_line_token", _lineToken];
+    uiNamespace setVariable ["sg2_active_line_index", _lineIndex];
+
+    private _line = _lines select _lineIndex;
     private _voiceProfiles = missionNamespace getVariable ["SG2_EP_VOICE_PROFILES", createHashMap];
     private _speakerId = _node getOrDefault ["speaker", ""];
     private _vp = _voiceProfiles getOrDefault [_speakerId, createHashMap];
     private _speakerTitle = _vp getOrDefault ["characterName", _speakerId];
     private _portraitId = _node getOrDefault ["portraitId", "portrait_mercer"];
 
-    (_display displayCtrl 5201) ctrlSetText format ["portraits\%1.jpg", _portraitId];
-    (_display displayCtrl 5202) ctrlSetText format ["%1  [%2]", _speakerTitle, _speakerId];
+    private _lineId = _line getOrDefault ["id", ""];
+    private _lineSpeaker = _line getOrDefault ["speakerName", _speakerTitle];
+    private _lineVoiceProfile = _line getOrDefault ["voiceProfile", _speakerId];
+    private _lineText = _line getOrDefault ["text", ""];
+    private _durationSec = _line getOrDefault ["durationSec", 0];
+    private _compositeTexId = _line getOrDefault ["compositeTexId", _portraitId];
+    private _isScenePlate = _line getOrDefault ["isScenePlate", false];
 
-    private _lines = _node getOrDefault ["lines", []];
-    private _bodyParagraphs = [];
-    {
-        private _lineSpeaker = _x getOrDefault ["speakerName", _speakerTitle];
-        private _lineText = _x getOrDefault ["text", ""];
-        private _lineId = _x getOrDefault ["id", ""];
-        _bodyParagraphs pushBack format [
-            "<t color='#8ce8a5'>%1:</t> <t color='#e8fff0'>%2</t>",
-            _lineSpeaker,
-            _lineText
-        ];
-        if (_forEachIndex == 0 && {_lineId != ""}) then {
-            [_lineId, player] call SG2_fnc_playLineAudio;
+    if (_isScenePlate) then {
+        (_display displayCtrl 5201) ctrlShow false;
+        (_display displayCtrl 5205) ctrlShow false;
+        (_display displayCtrl 5206) ctrlShow false;
+        (_display displayCtrl 5207) ctrlShow false;
+        (_display displayCtrl 5208) ctrlSetText format ["portraits\%1.jpg", _compositeTexId];
+        (_display displayCtrl 5208) ctrlShow true;
+    } else {
+        (_display displayCtrl 5208) ctrlShow false;
+
+        private _gazeMap = missionNamespace getVariable ["SG2_EP_PORTRAIT_GAZE", createHashMap];
+        private _gaze = _gazeMap getOrDefault [_portraitId, "left"];
+        private _preferredSide = if (_gaze == "right") then {"left"} else {"right"};
+
+        private _leftChar = missionNamespace getVariable ["sg2_active_left_char", ""];
+        private _rightChar = missionNamespace getVariable ["sg2_active_right_char", ""];
+        private _activeSide = _preferredSide;
+
+        if (_leftChar == _portraitId) then {
+            _activeSide = "left";
+        } else {
+            if (_rightChar == _portraitId) then {
+                _activeSide = "right";
+            } else {
+                if (_preferredSide == "left" && {_leftChar == ""}) then {
+                    _activeSide = "left";
+                } else {
+                    if (_preferredSide == "right" && {_rightChar == ""}) then {
+                        _activeSide = "right";
+                    } else {
+                        if (_preferredSide == "right" && {_leftChar == ""}) then {
+                            _activeSide = "left";
+                        } else {
+                            if (_preferredSide == "left" && {_rightChar == ""}) then {
+                                _activeSide = "right";
+                            } else {
+                                _activeSide = _preferredSide;
+                            };
+                        };
+                    };
+                };
+            };
         };
-    } forEach _lines;
 
-    (_display displayCtrl 5203) ctrlSetStructuredText parseText (_bodyParagraphs joinString "<br/><br/>");
+        if (_activeSide == "left") then {
+            missionNamespace setVariable ["sg2_active_left_char", _portraitId];
+            missionNamespace setVariable ["sg2_active_left_tile", _compositeTexId];
+        } else {
+            missionNamespace setVariable ["sg2_active_right_char", _portraitId];
+            missionNamespace setVariable ["sg2_active_right_tile", _compositeTexId];
+        };
+
+        private _leftTile = missionNamespace getVariable ["sg2_active_left_tile", ""];
+        private _rightTile = missionNamespace getVariable ["sg2_active_right_tile", ""];
+
+        if (_leftTile != "") then {
+            (_display displayCtrl 5201) ctrlSetText format ["portraits\%1.jpg", _leftTile];
+            (_display displayCtrl 5201) ctrlShow true;
+            (_display displayCtrl 5206) ctrlShow (_activeSide != "left");
+        } else {
+            (_display displayCtrl 5201) ctrlShow false;
+            (_display displayCtrl 5206) ctrlShow false;
+        };
+
+        if (_rightTile != "") then {
+            (_display displayCtrl 5205) ctrlSetText format ["portraits\%1.jpg", _rightTile];
+            (_display displayCtrl 5205) ctrlShow true;
+            (_display displayCtrl 5207) ctrlShow (_activeSide != "right");
+        } else {
+            (_display displayCtrl 5205) ctrlShow false;
+            (_display displayCtrl 5207) ctrlShow false;
+        };
+    };
+
+    (_display displayCtrl 5202) ctrlSetText format [
+        "%1  [%2]  (%3/%4)",
+        _lineSpeaker,
+        _lineVoiceProfile,
+        _lineIndex + 1,
+        _lineCount
+    ];
+    (_display displayCtrl 5203) ctrlSetStructuredText parseText format [
+        "<t color='#8ce8a5'>%1:</t> <t color='#e8fff0'>%2</t>",
+        _lineSpeaker,
+        _lineText
+    ];
     (_display displayCtrl 5204) ctrlSetStructuredText parseText ([] call SG2_fnc_buildTelemetrySummary);
+
+    if (!_suppressAudio && {_lineId != ""}) then {
+        [_lineId, player] call SG2_fnc_playLineAudio;
+    } else {
+        [] call SG2_fnc_stopLineAudio;
+    };
+
+    private _isLastLine = (_lineIndex >= (_lineCount - 1));
+    if (!_isLastLine) then {
+        uiNamespace setVariable ["sg2_awaiting_line_continue", true];
+        private _continueBtn = _display displayCtrl 5210;
+        _continueBtn ctrlSetText "[Continue]";
+        _continueBtn ctrlShow true;
+        _continueBtn ctrlEnable true;
+
+        for "_i" from 1 to 5 do {
+            private _ctrl = _display displayCtrl (5210 + _i);
+            _ctrl ctrlShow false;
+            _ctrl ctrlEnable false;
+        };
+
+        if (!_suppressAudio && {_durationSec > 0}) then {
+            [_nodeId, _lineIndex, _lineToken, _durationSec] spawn {
+                params ["_expectedNodeId", "_expectedLineIdx", "_expectedToken", "_dur"];
+                sleep (_dur + 0.30);
+                if (
+                    !isNull (findDisplay 5200) &&
+                    {(missionNamespace getVariable ["sg2_active_dialogue_node_id", ""]) == _expectedNodeId} &&
+                    {(uiNamespace getVariable ["sg2_active_line_index", -1]) == _expectedLineIdx} &&
+                    {(missionNamespace getVariable ["sg2_dialogue_line_token", -1]) == _expectedToken}
+                ) then {
+                    [] call SG2_fnc_advanceDialogueLine;
+                };
+            };
+        };
+        exitWith {true};
+    };
+
+    uiNamespace setVariable ["sg2_awaiting_line_continue", false];
 
     private _choices = _node getOrDefault ["choices", []];
     private _isTerminal = _node getOrDefault ["isTerminal", false];
     private _commitsDossier = _node getOrDefault ["commitsSeasonDossier", false];
+    private _nodeKind = _node getOrDefault ["kind", "narrative"];
+    private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
+    private _commitTrigger = _meta getOrDefault ["commitTrigger", "episode_debrief"];
 
     if (_isTerminal) then {
         if (_commitsDossier) then {
-            private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
-            [_meta getOrDefault ["commitTrigger", "episode_debrief"]] call SG2_fnc_commitSeasonDossier;
+            [_commitTrigger] call SG2_fnc_commitSeasonDossier;
+        };
+        private _terminalLabel = if (_commitTrigger == "prologue_cold_open") then {
+            "[Continue] Observation Window Cold Open"
+        } else {
+            "[Continue] Close Comm Overlay"
         };
         _choices = [
             createHashMapFromArray [
                 ["id", "sg2_close_terminal"],
-                ["label", "[Continue] Close Comm Overlay"],
+                ["label", _terminalLabel],
                 ["nextNodeId", ""],
                 ["fallback", true]
             ]
@@ -205,13 +334,18 @@ SG2_fnc_openDialogueNode = {
     };
 
     uiNamespace setVariable ["sg2_active_choices", _choices];
+    private _visitedChoices = missionNamespace getVariable ["sg2_visited_choices", []];
 
     for "_i" from 0 to 5 do {
         private _ctrl = _display displayCtrl (5210 + _i);
         if (_i < count _choices) then {
             private _choice = _choices select _i;
             ([_choice] call SG2_fnc_evalChoicePredicates) params ["_enabled", "_reason"];
+            private _choiceId = _choice getOrDefault ["id", ""];
             private _label = _choice getOrDefault ["label", "Continue"];
+            if (_nodeKind == "inquiry_hub" && {_choiceId in _visitedChoices}) then {
+                _label = format ["[Reviewed] %1", _label];
+            };
             if (!_enabled && {_reason != ""}) then {
                 _label = format ["%1 (%2)", _label, _reason];
             };
@@ -227,9 +361,114 @@ SG2_fnc_openDialogueNode = {
     true
 };
 
+SG2_fnc_advanceDialogueLine = {
+    disableSerialization;
+    private _nodeId = missionNamespace getVariable ["sg2_active_dialogue_node_id", ""];
+    private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
+    if !(_nodeId in _nodes) exitWith {false};
+
+    private _node = _nodes get _nodeId;
+    private _lines = _node getOrDefault ["lines", []];
+    private _currentIndex = uiNamespace getVariable ["sg2_active_line_index", 0];
+    private _nextIndex = _currentIndex + 1;
+
+    [] call SG2_fnc_stopLineAudio;
+
+    if (_nextIndex < count _lines) then {
+        [_nextIndex, false] call SG2_fnc_renderDialogueLine
+    } else {
+        [(count _lines) - 1, true] call SG2_fnc_renderDialogueLine
+    }
+};
+
+SG2_fnc_openDialogueNode = {
+    params [["_nodeId", "", [""]]];
+    disableSerialization;
+
+    private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
+    if !(_nodeId in _nodes) exitWith {
+        diag_log format ["[SG2] Unknown dialogue node: %1", _nodeId];
+        false
+    };
+
+    [] call SG2_fnc_stopLineAudio;
+
+    private _node = _nodes get _nodeId;
+    private _prevZoneId = missionNamespace getVariable ["sg2_active_pane_zone_id", ""];
+    private _nodeZoneId = _node getOrDefault ["zoneId", ""];
+    private _nodeTriggerId = _node getOrDefault ["triggerId", ""];
+    private _nodeIsTerminal = _node getOrDefault ["isTerminal", false];
+    private _nodeKind = _node getOrDefault ["kind", "narrative"];
+    private _nodePortraitId = _node getOrDefault ["portraitId", "portrait_mercer"];
+
+    missionNamespace setVariable ["sg2_active_dialogue_node_id", _nodeId];
+    if (!_nodeIsTerminal && {_nodeZoneId != ""} && {_nodeTriggerId != "trig_gate_transit_abydos"}) then {
+        missionNamespace setVariable [format ["sg2_last_node_%1", _nodeZoneId], _nodeId];
+    };
+
+    private _posture = _node getOrDefault ["engagementPosture", ""];
+    if (_posture != "") then {
+        [_nodeZoneId, _posture] call SG2_fnc_setZonePosture;
+    };
+
+    // Reset and seed Dual-Pane partner state on zone transitions so the silent listener pane populates immediately.
+    if (_nodeZoneId != _prevZoneId) then {
+        missionNamespace setVariable ["sg2_active_pane_zone_id", _nodeZoneId];
+        missionNamespace setVariable ["sg2_active_left_char", ""];
+        missionNamespace setVariable ["sg2_active_left_tile", ""];
+        missionNamespace setVariable ["sg2_active_right_char", ""];
+        missionNamespace setVariable ["sg2_active_right_tile", ""];
+
+        private _defaultTiles = missionNamespace getVariable ["SG2_EP_DEFAULT_LISTENER_TILES", createHashMap];
+        if (_nodeZoneId in _defaultTiles) then {
+            (_defaultTiles get _nodeZoneId) params ["_defPortraitId", "_defBgId", "_defFlip", "_defCompTex"];
+            if (_defPortraitId != "" && {_defPortraitId != _nodePortraitId}) then {
+                private _gazeMap = missionNamespace getVariable ["SG2_EP_PORTRAIT_GAZE", createHashMap];
+                private _defGaze = _gazeMap getOrDefault [_defPortraitId, "left"];
+                if (_defGaze == "right") then {
+                    missionNamespace setVariable ["sg2_active_left_char", _defPortraitId];
+                    missionNamespace setVariable ["sg2_active_left_tile", _defCompTex];
+                } else {
+                    missionNamespace setVariable ["sg2_active_right_char", _defPortraitId];
+                    missionNamespace setVariable ["sg2_active_right_tile", _defCompTex];
+                };
+            };
+        };
+    };
+
+    if (isNull (findDisplay 5200)) then {
+        createDialog "SG2_PortraitDialogue";
+    };
+
+    private _display = findDisplay 5200;
+    if (isNull _display) exitWith {false};
+
+    private _visitedHubs = missionNamespace getVariable ["sg2_visited_hubs", []];
+    private _isQuietHubReturn = (_nodeKind == "inquiry_hub" && {_nodeId in _visitedHubs});
+    if (_nodeKind == "inquiry_hub" && {!_isQuietHubReturn}) then {
+        _visitedHubs pushBack _nodeId;
+        missionNamespace setVariable ["sg2_visited_hubs", _visitedHubs];
+    };
+
+    private _lines = _node getOrDefault ["lines", []];
+    if (_isQuietHubReturn) then {
+        [(count _lines) - 1, true] call SG2_fnc_renderDialogueLine
+    } else {
+        [0, false] call SG2_fnc_renderDialogueLine
+    }
+};
+
 SG2_fnc_selectDialogueChoice = {
     params [["_choiceIndex", 0, [0]]];
     disableSerialization;
+
+    if (uiNamespace getVariable ["sg2_awaiting_line_continue", false]) exitWith {
+        if (_choiceIndex == 0) then {
+            [] call SG2_fnc_advanceDialogueLine
+        } else {
+            false
+        }
+    };
 
     private _choices = uiNamespace getVariable ["sg2_active_choices", []];
     if (_choiceIndex < 0 || {_choiceIndex >= count _choices}) exitWith {false};
@@ -237,6 +476,8 @@ SG2_fnc_selectDialogueChoice = {
     private _choice = _choices select _choiceIndex;
     ([_choice] call SG2_fnc_evalChoicePredicates) params ["_enabled"];
     if (!_enabled) exitWith {false};
+
+    [] call SG2_fnc_stopLineAudio;
 
     private _setFlags = _choice getOrDefault ["setFlags", createHashMap];
     {
@@ -249,26 +490,40 @@ SG2_fnc_selectDialogueChoice = {
     };
 
     private _currentNodeId = missionNamespace getVariable ["sg2_active_dialogue_node_id", ""];
+    private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
+    private _currentNode = _nodes getOrDefault [_currentNodeId, createHashMap];
+    private _currentKind = _currentNode getOrDefault ["kind", ""];
+
+    if (_currentKind == "inquiry_hub") then {
+        private _choiceId = _choice getOrDefault ["id", ""];
+        private _visitedChoices = missionNamespace getVariable ["sg2_visited_choices", []];
+        if (_choiceId != "" && {!(_choiceId in _visitedChoices)}) then {
+            _visitedChoices pushBack _choiceId;
+            missionNamespace setVariable ["sg2_visited_choices", _visitedChoices];
+        };
+    };
+
     private _nextNodeId = _choice getOrDefault ["nextNodeId", ""];
     if (_nextNodeId == "") exitWith {
         if (!isNull (findDisplay 5200)) then {
             closeDialog 0;
         };
+        private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
+        if ((_meta getOrDefault ["commitTrigger", ""]) == "prologue_cold_open" && {!isNil "SG2_fnc_onObservationFinale"}) then {
+            [] call SG2_fnc_onObservationFinale;
+        };
         true
     };
 
-    private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
-    private _currentNode = _nodes getOrDefault [_currentNodeId, createHashMap];
     private _nextNode = _nodes getOrDefault [_nextNodeId, createHashMap];
     private _currentZone = _currentNode getOrDefault ["zoneId", ""];
     private _currentTrigger = _currentNode getOrDefault ["triggerId", ""];
     private _nextZone = _nextNode getOrDefault ["zoneId", ""];
     private _nextTrigger = _nextNode getOrDefault ["triggerId", ""];
 
-    // Zone-Boundary Walk Mode (ep00 SGC Hub): transition across rooms on foot.
-    if (_currentZone == "zone_sgc_briefing" && {_nextZone != ""} && {_nextZone != "zone_sgc_briefing"}) exitWith {
-        missionNamespace setVariable ["sg2_briefing_done", true];
-        ["sg2_sterling"] call SG2_fnc_attachSquadmates;
+    // Generalized Cross-Zone Walk Mode: closing 2D Portrait Dialogue when crossing room boundaries.
+    if (_nextZone != "" && {_currentZone != ""} && {_nextZone != _currentZone}) exitWith {
+        missionNamespace setVariable [format ["sg2_done_%1", _currentZone], true];
         if (!isNil "SG2_fnc_setSgcObjectiveWaypoint") then {
             [_nextZone, _nextNodeId] call SG2_fnc_setSgcObjectiveWaypoint;
         };
@@ -276,33 +531,12 @@ SG2_fnc_selectDialogueChoice = {
             closeDialog 0;
         };
         private _destLabel = switch (_nextZone) do {
+            case "zone_sgc_armory": {"the SGC Armory (East Wing)"};
+            case "zone_sgc_controlroom": {"the SGC Control Room"};
+            case "zone_sgc_malpbay": {"the MALP Maintenance Bay across the 3D Gate Room floor"};
             case "zone_sgc_infirmary": {"the SGC Infirmary (West Wing)"};
-            case "zone_sgc_armory": {"the SGC Armory (East Wing)"};
-            case "zone_sgc_gateroom": {"the Gate Room Ramp (South Wing)"};
-            default {_nextZone};
-        };
-        if (hasInterface) then {
-            hintSilent format ["Dr. Sterling joined SG-2. Walk through the SGC corridor to %1.", _destLabel];
-        };
-        true
-    };
-
-    if (_currentZone in ["zone_sgc_infirmary", "zone_sgc_armory"] && {_nextZone != ""} && {_nextZone != _currentZone}) exitWith {
-        if (_currentZone == "zone_sgc_infirmary") then {
-            missionNamespace setVariable ["sg2_infirmary_done", true];
-        };
-        if (_currentZone == "zone_sgc_armory") then {
-            missionNamespace setVariable ["sg2_armory_done", true];
-        };
-        if (!isNil "SG2_fnc_setSgcObjectiveWaypoint") then {
-            [_nextZone, _nextNodeId] call SG2_fnc_setSgcObjectiveWaypoint;
-        };
-        if (!isNull (findDisplay 5200)) then {
-            closeDialog 0;
-        };
-        private _destLabel = switch (_nextZone) do {
-            case "zone_sgc_armory": {"the SGC Armory (East Wing)"};
-            case "zone_sgc_gateroom": {"the Gate Room Ramp (South Wing)"};
+            case "zone_sgc_briefing": {"the SGC Briefing Room"};
+            case "zone_sgc_elevator": {"the Level 28 Elevator landing"};
             default {_nextZone};
         };
         if (hasInterface) then {
