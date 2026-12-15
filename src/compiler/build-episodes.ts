@@ -1,9 +1,10 @@
 /**
  * Episode Build Pipeline: Compiles upstream epXX-manifest.json into disposable build/missions/epXX.<map>/
- * artifacts, copies SQF/HPP runtime files and Thin Spatial Maps, resolves portraits via 3-tier vault/stub
- * lookup, and syncs TTS audio in --text-only mode.
+ * artifacts, copies SQF/HPP runtime files and Thin Spatial Maps, resolves portraits & pre-composited
+ * 1:1 / 16:9 plates via 3-tier vault/cache/stub lookup, transcodes cold-open video, and syncs TTS audio.
  */
 
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,6 +13,18 @@ import {
   computeSha256,
   resolveVaultPath,
 } from '../assets/vault.ts';
+import { resolveFfmpegBinary } from '../tts/audio-transcode.ts';
+import { syncEpisodeTtsAssets } from '../tts/synthesize-tts.ts';
+import {
+  collectEpisodeTileSpecs,
+  collectRequiredPortraitIds,
+} from './gaze-layout.ts';
+import {
+  createPortraitStubJpeg512,
+  createSceneStubJpeg1024x576,
+  validateBaselineJpeg512,
+  validateBaselineJpegDimensions,
+} from './jpeg-validator.ts';
 import {
   collectManifestLines,
   loadEpisodeManifest,
@@ -22,25 +35,10 @@ import {
   compileEpisodeToFiles,
   validateSqfBracketBalance,
 } from './sqf-codegen.ts';
-import {
-  createPortraitStubJpeg512,
-  validateBaselineJpeg512,
-} from './jpeg-validator.ts';
-import { syncEpisodeTtsAssets } from '../tts/synthesize-tts.ts';
 
 export const EPISODE_BUILD_TARGETS: Record<string, { mapSuffix: string }> = {
   ep00: { mapSuffix: 'sgc_hub' },
 };
-
-const CANONICAL_EP00_PORTRAITS: readonly string[] = [
-  'portrait_mercer',
-  'portrait_sterling',
-  'portrait_hale',
-  'portrait_boone',
-  'portrait_talia',
-  'portrait_hammond',
-  'portrait_fraiser',
-];
 
 export interface BuildEpisodeOptions {
   rootDir?: string;
@@ -55,6 +53,9 @@ export interface BuildEpisodeSummary {
   generatedFiles: string[];
   runtimeFilesCopied: string[];
   portraitsCopied: string[];
+  compositesCopied: string[];
+  scenePlatesCopied: string[];
+  videoFilesCopied: string[];
   portraitsFromVault: number;
   portraitsStubbed: number;
   missionSqmCopied: boolean;
@@ -88,58 +89,276 @@ function cleanDirContents(dirPath: string): void {
   fs.mkdirSync(dirPath, { recursive: true });
 }
 
-function collectRequiredPortraitIds(manifest: EpisodeManifest): string[] {
-  const portraitIds = new Set<string>();
-
-  for (const node of Object.values(manifest.dialogueGraph.nodes)) {
-    if (node.portraitId) {
-      portraitIds.add(node.portraitId);
-    }
-  }
-
-  if (manifest.episodeId === 'ep00') {
-    for (const canonicalId of CANONICAL_EP00_PORTRAITS) {
-      portraitIds.add(canonicalId);
-    }
-  }
-
-  for (const [assetKey, entry] of Object.entries(manifest.assetLock ?? {})) {
-    if (entry.kind !== 'portrait') continue;
-    if (assetKey.startsWith('portrait_')) {
-      portraitIds.add(assetKey);
-    } else if (entry.r2Key.endsWith('.jpg') || entry.r2Key.endsWith('.jpeg')) {
-      portraitIds.add(path.posix.basename(entry.r2Key, path.posix.extname(entry.r2Key)));
-    } else {
-      portraitIds.add(assetKey);
-    }
-  }
-
-  return [...portraitIds].sort();
-}
-
-function findPinnedPortraitEntry(
+function findPinnedAssetEntry(
   manifest: EpisodeManifest,
-  portraitId: string,
+  assetId: string,
+  expectedKind: 'portrait' | 'backdrop' | 'video_clip',
 ): AssetLockEntry | null {
   const lock = manifest.assetLock;
   if (!lock) return null;
 
-  const direct = lock[portraitId];
-  if (direct && direct.kind === 'portrait') {
+  const direct = lock[assetId];
+  if (direct && direct.kind === expectedKind) {
     return direct;
   }
 
-  const exactFile = `${portraitId}.jpg`;
-  const suffixFile = `/${portraitId}.jpg`;
-  for (const key of Object.keys(lock).sort()) {
-    const entry = lock[key];
-    if (entry.kind !== 'portrait') continue;
-    if (entry.r2Key === exactFile || entry.r2Key.endsWith(suffixFile)) {
-      return entry;
+  if (expectedKind === 'portrait') {
+    const exactJpg = `${assetId}.jpg`;
+    const suffixJpg = `/${assetId}.jpg`;
+    const exactPng = `${assetId}.png`;
+    const suffixPng = `/${assetId}.png`;
+    for (const key of Object.keys(lock).sort()) {
+      const entry = lock[key];
+      if (entry.kind !== 'portrait') continue;
+      if (
+        entry.r2Key === exactJpg ||
+        entry.r2Key.endsWith(suffixJpg) ||
+        entry.r2Key === exactPng ||
+        entry.r2Key.endsWith(suffixPng)
+      ) {
+        return entry;
+      }
     }
   }
 
   return null;
+}
+
+function resolveVerifiedVaultAsset(
+  vaultDir: string,
+  manifest: EpisodeManifest,
+  assetId: string,
+  expectedKind: 'portrait' | 'backdrop' | 'video_clip',
+): { filePath: string; buf: Buffer; sha256: string } | null {
+  const pinnedEntry = findPinnedAssetEntry(manifest, assetId, expectedKind);
+  if (pinnedEntry) {
+    const pinnedVaultPath = resolveVaultPath(vaultDir, pinnedEntry.r2Key);
+    if (fs.existsSync(pinnedVaultPath) && fs.statSync(pinnedVaultPath).isFile()) {
+      const buf = fs.readFileSync(pinnedVaultPath);
+      const actualSha = computeSha256(buf);
+      if (actualSha !== pinnedEntry.sha256) {
+        throw new Error(
+          `Pinned ${expectedKind} "${assetId}" at "${pinnedVaultPath}" failed SHA-256 verification: ` +
+            `expected ${pinnedEntry.sha256}, got ${actualSha}`,
+        );
+      }
+      return { filePath: pinnedVaultPath, buf, sha256: actualSha };
+    }
+  }
+
+  if (expectedKind === 'portrait') {
+    for (const ext of ['.jpg', '.png']) {
+      const draftPath = resolveVaultPath(vaultDir, `portraits/${assetId}${ext}`);
+      if (fs.existsSync(draftPath) && fs.statSync(draftPath).isFile()) {
+        const buf = fs.readFileSync(draftPath);
+        return { filePath: draftPath, buf, sha256: computeSha256(buf) };
+      }
+    }
+  }
+
+  return null;
+}
+
+function runFfmpegToBuffer(ffmpegBin: string, args: string[]): Buffer | null {
+  const result = spawnSync(ffmpegBin, args, { maxBuffer: 32 * 1024 * 1024 });
+  if (result.error) {
+    const errCode = (result.error as NodeJS.ErrnoException).code;
+    if (errCode === 'ENOENT') {
+      return null;
+    }
+    throw new Error(`Failed executing ffmpeg (${ffmpegBin}): ${result.error.message}`);
+  }
+  if (result.status !== 0) {
+    const stderr = result.stderr ? result.stderr.toString('utf8').trim() : '';
+    throw new Error(
+      `ffmpeg exited with status ${String(result.status)}${stderr ? `: ${stderr}` : ''}`,
+    );
+  }
+  const out = Buffer.isBuffer(result.stdout) ? result.stdout : Buffer.from(result.stdout ?? '');
+  return out.length > 0 ? out : null;
+}
+
+function convertPortraitPngOverDarkBg(
+  ffmpegBin: string,
+  portraitPath: string,
+  cachePath: string,
+): Buffer | null {
+  if (fs.existsSync(cachePath) && fs.statSync(cachePath).isFile()) {
+    const cached = fs.readFileSync(cachePath);
+    if (validateBaselineJpeg512(cached, cachePath).length === 0) {
+      return cached;
+    }
+  }
+
+  const out = runFfmpegToBuffer(ffmpegBin, [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=0x0e171f:s=512x512:d=1',
+    '-i',
+    portraitPath,
+    '-filter_complex',
+    '[1:v]scale=512:512:flags=lanczos[fg];[0:v][fg]overlay=0:0:shortest=1',
+    '-frames:v',
+    '1',
+    '-q:v',
+    '3',
+    '-pix_fmt',
+    'yuvj420p',
+    '-f',
+    'image2pipe',
+    '-vcodec',
+    'mjpeg',
+    'pipe:1',
+  ]);
+  if (!out) return null;
+
+  fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+  fs.writeFileSync(cachePath, out);
+  return out;
+}
+
+function buildCompositeTileJpeg512(
+  ffmpegBin: string,
+  backdropPath: string,
+  portraitPath: string,
+  backdropFlip: boolean,
+  cachePath: string,
+): Buffer | null {
+  if (fs.existsSync(cachePath) && fs.statSync(cachePath).isFile()) {
+    const cached = fs.readFileSync(cachePath);
+    if (validateBaselineJpeg512(cached, cachePath).length === 0) {
+      return cached;
+    }
+  }
+
+  const filter = backdropFlip
+    ? '[0:v]hflip[bg];[bg][1:v]overlay=0:0,scale=512:512'
+    : '[0:v][1:v]overlay=0:0,scale=512:512';
+
+  const out = runFfmpegToBuffer(ffmpegBin, [
+    '-v',
+    'error',
+    '-i',
+    backdropPath,
+    '-i',
+    portraitPath,
+    '-filter_complex',
+    filter,
+    '-frames:v',
+    '1',
+    '-q:v',
+    '3',
+    '-pix_fmt',
+    'yuvj420p',
+    '-f',
+    'image2pipe',
+    '-vcodec',
+    'mjpeg',
+    'pipe:1',
+  ]);
+  if (!out) return null;
+
+  fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+  fs.writeFileSync(cachePath, out);
+  return out;
+}
+
+function buildScenePlateJpeg1024x576(
+  ffmpegBin: string,
+  backdropPath: string,
+  cachePath: string,
+): Buffer | null {
+  if (fs.existsSync(cachePath) && fs.statSync(cachePath).isFile()) {
+    const cached = fs.readFileSync(cachePath);
+    if (validateBaselineJpegDimensions(cached, 1024, 576, cachePath).length === 0) {
+      return cached;
+    }
+  }
+
+  const out = runFfmpegToBuffer(ffmpegBin, [
+    '-v',
+    'error',
+    '-i',
+    backdropPath,
+    '-vf',
+    'scale=1024:576',
+    '-frames:v',
+    '1',
+    '-q:v',
+    '3',
+    '-pix_fmt',
+    'yuvj420p',
+    '-f',
+    'image2pipe',
+    '-vcodec',
+    'mjpeg',
+    'pipe:1',
+  ]);
+  if (!out) return null;
+
+  fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+  fs.writeFileSync(cachePath, out);
+  return out;
+}
+
+function transcodeColdOpenVideoOgv(
+  ffmpegBin: string,
+  mp4Path: string,
+  cachePath: string,
+): boolean {
+  if (fs.existsSync(cachePath) && fs.statSync(cachePath).size > 0) {
+    return true;
+  }
+
+  fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+  const tempPath = `${cachePath}.tmp-${process.pid}-${Date.now()}.ogv`;
+  const result = spawnSync(
+    ffmpegBin,
+    [
+      '-v',
+      'error',
+      '-y',
+      '-i',
+      mp4Path,
+      '-vf',
+      'scale=1280:720',
+      '-c:v',
+      'libtheora',
+      '-q:v',
+      '6',
+      '-c:a',
+      'libvorbis',
+      '-q:a',
+      '5',
+      tempPath,
+    ],
+    { maxBuffer: 16 * 1024 * 1024 },
+  );
+
+  if (result.error) {
+    if (fs.existsSync(tempPath)) fs.rmSync(tempPath, { force: true });
+    if ((result.error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return false;
+    }
+    throw new Error(`Failed executing ffmpeg (${ffmpegBin}): ${result.error.message}`);
+  }
+  if (result.status !== 0) {
+    if (fs.existsSync(tempPath)) fs.rmSync(tempPath, { force: true });
+    const stderr = result.stderr ? result.stderr.toString('utf8').trim() : '';
+    throw new Error(
+      `ffmpeg exited with status ${String(result.status)} while transcoding cold-open video` +
+        `${stderr ? `: ${stderr}` : ''}`,
+    );
+  }
+  if (!fs.existsSync(tempPath) || fs.statSync(tempPath).size === 0) {
+    if (fs.existsSync(tempPath)) fs.rmSync(tempPath, { force: true });
+    return false;
+  }
+  fs.renameSync(tempPath, cachePath);
+  return true;
 }
 
 /**
@@ -153,6 +372,11 @@ export async function buildEpisode(
   const vaultDir = options.vaultDir
     ? path.resolve(rootDir, options.vaultDir)
     : path.join(rootDir, DEFAULT_VAULT_DIR);
+  const ttsCacheDir = path.join(rootDir, 'build', 'tts-cache');
+  const portraitCacheDir = path.join(rootDir, 'build', 'portrait-cache');
+  const videoCacheDir = path.join(rootDir, 'build', 'video-cache');
+  const ffmpegBin = resolveFfmpegBinary();
+
   const manifest = loadEpisodeManifest(episodeId, options.storyRepoDir);
   const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'sgc_hub' };
   const missionDirName = `${manifest.episodeId}.${target.mapSuffix}`;
@@ -160,7 +384,15 @@ export async function buildEpisode(
 
   cleanDirContents(missionBuildDir);
 
-  const generatedMap = compileEpisodeToFiles(manifest);
+  // Sync TTS assets BEFORE compiling SQF so probeOggDurationSec sees real Ogg Vorbis durations.
+  const ttsResult = await syncEpisodeTtsAssets(manifest, missionBuildDir, {
+    textOnly: options.textOnly ?? true,
+    cacheDir: ttsCacheDir,
+    vaultDir,
+    rootDir,
+  });
+
+  const generatedMap = compileEpisodeToFiles(manifest, { cacheDir: ttsCacheDir });
   const generatedFiles: string[] = [];
 
   for (const [relPath, content] of Object.entries(generatedMap)) {
@@ -199,50 +431,39 @@ export async function buildEpisode(
     }
   }
 
-  // 3-tier portrait resolution: pinned assetLock -> local .sg2-vault/portraits/ -> deterministic 512x512 JPEG stub
+  // 3-tier portrait resolution + PNG-to-JPEG conversion over #0e171f
   const portraitsOutDir = path.join(missionBuildDir, 'portraits');
   fs.mkdirSync(portraitsOutDir, { recursive: true });
 
   const requiredPortraits = collectRequiredPortraitIds(manifest);
   const copiedPortraits: string[] = [];
+  const resolvedPortraitAssets = new Map<string, { filePath: string; buf: Buffer; sha256: string }>();
   let portraitsFromVault = 0;
   let portraitsStubbed = 0;
 
   for (const portraitId of requiredPortraits) {
     const relPortrait = `portraits/${portraitId}.jpg`;
     const destPortrait = path.join(missionBuildDir, relPortrait);
-    const pinnedEntry = findPinnedPortraitEntry(manifest, portraitId);
+    const vaultAsset = resolveVerifiedVaultAsset(vaultDir, manifest, portraitId, 'portrait');
 
-    let resolved = false;
-    if (pinnedEntry) {
-      const pinnedVaultPath = resolveVaultPath(vaultDir, pinnedEntry.r2Key);
-      if (fs.existsSync(pinnedVaultPath) && fs.statSync(pinnedVaultPath).isFile()) {
-        const pinnedBuf = fs.readFileSync(pinnedVaultPath);
-        const actualSha = computeSha256(pinnedBuf);
-        if (actualSha !== pinnedEntry.sha256) {
-          throw new Error(
-            `Pinned portrait "${portraitId}" at "${pinnedVaultPath}" failed SHA-256 verification: ` +
-              `expected ${pinnedEntry.sha256}, got ${actualSha}`,
-          );
+    if (vaultAsset) {
+      resolvedPortraitAssets.set(portraitId, vaultAsset);
+      if (validateBaselineJpeg512(vaultAsset.buf, relPortrait).length === 0) {
+        fs.writeFileSync(destPortrait, vaultAsset.buf);
+        portraitsFromVault += 1;
+      } else {
+        const cachePath = path.join(portraitCacheDir, `${vaultAsset.sha256}_512.jpg`);
+        const converted = convertPortraitPngOverDarkBg(ffmpegBin, vaultAsset.filePath, cachePath);
+        if (converted) {
+          fs.writeFileSync(destPortrait, converted);
+          portraitsFromVault += 1;
+        } else {
+          fs.writeFileSync(destPortrait, createPortraitStubJpeg512(portraitId));
+          portraitsStubbed += 1;
         }
-        fs.writeFileSync(destPortrait, pinnedBuf);
-        portraitsFromVault += 1;
-        resolved = true;
       }
-    }
-
-    if (!resolved) {
-      const draftVaultPath = resolveVaultPath(vaultDir, `portraits/${portraitId}.jpg`);
-      if (fs.existsSync(draftVaultPath) && fs.statSync(draftVaultPath).isFile()) {
-        fs.copyFileSync(draftVaultPath, destPortrait);
-        portraitsFromVault += 1;
-        resolved = true;
-      }
-    }
-
-    if (!resolved) {
-      const stubBuf = createPortraitStubJpeg512(portraitId);
-      fs.writeFileSync(destPortrait, stubBuf);
+    } else {
+      fs.writeFileSync(destPortrait, createPortraitStubJpeg512(portraitId));
       portraitsStubbed += 1;
     }
 
@@ -255,6 +476,108 @@ export async function buildEpisode(
     copiedPortraits.push(relPortrait);
   }
 
+  // Pre-composite unique 1:1 (portraitId, backdropId, backdropFlip) tiles & 16:9 scene plates
+  const { composites, sceneBackdropIds } = collectEpisodeTileSpecs(manifest);
+  const compositesCopied: string[] = [];
+  const scenePlatesCopied: string[] = [];
+  const resolvedBackdropAssets = new Map<string, { filePath: string; buf: Buffer; sha256: string } | null>();
+
+  const getBackdropAsset = (backdropId: string) => {
+    if (!resolvedBackdropAssets.has(backdropId)) {
+      resolvedBackdropAssets.set(
+        backdropId,
+        resolveVerifiedVaultAsset(vaultDir, manifest, backdropId, 'backdrop'),
+      );
+    }
+    return resolvedBackdropAssets.get(backdropId) ?? null;
+  };
+
+  for (const spec of composites) {
+    const relTile = `portraits/${spec.compId}.jpg`;
+    const destTile = path.join(missionBuildDir, relTile);
+    const portraitAsset =
+      resolvedPortraitAssets.get(spec.portraitId) ??
+      resolveVerifiedVaultAsset(vaultDir, manifest, spec.portraitId, 'portrait');
+    const backdropAsset = getBackdropAsset(spec.backdropId);
+
+    let tileBuf: Buffer | null = null;
+    if (portraitAsset && backdropAsset) {
+      const compCacheKey = computeSha256(
+        Buffer.from(
+          `${portraitAsset.sha256}|${backdropAsset.sha256}|${spec.backdropFlip}`,
+          'utf8',
+        ),
+      );
+      const cachePath = path.join(portraitCacheDir, `${compCacheKey}_comp_512.jpg`);
+      tileBuf = buildCompositeTileJpeg512(
+        ffmpegBin,
+        backdropAsset.filePath,
+        portraitAsset.filePath,
+        spec.backdropFlip,
+        cachePath,
+      );
+    }
+    if (!tileBuf) {
+      tileBuf = createPortraitStubJpeg512(spec.compId);
+    }
+
+    fs.writeFileSync(destTile, tileBuf);
+    const jpegErrors = validateBaselineJpeg512(tileBuf, relTile);
+    if (jpegErrors.length > 0) {
+      throw new Error(
+        `Composite tile failed baseline JPEG validation:\n${jpegErrors.map((e) => `  - ${e}`).join('\n')}`,
+      );
+    }
+    compositesCopied.push(relTile);
+  }
+
+  for (const backdropId of sceneBackdropIds) {
+    const relScene = `portraits/scene_${backdropId}.jpg`;
+    const destScene = path.join(missionBuildDir, relScene);
+    const backdropAsset = getBackdropAsset(backdropId);
+
+    let sceneBuf: Buffer | null = null;
+    if (backdropAsset) {
+      const cachePath = path.join(portraitCacheDir, `${backdropAsset.sha256}_scene_1024x576.jpg`);
+      sceneBuf = buildScenePlateJpeg1024x576(ffmpegBin, backdropAsset.filePath, cachePath);
+    }
+    if (!sceneBuf) {
+      sceneBuf = createSceneStubJpeg1024x576(backdropId);
+    }
+
+    fs.writeFileSync(destScene, sceneBuf);
+    const sceneErrors = validateBaselineJpegDimensions(sceneBuf, 1024, 576, relScene);
+    if (sceneErrors.length > 0) {
+      throw new Error(
+        `Scene plate failed baseline 1024x576 JPEG validation:\n${sceneErrors.map((e) => `  - ${e}`).join('\n')}`,
+      );
+    }
+    scenePlatesCopied.push(relScene);
+  }
+
+  // Transcode prologue_cold_open .mp4 -> .ogv when present in vault and ffmpeg is available
+  const videoFilesCopied: string[] = [];
+  if (manifest.commitTrigger === 'prologue_cold_open') {
+    const videoAsset = resolveVerifiedVaultAsset(
+      vaultDir,
+      manifest,
+      'intro_s01_sterling',
+      'video_clip',
+    );
+    const rawMp4Path = videoAsset?.filePath ?? resolveVaultPath(vaultDir, 'video/intro_s01_sterling.mp4');
+    if (fs.existsSync(rawMp4Path) && fs.statSync(rawMp4Path).isFile()) {
+      const mp4Sha = videoAsset?.sha256 ?? computeSha256(fs.readFileSync(rawMp4Path));
+      const cachedOgvPath = path.join(videoCacheDir, `${mp4Sha}.ogv`);
+      if (transcodeColdOpenVideoOgv(ffmpegBin, rawMp4Path, cachedOgvPath)) {
+        const destVideoRel = 'video/intro_s01_sterling.ogv';
+        const destVideoAbs = path.join(missionBuildDir, destVideoRel);
+        fs.mkdirSync(path.dirname(destVideoAbs), { recursive: true });
+        fs.copyFileSync(cachedOgvPath, destVideoAbs);
+        videoFilesCopied.push(destVideoRel);
+      }
+    }
+  }
+
   const sqmSrcPath = path.join(rootDir, 'src', 'episodes', manifest.episodeId, 'mission.sqm');
   let missionSqmCopied = false;
   if (fs.existsSync(sqmSrcPath)) {
@@ -262,19 +585,15 @@ export async function buildEpisode(
     missionSqmCopied = true;
   }
 
-  const ttsResult = await syncEpisodeTtsAssets(manifest, missionBuildDir, {
-    textOnly: options.textOnly ?? true,
-    cacheDir: path.join(rootDir, 'build', 'tts-cache'),
-    vaultDir,
-    rootDir,
-  });
-
   return {
     episodeId: manifest.episodeId,
     missionBuildDir,
     generatedFiles: generatedFiles.sort(),
     runtimeFilesCopied: [...copiedUi, ...copiedFunctions].sort(),
     portraitsCopied: copiedPortraits.sort(),
+    compositesCopied: compositesCopied.sort(),
+    scenePlatesCopied: scenePlatesCopied.sort(),
+    videoFilesCopied: videoFilesCopied.sort(),
     portraitsFromVault,
     portraitsStubbed,
     missionSqmCopied,
@@ -294,7 +613,8 @@ if (isMainEntry) {
       `[build] Built ${summary.episodeId} -> ${path.relative(process.cwd(), summary.missionBuildDir)} ` +
         `(${summary.generatedFiles.length} generated, ${summary.runtimeFilesCopied.length} runtime, ` +
         `${summary.portraitsCopied.length} portraits [${summary.portraitsFromVault} vault, ${summary.portraitsStubbed} stubbed], ` +
-        `${summary.lineCount} TTS assets, mission.sqm=${summary.missionSqmCopied})`,
+        `${summary.compositesCopied.length} composites, ${summary.scenePlatesCopied.length} scenes, ` +
+        `${summary.videoFilesCopied.length} video, ${summary.lineCount} TTS assets, mission.sqm=${summary.missionSqmCopied})`,
     );
   })().catch((err) => {
     const message = err instanceof Error ? err.message : String(err);
