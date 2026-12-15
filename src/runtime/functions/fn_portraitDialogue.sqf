@@ -319,7 +319,7 @@ SG2_fnc_renderDialogueLine = {
             [_commitTrigger] call SG2_fnc_commitSeasonDossier;
         };
         private _terminalLabel = if (_commitTrigger == "prologue_cold_open") then {
-            "[Continue] Observation Window Cold Open"
+            "Continue"
         } else {
             "[Continue] Close Comm Overlay"
         };
@@ -505,12 +505,13 @@ SG2_fnc_selectDialogueChoice = {
 
     private _nextNodeId = _choice getOrDefault ["nextNodeId", ""];
     if (_nextNodeId == "") exitWith {
-        if (!isNull (findDisplay 5200)) then {
-            closeDialog 0;
-        };
         private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
         if ((_meta getOrDefault ["commitTrigger", ""]) == "prologue_cold_open" && {!isNil "SG2_fnc_onObservationFinale"}) then {
-            [] call SG2_fnc_onObservationFinale;
+            [] spawn SG2_fnc_onObservationFinale;
+        } else {
+            if (!isNull (findDisplay 5200)) then {
+                closeDialog 0;
+            };
         };
         true
     };
