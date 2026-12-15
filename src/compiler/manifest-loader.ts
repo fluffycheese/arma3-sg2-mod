@@ -7,17 +7,29 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-export type CommitTrigger = 'outbound_gate_transit' | 'episode_debrief';
+export type CommitTrigger = 'outbound_gate_transit' | 'episode_debrief' | 'prologue_cold_open';
 export type DialogueLane = 'sardonic' | 'diplomatic' | 'pragmatic';
 export type SpecialistId = string;
-export type NodeKind = 'narrative' | 'player_lanes' | 'specialist_bottleneck' | 'terminal';
+export type NodeKind =
+  | 'narrative'
+  | 'inquiry_hub'
+  | 'player_lanes'
+  | 'specialist_bottleneck'
+  | 'terminal';
 export type EngagementPosture = 'First Contact' | 'Covert' | 'Hostile';
 export type FlagKind = 'world_state_flag' | 'sgc_research_unlock' | 'off_world_alliance';
 export type FlagValue = boolean | string;
 export type CastingTier = 'regular' | 'recurring_guest' | 'one_off_guest';
 export type AudioEffect = 'none' | 'goauld_symbiote' | 'radio_comms' | 'sgc_intercom';
+export type PacingMode = 'high_octane' | 'standard_banter' | 'reflective';
 export type ModVerificationStatus = 'verified' | 'core_only';
-export type MediaAssetKind = 'portrait' | 'backdrop' | 'character_ref' | 'voice_audio';
+export type MediaAssetKind =
+  | 'portrait'
+  | 'backdrop'
+  | 'character_ref'
+  | 'voice_audio'
+  | 'music_track'
+  | 'video_clip';
 
 export interface WorkshopDependenciesSpec {
   seasonCore: string[];
@@ -57,6 +69,7 @@ export interface VoiceProfileSpec {
   deliveryTraits?: string[];
   actorPrompt?: string;
   openaiVoice?: string;
+  elevenlabsVoiceId?: string;
   persona: string;
   defaultTone: string;
 }
@@ -108,8 +121,11 @@ export interface DialogueLineSpec {
   text: string;
   toneInstruction: string;
   audioEffect?: AudioEffect;
+  pacingMode?: PacingMode;
   ttsCacheKey: string;
   curatedAudioSha256?: string;
+  backdropId?: string;
+  backdropFlip?: boolean;
 }
 
 export interface DialogueChoiceSpec {
@@ -133,6 +149,8 @@ export interface DialogueNodeSpec {
   kind: NodeKind;
   speaker: string;
   portraitId: string;
+  backdropId?: string;
+  backdropFlip?: boolean;
   engagementPosture?: EngagementPosture;
   isTerminal?: boolean;
   commitsSeasonDossier?: boolean;
@@ -176,12 +194,19 @@ const VALID_AUDIO_EFFECTS: readonly AudioEffect[] = [
   'radio_comms',
   'sgc_intercom',
 ];
+export const VALID_PACING_MODES: readonly PacingMode[] = [
+  'high_octane',
+  'standard_banter',
+  'reflective',
+];
 const VALID_MOD_VERIFICATION_STATUSES: readonly ModVerificationStatus[] = ['verified', 'core_only'];
-const VALID_MEDIA_ASSET_KINDS: readonly MediaAssetKind[] = [
+export const VALID_MEDIA_ASSET_KINDS: readonly MediaAssetKind[] = [
   'portrait',
   'backdrop',
   'character_ref',
   'voice_audio',
+  'music_track',
+  'video_clip',
 ];
 const CATALOG_MOD_ID_RE = /^[a-z0-9][a-z0-9_]*$/;
 const FORBIDDEN_LIKENESS_PATTERNS: readonly RegExp[] = [
@@ -231,6 +256,12 @@ export function computeTtsCacheKey(
       ? `${voiceProfile}|${lineText}|${toneInstruction}|${audioEffect}`
       : `${voiceProfile}|${lineText}|${toneInstruction}`;
   return createHash('sha256').update(payload, 'utf8').digest('hex');
+}
+
+function canonicalizeFlagMutations(flags?: Record<string, FlagValue>): string {
+  if (!flags) return '{}';
+  const sortedEntries = Object.entries(flags).sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify(Object.fromEntries(sortedEntries));
 }
 
 function validateFlagAssignment(
@@ -298,7 +329,32 @@ function validateCatalogModIds(
   }
 }
 
-function validateSafeRelativeR2Key(r2Key: unknown): string | null {
+function validateBackdropOverrides(
+  backdropId: unknown,
+  backdropFlip: unknown,
+  hasAssetLock: boolean,
+  backdropAssetKeys: ReadonlySet<string>,
+  context: string,
+  errors: string[],
+): void {
+  if (backdropId !== undefined) {
+    if (typeof backdropId !== 'string' || backdropId.trim().length === 0) {
+      errors.push(`${context}: backdropId must be a non-empty string`);
+    } else if (hasAssetLock && !backdropAssetKeys.has(backdropId)) {
+      errors.push(
+        `${context}: backdropId "${backdropId}" has no matching backdrop entry in manifest.assetLock`,
+      );
+    }
+  }
+  if (backdropFlip !== undefined && typeof backdropFlip !== 'boolean') {
+    errors.push(`${context}: backdropFlip must be a boolean`);
+  }
+}
+
+/**
+ * Validates that an r2Key is a safe relative object path without traversal or leading slashes.
+ */
+export function validateSafeRelativeR2Key(r2Key: unknown): string | null {
   if (typeof r2Key !== 'string' || r2Key.trim().length === 0) {
     return 'r2Key must be a non-empty safe relative path';
   }
@@ -349,10 +405,11 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
   }
   if (
     manifest.commitTrigger !== 'outbound_gate_transit' &&
-    manifest.commitTrigger !== 'episode_debrief'
+    manifest.commitTrigger !== 'episode_debrief' &&
+    manifest.commitTrigger !== 'prologue_cold_open'
   ) {
     errors.push(
-      `Metadata: invalid commitTrigger "${String(manifest.commitTrigger)}" (expected "outbound_gate_transit" or "episode_debrief")`,
+      `Metadata: invalid commitTrigger "${String(manifest.commitTrigger)}" (expected "outbound_gate_transit", "episode_debrief", or "prologue_cold_open")`,
     );
   }
 
@@ -370,6 +427,7 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
   }
 
   const voiceAudioAssetHashes = new Set<string>();
+  const backdropAssetKeys = new Set<string>();
   if (manifest.assetLock !== undefined) {
     if (
       typeof manifest.assetLock !== 'object' ||
@@ -403,6 +461,9 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
         if (entry.kind === 'voice_audio' && validSha) {
           voiceAudioAssetHashes.add(entry.sha256);
         }
+        if (entry.kind === 'backdrop') {
+          backdropAssetKeys.add(assetKey);
+        }
       }
     }
   }
@@ -425,6 +486,7 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
     errors.push('voiceProfiles: manifest must declare at least one Voice Profile');
   }
   const seenRegularOpenaiVoices = new Map<string, string>();
+  const seenRegularElevenlabsVoices = new Map<string, string>();
   for (const [key, vp] of Object.entries(voiceProfiles)) {
     const vpCtx = `voiceProfiles["${key}"]`;
     if (vp.id !== key) {
@@ -442,13 +504,33 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
       errors.push(`${vpCtx}: actorPrompt must be non-empty when provided`);
     }
     if (vp.castingTier === 'regular' && vp.openaiVoice) {
-      const priorProfile = seenRegularOpenaiVoices.get(vp.openaiVoice);
-      if (priorProfile) {
-        errors.push(
-          `${vpCtx}: Tier 1 openaiVoice hint "${vp.openaiVoice}" collides with "${priorProfile}"`,
-        );
+      const normalizedOpenaiVoice = vp.openaiVoice.trim().toLowerCase();
+      if (normalizedOpenaiVoice.length > 0) {
+        const priorProfile = seenRegularOpenaiVoices.get(normalizedOpenaiVoice);
+        if (priorProfile) {
+          errors.push(
+            `${vpCtx}: Tier 1 openaiVoice hint "${vp.openaiVoice}" collides with "${priorProfile}"`,
+          );
+        } else {
+          seenRegularOpenaiVoices.set(normalizedOpenaiVoice, key);
+        }
+      }
+    }
+    if (vp.elevenlabsVoiceId !== undefined) {
+      if (typeof vp.elevenlabsVoiceId !== 'string') {
+        errors.push(`${vpCtx}: elevenlabsVoiceId must be a string`);
       } else {
-        seenRegularOpenaiVoices.set(vp.openaiVoice, key);
+        const trimmedElevenlabsVoice = vp.elevenlabsVoiceId.trim();
+        if (vp.castingTier === 'regular' && trimmedElevenlabsVoice.length > 0) {
+          const priorProfile = seenRegularElevenlabsVoices.get(trimmedElevenlabsVoice);
+          if (priorProfile) {
+            errors.push(
+              `${vpCtx}: Tier 1 elevenlabsVoiceId hint "${vp.elevenlabsVoiceId}" collides with "${priorProfile}"`,
+            );
+          } else {
+            seenRegularElevenlabsVoices.set(trimmedElevenlabsVoice, key);
+          }
+        }
       }
     }
     checkLikenessHygiene(vp.actorPrompt, `${vpCtx}.actorPrompt`, errors);
@@ -524,6 +606,14 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
         `${nodeCtx}: triggerId "${node.triggerId}" does not exist in spatialEntities.triggers`,
       );
     }
+    validateBackdropOverrides(
+      node.backdropId,
+      node.backdropFlip,
+      manifest.assetLock !== undefined,
+      backdropAssetKeys,
+      nodeCtx,
+      errors,
+    );
 
     if (!Array.isArray(node.lines) || node.lines.length === 0) {
       errors.push(`${nodeCtx}: must contain at least one dialogue line`);
@@ -552,6 +642,11 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
         if (line.audioEffect !== undefined && !VALID_AUDIO_EFFECTS.includes(line.audioEffect)) {
           errors.push(`${lineCtx}: invalid audioEffect "${String(line.audioEffect)}"`);
         }
+        if (line.pacingMode !== undefined && !VALID_PACING_MODES.includes(line.pacingMode)) {
+          errors.push(
+            `${lineCtx}: invalid pacingMode "${String(line.pacingMode)}" (expected one of ${VALID_PACING_MODES.join(', ')})`,
+          );
+        }
         const expectedHash = computeTtsCacheKey(
           line.voiceProfile,
           line.text,
@@ -577,6 +672,14 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
             );
           }
         }
+        validateBackdropOverrides(
+          line.backdropId,
+          line.backdropFlip,
+          manifest.assetLock !== undefined,
+          backdropAssetKeys,
+          lineCtx,
+          errors,
+        );
       }
     }
 
@@ -590,11 +693,28 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
       errors.push(`${nodeCtx}: non-terminal node must have at least one outgoing choice`);
     }
 
+    if (node.kind === 'inquiry_hub' && choices.length < 2) {
+      errors.push(
+        `${nodeCtx}: inquiry_hub node must have at least 2 outgoing choices (at least one optional lore topic plus an advance/exit choice)`,
+      );
+    }
+
     if (node.kind === 'player_lanes') {
       const presentLanes = new Set(choices.map((c) => c.lane).filter(Boolean));
       for (const lane of CANONICAL_LANES) {
         if (!presentLanes.has(lane)) {
           errors.push(`${nodeCtx}: player_lanes node is missing canonical lane "${lane}"`);
+        }
+      }
+      if (choices.length >= 2) {
+        const distinctTargets = new Set(choices.map((c) => c.nextNodeId));
+        const distinctFlagMutations = new Set(
+          choices.map((c) => canonicalizeFlagMutations(c.setFlags)),
+        );
+        if (distinctTargets.size < 2 && distinctFlagMutations.size < 2) {
+          errors.push(
+            `${nodeCtx}: player_lanes node choices silently converge onto identical nextNodeId "${choices[0].nextNodeId}" with identical/empty setFlags; require at least 2 distinct nextNodeId targets or 2 distinct setFlags mutations per ADR-0011`,
+          );
         }
       }
     }
