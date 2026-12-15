@@ -8,11 +8,11 @@ class EditorData
 	toggles=1;
 	class ItemIDProvider
 	{
-		nextID=19;
+		nextID=21;
 	};
 	class MarkerIDProvider
 	{
-		nextID=5;
+		nextID=7;
 	};
 	class Camera
 	{
@@ -93,7 +93,7 @@ class Mission
 	};
 	class Entities
 	{
-		items=12;
+		items=14;
 		class Item0
 		{
 			dataType="Group";
@@ -106,11 +106,11 @@ class Mission
 					dataType="Object";
 					class PositionInfo
 					{
-						position[]={1000,0,992};
+						position[]={1000,0,984};
 						angles[]={0,0,0};
 					};
 					side="West";
-					flags=7;
+					flags=3;
 					class Attributes
 					{
 						name="sg2_mercer";
@@ -121,6 +121,23 @@ class Mission
 					id=2;
 					type="B_Soldier_TL_F";
 					atlOffset=0;
+					class CustomAttributes
+					{
+						class Attribute0
+						{
+							property="allowDamage";
+							expression="_this allowdamage _value;";
+							class Value
+							{
+								class data
+								{
+									singleType="BOOL";
+									value=0;
+								};
+							};
+						};
+						nAttributes=1;
+					};
 				};
 			};
 			class Attributes
@@ -141,20 +158,37 @@ class Mission
 					dataType="Object";
 					class PositionInfo
 					{
-						position[]={1002.5,0,1002.5};
+						position[]={1025,0,992};
 					};
 					side="West";
-					flags=5;
+					flags=3;
 					class Attributes
 					{
-						name="sg2_sterling";
-						description="Dr. Julian Sterling (SG-2 Slot 4 Linguist)";
+						name="sg2_boone";
+						description="Master Chief Marcus Boone (SG-2 Heavy Recon)";
 						isPlayable=1;
 						init="";
 					};
 					id=4;
-					type="B_Soldier_F";
+					type="B_soldier_AR_F";
 					atlOffset=0;
+					class CustomAttributes
+					{
+						class Attribute0
+						{
+							property="allowDamage";
+							expression="_this allowdamage _value;";
+							class Value
+							{
+								class data
+								{
+									singleType="BOOL";
+									value=0;
+								};
+							};
+						};
+						nAttributes=1;
+					};
 				};
 			};
 			class Attributes
@@ -175,20 +209,37 @@ class Mission
 					dataType="Object";
 					class PositionInfo
 					{
-						position[]={1024,0,992};
+						position[]={1000,0,976};
 					};
 					side="West";
-					flags=5;
+					flags=3;
 					class Attributes
 					{
-						name="sg2_hale";
-						description="Captain Simon Hale (SG-2 Combat Engineer)";
+						name="sg2_sterling";
+						description="Dr. Julian Sterling (SG-2 Slot 4 Linguist)";
 						isPlayable=1;
 						init="";
 					};
 					id=6;
-					type="B_engineer_F";
+					type="B_Soldier_F";
 					atlOffset=0;
+					class CustomAttributes
+					{
+						class Attribute0
+						{
+							property="allowDamage";
+							expression="_this allowdamage _value;";
+							class Value
+							{
+								class data
+								{
+									singleType="BOOL";
+									value=0;
+								};
+							};
+						};
+						nAttributes=1;
+					};
 				};
 			};
 			class Attributes
@@ -209,20 +260,37 @@ class Mission
 					dataType="Object";
 					class PositionInfo
 					{
-						position[]={1026,0,992};
+						position[]={1018,0,966};
 					};
 					side="West";
-					flags=5;
+					flags=3;
 					class Attributes
 					{
-						name="sg2_boone";
-						description="Master Chief Marcus Boone (SG-2 Heavy Recon)";
+						name="sg2_hale";
+						description="Captain Simon Hale (SG-2 Combat Engineer)";
 						isPlayable=1;
 						init="";
 					};
 					id=8;
-					type="B_soldier_AR_F";
+					type="B_engineer_F";
 					atlOffset=0;
+					class CustomAttributes
+					{
+						class Attribute0
+						{
+							property="allowDamage";
+							expression="_this allowdamage _value;";
+							class Value
+							{
+								class data
+								{
+									singleType="BOOL";
+									value=0;
+								};
+							};
+						};
+						nAttributes=1;
+					};
 				};
 			};
 			class Attributes
@@ -243,19 +311,36 @@ class Mission
 					dataType="Object";
 					class PositionInfo
 					{
-						position[]={1000,0,1004};
+						position[]={982,0,994};
 					};
 					side="West";
-					flags=5;
+					flags=3;
 					class Attributes
 					{
-						name="npc_hammond";
-						description="Major General George S. Hammond (SGC Commander)";
+						name="npc_fraiser";
+						description="Dr. Janet Fraiser (SGC Chief Medical Officer)";
 						init="";
 					};
 					id=10;
-					type="B_officer_F";
+					type="B_medic_F";
 					atlOffset=0;
+					class CustomAttributes
+					{
+						class Attribute0
+						{
+							property="allowDamage";
+							expression="_this allowdamage _value;";
+							class Value
+							{
+								class data
+								{
+									singleType="BOOL";
+									value=0;
+								};
+							};
+						};
+						nAttributes=1;
+					};
 				};
 			};
 			class Attributes
@@ -276,19 +361,36 @@ class Mission
 					dataType="Object";
 					class PositionInfo
 					{
-						position[]={982,0,994};
+						position[]={1000,0,1004};
 					};
 					side="West";
-					flags=5;
+					flags=3;
 					class Attributes
 					{
-						name="npc_fraiser";
-						description="Dr. Janet Fraiser (SGC Chief Medical Officer)";
+						name="npc_hammond";
+						description="Major General George S. Hammond (SGC Commander)";
 						init="";
 					};
 					id=12;
-					type="B_medic_F";
+					type="B_officer_F";
 					atlOffset=0;
+					class CustomAttributes
+					{
+						class Attribute0
+						{
+							property="allowDamage";
+							expression="_this allowdamage _value;";
+							class Value
+							{
+								class data
+								{
+									singleType="BOOL";
+									value=0;
+								};
+							};
+						};
+						nAttributes=1;
+					};
 				};
 			};
 			class Attributes
@@ -312,23 +414,23 @@ class Mission
 		class Item7
 		{
 			dataType="Marker";
-			position[]={1000,0,1002};
-			name="zone_sgc_briefing";
-			text="SGC Briefing Room";
+			position[]={1000,0,984};
+			name="zone_sgc_elevator";
+			text="SGC Level 28 Elevator";
 			markerType="ELLIPSE";
 			type="ellipse";
 			colorName="ColorWEST";
-			a=6;
-			b=6;
+			a=5;
+			b=5;
 			id=14;
 			atlOffset=0;
 		};
 		class Item8
 		{
 			dataType="Marker";
-			position[]={982,0,994};
-			name="zone_sgc_infirmary";
-			text="SGC Infirmary";
+			position[]={1025,0,992};
+			name="zone_sgc_armory";
+			text="SGC Armory";
 			markerType="ELLIPSE";
 			type="ellipse";
 			colorName="ColorWEST";
@@ -340,9 +442,9 @@ class Mission
 		class Item9
 		{
 			dataType="Marker";
-			position[]={1025,0,992};
-			name="zone_sgc_armory";
-			text="SGC Armory";
+			position[]={1000,0,976};
+			name="zone_sgc_controlroom";
+			text="SGC Control Room";
 			markerType="ELLIPSE";
 			type="ellipse";
 			colorName="ColorWEST";
@@ -354,28 +456,56 @@ class Mission
 		class Item10
 		{
 			dataType="Marker";
-			position[]={1000,0,970};
-			name="zone_sgc_gateroom";
-			text="SGC Gate Room";
+			position[]={1018,0,966};
+			name="zone_sgc_malpbay";
+			text="SGC MALP Maintenance Bay";
 			markerType="ELLIPSE";
 			type="ellipse";
 			colorName="ColorWEST";
-			a=8;
-			b=8;
+			a=5;
+			b=5;
 			id=17;
 			atlOffset=0;
 		};
 		class Item11
 		{
+			dataType="Marker";
+			position[]={982,0,994};
+			name="zone_sgc_infirmary";
+			text="SGC Infirmary";
+			markerType="ELLIPSE";
+			type="ellipse";
+			colorName="ColorWEST";
+			a=5;
+			b=5;
+			id=18;
+			atlOffset=0;
+		};
+		class Item12
+		{
+			dataType="Marker";
+			position[]={1000,0,1003};
+			name="zone_sgc_briefing";
+			text="SGC Briefing Room";
+			markerType="ELLIPSE";
+			type="ellipse";
+			colorName="ColorWEST";
+			a=6;
+			b=6;
+			id=19;
+			atlOffset=0;
+		};
+		class Item13
+		{
 			dataType="Trigger";
-			position[]={1000,0,962};
+			position[]={1000,0,1002};
 			class Attributes
 			{
-				name="trig_gate_transit_abydos";
-				text="Abydos Stargate Event Horizon";
+				name="trig_ep00_observation_finale";
+				text="SGC Briefing Room Observation Window";
 				condition="this";
-				onActivation="[] call SG2_fnc_onGateTransit;";
-				expActiv="[] call SG2_fnc_onGateTransit;";
+				onActivation="[] call SG2_fnc_onObservationFinale;";
+				expActiv="[] call SG2_fnc_onObservationFinale;";
 				sizeA=3;
 				sizeB=3;
 				sizeC=3;
@@ -383,7 +513,7 @@ class Mission
 				repeating=0;
 				isRectangle=1;
 			};
-			id=18;
+			id=20;
 			type="EmptyDetector";
 			atlOffset=0;
 		};
