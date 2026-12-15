@@ -85,3 +85,19 @@ This document captures deferred feature ideas, core mod polish items, and archit
   - **Mass Effect Quick Squad Orders (4 CBA Keybinds under `"Stargate SG-2"`)**: `Alt+1` Move / Take Cover Here (`doMove`), `Alt+2` Focus Target (`doTarget`/`doFire`), `Alt+3` Regroup on Me (`doFollow`), and `Alt+4` Toggle Stealth / Hold Fire (`setCombatMode`, so squadmates do not fire immediately on spotting an enemy), keeping vanilla Arma F-keys intact and plugging into `B-001` combat barks.
   - **SG-2 Survivability, Field Recovery & `Incapacitated` State**: Single unified `@SG2_Core` `HandleDamage` handler (zero third-party medical/revive mods) with `~0.5x` CBA-tunable damage scaling, no instant 1-tap permadeath, squadmate auto-revive for **Mercer** (mission fail only on full squad wipe), and 1 field medical recovery per AI squadmate before transitioning cleanly into **`Incapacitated`** (`allowDamage false`, safe until **Episode Debrief** at the **SGC Hub** Infirmary, locked out of **Specialist Interjections**).
   - **Singleplayer Action-RPG QoL & Feedback**: Optional CBA-toggleable subtle hit/kill confirmation, AI squadmate anti-stuck catch-up (>120m out of combat or on `Regroup` so **Specialist Interjections** are never missed), AI squadmate reserve-ammo auto-top-up on reload (so **Boone**'s M249 never runs dry), and automatic `saveGame` checkpoints at story beats (post-**Gate Transit**, encounter zone entry, post-**Portrait Dialogue**).
+
+---
+
+## 5. Cold-Open Credits & Dual-Pane Portrait Polish (Post-`ep00`)
+
+### `B-008` · Dynamic Per-Episode 1997 TV Opening Credits Overlay (`@SG2_Core`)
+- **Status**: Deferred (Parked Post-`ep00`)
+- **Target Slice**: `@SG2_Core` Cold-Open & Title Sequence (`ep01+`)
+- **Context & Design**:
+  - Render dynamic per-Episode 1997 TV opening credits (`RscTitles` / structured text overlay) on top of clean, textless `intro_s01_*` `.ogv` video masters (such as `video\intro_s01_sterling.ogv` or Guest Detachment `intro_s01_talia.ogv`) so each **Episode** displays Episode title, guest cast, and crew credits without baking duplicate per-Episode video binaries into the **Media Asset Vault**.
+
+### `B-009` · Un-Mirrored `portrait_mercer_right` Cutout for Eye-to-Eye 1-on-1s (Upstream `B-007`)
+- **Status**: Deferred (Awaiting Upstream `arma3-sg2-story` `B-007` Asset Hydration)
+- **Target Slice**: Dual-Pane `IDD 5200` Visual Polish (`ep01+`)
+- **Context & Design**:
+  - Dual-Pane `IDD 5200` (`IDC 5201` Left / `IDC 5205` Right) already keeps active conversation pairs side-by-side with `IDC 5206`/`IDC 5207` gaze dimmers. Once upstream `B-007` ships an un-mirrored right-facing `portrait_mercer_right` cutout in `assetLock`, wire it into the right-hand pane so **Mercer** faces his conversation partner eye-to-eye during 1-on-1 scenes without horizontally flipping asymmetrical uniform insignia.
