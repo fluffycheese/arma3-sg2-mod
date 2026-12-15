@@ -19,9 +19,15 @@ import {
   collectManifestLines,
   loadEpisodeManifest,
   validateSafeRelativeR2Key,
+  type AssetLockEntry,
+  type DialogueLineSpec,
   type EpisodeManifest,
 } from '../compiler/manifest-loader.ts';
-import { probeOggDurationSec } from '../tts/audio-transcode.ts';
+import {
+  probeOggDurationSec,
+  probeWavDurationSec,
+  transcodeToStereoPreviewWav,
+} from '../tts/audio-transcode.ts';
 
 export interface PreviewServerOptions {
   episodeId?: string;
@@ -155,26 +161,131 @@ function serveFileWithRangeSupport(
   fs.createReadStream(filePath).pipe(res);
 }
 
+interface PreviewAudioDirs {
+  localVaultDir: string;
+  storyVaultDir: string;
+  missionSoundDir: string;
+  ttsCacheDir: string;
+  previewWavCacheDir: string;
+}
+
+interface ResolvedLineAudio {
+  line: DialogueLineSpec;
+  vaultWavPath: string | null;
+  oggPath: string | null;
+  durationSec: number;
+}
+
+function isRiffWaveBuffer(buf: Buffer): boolean {
+  return (
+    Buffer.isBuffer(buf) &&
+    buf.length >= 12 &&
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WAVE'
+  );
+}
+
+function findCuratedVoiceAsset(
+  manifest: EpisodeManifest,
+  curatedSha256: string,
+): AssetLockEntry | null {
+  const lock = manifest.assetLock;
+  if (!lock) return null;
+  for (const key of Object.keys(lock).sort()) {
+    const entry = lock[key];
+    if (entry.kind === 'voice_audio' && entry.sha256 === curatedSha256) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+function resolveLineAudioSource(
+  manifest: EpisodeManifest,
+  line: DialogueLineSpec,
+  dirs: PreviewAudioDirs,
+): ResolvedLineAudio {
+  let vaultWavPath: string | null = null;
+  let vaultWavDur = 0;
+
+  if (line.curatedAudioSha256) {
+    const assetEntry = findCuratedVoiceAsset(manifest, line.curatedAudioSha256);
+    if (assetEntry && assetEntry.r2Key.toLowerCase().endsWith('.wav')) {
+      const resolved = resolveSafeFileInsideDirs(assetEntry.r2Key, [
+        dirs.localVaultDir,
+        dirs.storyVaultDir,
+      ]);
+      if (resolved.status === 200) {
+        const wavBuf = fs.readFileSync(resolved.filePath);
+        if (isRiffWaveBuffer(wavBuf)) {
+          vaultWavPath = resolved.filePath;
+          vaultWavDur = probeWavDurationSec(wavBuf);
+        }
+      }
+    }
+  }
+
+  const missionOgg = path.join(dirs.missionSoundDir, `${line.ttsCacheKey}.ogg`);
+  const cacheOgg = path.join(dirs.ttsCacheDir, `${line.ttsCacheKey}.ogg`);
+  const oggCandidate = fs.existsSync(missionOgg)
+    ? missionOgg
+    : fs.existsSync(cacheOgg)
+      ? cacheOgg
+      : null;
+
+  let oggPath: string | null = null;
+  let oggDur = 0;
+  if (oggCandidate) {
+    oggDur = probeOggDurationSec(fs.readFileSync(oggCandidate));
+    if (oggDur > 0) {
+      oggPath = oggCandidate;
+    }
+  }
+
+  return {
+    line,
+    vaultWavPath,
+    oggPath,
+    durationSec: oggDur > 0 ? oggDur : vaultWavDur,
+  };
+}
+
+function getPreviewAudioDirs(
+  manifest: EpisodeManifest,
+  rootDir: string,
+  storyRepoDir: string,
+): PreviewAudioDirs {
+  const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'sgc_hub' };
+  return {
+    localVaultDir: path.join(rootDir, DEFAULT_VAULT_DIR),
+    storyVaultDir: path.join(storyRepoDir, DEFAULT_VAULT_DIR),
+    missionSoundDir: path.join(
+      rootDir,
+      'build',
+      'missions',
+      `${manifest.episodeId}.${target.mapSuffix}`,
+      'sound',
+    ),
+    ttsCacheDir: path.join(rootDir, 'build', 'tts-cache'),
+    previewWavCacheDir: path.join(rootDir, 'build', 'preview-wav-cache'),
+  };
+}
+
 function buildEpisodeBundle(
   manifest: EpisodeManifest,
   rootDir: string,
+  storyRepoDir: string,
 ): {
   episodeId: string;
   manifest: EpisodeManifest;
   gazeMap: Record<string, 'left' | 'right'>;
   defaultListenerBackdrops: Record<string, { portraitId: string; backdropId: string; backdropFlip: boolean }>;
   soundFiles: Record<string, string | null>;
+  fallbackOggFiles: Record<string, string | null>;
+  lineDurations: Record<string, number>;
   vaultUrls: Record<string, string>;
 } {
-  const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'sgc_hub' };
-  const missionSoundDir = path.join(
-    rootDir,
-    'build',
-    'missions',
-    `${manifest.episodeId}.${target.mapSuffix}`,
-    'sound',
-  );
-  const ttsCacheDir = path.join(rootDir, 'build', 'tts-cache');
+  const audioDirs = getPreviewAudioDirs(manifest, rootDir, storyRepoDir);
 
   const gazeMap: Record<string, 'left' | 'right'> = {};
   for (const portraitId of collectRequiredPortraitIds(manifest)) {
@@ -196,16 +307,14 @@ function buildEpisodeBundle(
   }
 
   const soundFiles: Record<string, string | null> = {};
+  const fallbackOggFiles: Record<string, string | null> = {};
+  const lineDurations: Record<string, number> = {};
   for (const { line } of collectManifestLines(manifest)) {
-    const missionOgg = path.join(missionSoundDir, `${line.ttsCacheKey}.ogg`);
-    const cacheOgg = path.join(ttsCacheDir, `${line.ttsCacheKey}.ogg`);
-    const candidate = fs.existsSync(missionOgg) ? missionOgg : fs.existsSync(cacheOgg) ? cacheOgg : null;
-    if (candidate) {
-      const dur = probeOggDurationSec(fs.readFileSync(candidate));
-      soundFiles[line.id] = dur > 0 ? `/sound/${line.ttsCacheKey}.ogg` : null;
-    } else {
-      soundFiles[line.id] = null;
-    }
+    const resolved = resolveLineAudioSource(manifest, line, audioDirs);
+    const hasAudio = resolved.vaultWavPath !== null || resolved.oggPath !== null;
+    soundFiles[line.id] = hasAudio ? `/preview-sound/${line.ttsCacheKey}.wav` : null;
+    fallbackOggFiles[line.id] = resolved.oggPath !== null ? `/sound/${line.ttsCacheKey}.ogg` : null;
+    lineDurations[line.id] = resolved.durationSec;
   }
 
   const vaultUrls: Record<string, string> = {};
@@ -219,6 +328,8 @@ function buildEpisodeBundle(
     gazeMap,
     defaultListenerBackdrops,
     soundFiles,
+    fallbackOggFiles,
+    lineDurations,
     vaultUrls,
   };
 }
@@ -309,6 +420,22 @@ function renderSimulatorHtml(episodeId: string): string {
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     .pill.warn { color: var(--warn); border-color: #6b5426; }
+    .volume-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-alt);
+      border: 1px solid #2c5b4f;
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-size: 12px;
+      color: var(--text);
+    }
+    .volume-control input[type="range"] {
+      width: 78px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
     .stage-wrapper {
       position: relative;
       width: 100%;
@@ -318,6 +445,9 @@ function renderSimulatorHtml(episodeId: string): string {
       border-radius: 8px;
       overflow: hidden;
       box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+    }
+    .stage-wrapper.scene-mode {
+      aspect-ratio: 16 / 9;
     }
     .dual-stage {
       position: absolute;
@@ -329,7 +459,6 @@ function renderSimulatorHtml(episodeId: string): string {
       transition: opacity 0.35s ease;
     }
     .stage-wrapper.scene-mode .dual-stage,
-    .stage-wrapper.video-mode .dual-stage,
     .stage-wrapper.walk-mode .dual-stage {
       opacity: 0;
       pointer-events: none;
@@ -383,7 +512,7 @@ function renderSimulatorHtml(episodeId: string): string {
       color: var(--text);
       letter-spacing: 0.03em;
     }
-    .scene-overlay, .walk-overlay, .video-overlay {
+    .scene-overlay, .walk-overlay {
       position: absolute;
       inset: 0;
       display: flex;
@@ -402,6 +531,23 @@ function renderSimulatorHtml(episodeId: string): string {
       width: 100%;
       height: 100%;
       object-fit: cover;
+      transform-origin: 50.65% 37.56%;
+      transform: scale(1);
+    }
+    .scene-overlay img.event-horizon-zoom {
+      transform: scale(7.5);
+      transition: transform 1.75s cubic-bezier(0.35, 0.0, 0.85, 1.0);
+    }
+    .event-horizon-flash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50.65% 37.56%, #ffffff 0%, #8be9ff 34%, #0ea5e9 68%, #020813 100%);
+    }
+    .event-horizon-flash.swelling {
+      opacity: 1;
+      transition: opacity 0.65s ease-in;
     }
     .stage-wrapper.walk-mode .walk-overlay {
       opacity: 1;
@@ -437,23 +583,55 @@ function renderSimulatorHtml(episodeId: string): string {
       font-size: 14px;
       line-height: 1.5;
     }
-    .stage-wrapper.video-mode .video-overlay {
-      opacity: 1;
-      pointer-events: auto;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px;
+    .cinema-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 9999;
+      background: #000;
+      display: none;
+      align-items: center;
+      justify-content: center;
     }
-    .video-overlay video {
+    .cinema-overlay.active {
+      display: flex;
+    }
+    .cinema-overlay video {
       width: 100%;
       height: 100%;
-      max-height: calc(100% - 42px);
+      object-fit: contain;
       background: #000;
-      border-radius: 6px;
     }
-    .video-controls {
+    .cinema-flash {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50.65% 37.56%, #ffffff 0%, #8be9ff 34%, #0ea5e9 68%, #020813 100%);
+      opacity: 1;
+      transition: opacity 0.45s ease-out;
+    }
+    .cinema-flash.dissolved {
+      opacity: 0;
+    }
+    .cinema-controls {
+      position: absolute;
+      top: 16px;
+      right: 16px;
       display: flex;
-      gap: 10px;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(6, 12, 16, 0.72);
+      border: 1px solid rgba(94, 242, 165, 0.3);
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 2;
+    }
+    .cinema-overlay.controls-visible .cinema-controls,
+    .cinema-controls:hover,
+    .cinema-controls:focus-within {
+      opacity: 1;
     }
     .dialogue-panel {
       background: var(--panel);
@@ -463,6 +641,28 @@ function renderSimulatorHtml(episodeId: string): string {
       display: flex;
       flex-direction: column;
       gap: 10px;
+      transition: opacity 0.35s ease;
+    }
+    .dialogue-panel.fading-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .unlock-banner {
+      width: 100%;
+      background: linear-gradient(90deg, #133b38 0%, #174939 100%);
+      color: #eafff5;
+      border: 1px solid var(--accent-cyan);
+      border-radius: 6px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      text-align: center;
+    }
+    .unlock-banner:hover {
+      border-color: var(--accent);
+      background: linear-gradient(90deg, #184d49 0%, #1d5d48 100%);
     }
     .speaker-row {
       display: flex;
@@ -556,6 +756,12 @@ function renderSimulatorHtml(episodeId: string): string {
         <button class="ctrl-btn" id="btn-replay">Replay Line</button>
         <button class="ctrl-btn active" id="btn-autoadvance">Auto-Advance: ON</button>
         <button class="ctrl-btn" id="btn-mute">Mute: OFF</button>
+        <label class="volume-control" for="volume-slider">
+          <span>Vol</span>
+          <input type="range" id="volume-slider" min="0" max="100" value="100" />
+          <span id="volume-label">100%</span>
+        </label>
+        <button class="ctrl-btn" id="btn-test-audio">Test Audio</button>
         <button class="ctrl-btn" id="btn-autoskip">Auto-Skip Walks: OFF</button>
         <button class="ctrl-btn" id="btn-restart">Restart</button>
       </div>
@@ -583,6 +789,7 @@ function renderSimulatorHtml(episodeId: string): string {
 
       <div class="scene-overlay">
         <img id="scene-plate-img" alt="Widescreen Scene Plate" />
+        <div class="event-horizon-flash" id="event-horizon-flash"></div>
       </div>
 
       <div class="walk-overlay">
@@ -593,17 +800,12 @@ function renderSimulatorHtml(episodeId: string): string {
           <button class="primary-btn" id="btn-arrive">Arrive at Destination -&gt;</button>
         </div>
       </div>
-
-      <div class="video-overlay">
-        <video id="cold-open-video" controls playsinline></video>
-        <div class="video-controls">
-          <button class="ctrl-btn" id="btn-replay-video">Replay Cold Open</button>
-          <button class="ctrl-btn" id="btn-close-video">Close &amp; Restart</button>
-        </div>
-      </div>
     </div>
 
-    <div class="dialogue-panel">
+    <div class="dialogue-panel" id="dialogue-panel">
+      <button class="unlock-banner" id="btn-unlock-audio" type="button" style="display:none;">
+        Click to Enable Voice Audio
+      </button>
       <div class="speaker-row">
         <div class="speaker-name" id="speaker-name">Loading...</div>
         <div class="line-badges">
@@ -618,6 +820,15 @@ function renderSimulatorHtml(episodeId: string): string {
     </div>
   </div>
 
+  <div class="cinema-overlay" id="cinema-overlay" aria-hidden="true">
+    <video id="cold-open-video" controls playsinline></video>
+    <div class="cinema-flash" id="cinema-flash"></div>
+    <div class="cinema-controls" id="cinema-controls">
+      <button class="ctrl-btn" id="btn-replay-video">Replay Intro</button>
+      <button class="ctrl-btn" id="btn-close-video">Exit Fullscreen &amp; Restart [Esc]</button>
+    </div>
+  </div>
+
   <audio id="voice-audio"></audio>
 
   <script>
@@ -628,6 +839,9 @@ function renderSimulatorHtml(episodeId: string): string {
       const btnReplay = document.getElementById('btn-replay');
       const btnAutoAdvance = document.getElementById('btn-autoadvance');
       const btnMute = document.getElementById('btn-mute');
+      const volumeSlider = document.getElementById('volume-slider');
+      const volumeLabelEl = document.getElementById('volume-label');
+      const btnTestAudio = document.getElementById('btn-test-audio');
       const btnAutoSkip = document.getElementById('btn-autoskip');
       const btnRestart = document.getElementById('btn-restart');
       const audioStatusEl = document.getElementById('audio-status');
@@ -644,15 +858,20 @@ function renderSimulatorHtml(episodeId: string): string {
       const rightTag = document.getElementById('right-tag');
 
       const scenePlateImg = document.getElementById('scene-plate-img');
+      const eventHorizonFlash = document.getElementById('event-horizon-flash');
       const walkKicker = document.getElementById('walk-kicker');
       const walkTitle = document.getElementById('walk-title');
       const walkDesc = document.getElementById('walk-desc');
       const btnArrive = document.getElementById('btn-arrive');
 
+      const cinemaOverlay = document.getElementById('cinema-overlay');
+      const cinemaFlash = document.getElementById('cinema-flash');
       const coldOpenVideo = document.getElementById('cold-open-video');
       const btnReplayVideo = document.getElementById('btn-replay-video');
       const btnCloseVideo = document.getElementById('btn-close-video');
 
+      const dialoguePanel = document.getElementById('dialogue-panel');
+      const btnUnlockAudio = document.getElementById('btn-unlock-audio');
       const speakerNameEl = document.getElementById('speaker-name');
       const lineCounterEl = document.getElementById('line-counter');
       const pacingBadgeEl = document.getElementById('pacing-badge');
@@ -663,6 +882,7 @@ function renderSimulatorHtml(episodeId: string): string {
       const audioEl = document.getElementById('voice-audio');
 
       let bundle = null;
+      let testAudioCtx = null;
       const state = {
         currentNodeId: null,
         lineIndex: 0,
@@ -671,12 +891,22 @@ function renderSimulatorHtml(episodeId: string): string {
         rightSlot: null,
         autoAdvance: true,
         muted: false,
+        volume: 1.0,
         autoSkipWalks: false,
         visitedHubs: new Set(),
         visitedChoices: new Set(),
         pendingWalkNodeId: null,
         advanceTimer: null,
+        flashTimer: null,
+        cinemaTimer: null,
+        controlsHideTimer: null,
         awaitingContinue: false,
+        awaitingFinaleContinue: false,
+        playSeq: 0,
+        needsAudioUnlock: false,
+        audioUnlocked: false,
+        inFinale: false,
+        cinemaVisible: false,
       };
 
       const ZONE_LABELS = {
@@ -695,11 +925,34 @@ function renderSimulatorHtml(episodeId: string): string {
         }
       }
 
+      function clearFinaleTimers() {
+        if (state.flashTimer !== null) {
+          clearTimeout(state.flashTimer);
+          state.flashTimer = null;
+        }
+        if (state.cinemaTimer !== null) {
+          clearTimeout(state.cinemaTimer);
+          state.cinemaTimer = null;
+        }
+        if (state.controlsHideTimer !== null) {
+          clearTimeout(state.controlsHideTimer);
+          state.controlsHideTimer = null;
+        }
+      }
+
+      function updateUnlockBanner() {
+        const show = Boolean(state.needsAudioUnlock && !state.muted && !state.inFinale);
+        btnUnlockAudio.style.display = show ? 'block' : 'none';
+      }
+
       function stopAudio() {
+        state.playSeq += 1;
         clearTimers();
+        audioEl.onended = null;
+        audioEl.onerror = null;
+        audioEl.ontimeupdate = null;
+        audioEl.onplaying = null;
         audioEl.pause();
-        audioEl.removeAttribute('src');
-        audioEl.load();
       }
 
       function isWidescreenBackdrop(bgId) {
@@ -761,12 +1014,16 @@ function renderSimulatorHtml(episodeId: string): string {
 
         if (isWidescreenBackdrop(effBg)) {
           stageWrapper.classList.add('scene-mode');
-          stageWrapper.classList.remove('walk-mode', 'video-mode');
+          stageWrapper.classList.remove('walk-mode');
+          scenePlateImg.classList.remove('event-horizon-zoom');
+          eventHorizonFlash.classList.remove('swelling');
           scenePlateImg.src = resolveBackdropUrl(effBg);
           return;
         }
 
-        stageWrapper.classList.remove('scene-mode', 'walk-mode', 'video-mode');
+        stageWrapper.classList.remove('scene-mode', 'walk-mode');
+        scenePlateImg.classList.remove('event-horizon-zoom');
+        eventHorizonFlash.classList.remove('swelling');
 
         const gaze = bundle.gazeMap[node.portraitId] || 'left';
         const preferredSide = gaze === 'right' ? 'left' : 'right';
@@ -809,6 +1066,7 @@ function renderSimulatorHtml(episodeId: string): string {
         choicesListEl.innerHTML = '';
         const isLast = state.lineIndex >= node.lines.length - 1;
         state.awaitingContinue = !isLast;
+        state.awaitingFinaleContinue = false;
 
         if (!isLast) {
           const btn = document.createElement('button');
@@ -823,13 +1081,16 @@ function renderSimulatorHtml(episodeId: string): string {
           const btn = document.createElement('button');
           btn.className = 'choice-btn';
           const isColdOpen = bundle.manifest.commitTrigger === 'prologue_cold_open';
-          btn.innerHTML = isColdOpen
-            ? '<span class="choice-tag">FINALE</span><span>Continue -&gt; Cold Open</span>'
-            : '<span class="choice-tag">END</span><span>Close Dialogue</span>';
+          state.awaitingFinaleContinue = isColdOpen;
+          if (isColdOpen) {
+            btn.textContent = 'Continue';
+          } else {
+            btn.innerHTML = '<span class="choice-tag">END</span><span>Close Dialogue</span>';
+          }
           btn.addEventListener('click', () => {
             stopAudio();
             if (isColdOpen) {
-              launchColdOpenVideo();
+              launchObservationFinale();
             } else {
               openNode(bundle.manifest.dialogueGraph.entryNodeId, { resetZone: true });
             }
@@ -865,6 +1126,111 @@ function renderSimulatorHtml(episodeId: string): string {
         }
       }
 
+      function playLineAudio(soundUrl, fallbackOggUrl, knownDurationSec, isLast) {
+        const seq = ++state.playSeq;
+        let attemptSeq = 0;
+        let triedFallback = false;
+        let currentUrl = soundUrl;
+
+        const formatPlayingLabel = () => {
+          const cur = Number.isFinite(audioEl.currentTime) ? audioEl.currentTime : 0;
+          const rawDur =
+            Number.isFinite(audioEl.duration) && audioEl.duration > 0
+              ? audioEl.duration
+              : knownDurationSec > 0
+                ? knownDurationSec
+                : 0;
+          const durStr = rawDur > 0 ? rawDur.toFixed(1) + 's' : '?s';
+          return 'AUDIO: PLAYING (' + cur.toFixed(1) + 's / ' + durStr + ')';
+        };
+
+        const tryFallbackOrError = (statusLabel) => {
+          if (!triedFallback && fallbackOggUrl && currentUrl !== fallbackOggUrl) {
+            triedFallback = true;
+            startPlayback(fallbackOggUrl);
+            return;
+          }
+          audioStatusEl.textContent = statusLabel;
+          audioStatusEl.className = 'pill warn';
+        };
+
+        const startPlayback = (url) => {
+          if (seq !== state.playSeq) return;
+          const attempt = ++attemptSeq;
+          currentUrl = url;
+
+          audioStatusEl.textContent = 'AUDIO: LOADING...';
+          audioStatusEl.className = 'pill';
+
+          audioEl.muted = false;
+          audioEl.volume = state.volume;
+          audioEl.src = url;
+
+          audioEl.onplaying = () => {
+            if (seq !== state.playSeq || attempt !== attemptSeq) return;
+            state.needsAudioUnlock = false;
+            state.audioUnlocked = true;
+            updateUnlockBanner();
+            audioStatusEl.textContent = formatPlayingLabel();
+            audioStatusEl.className = 'pill';
+          };
+
+          audioEl.ontimeupdate = () => {
+            if (seq !== state.playSeq || attempt !== attemptSeq) return;
+            if (!audioEl.paused) {
+              audioStatusEl.textContent = formatPlayingLabel();
+              audioStatusEl.className = 'pill';
+            }
+          };
+
+          audioEl.onended = () => {
+            if (seq !== state.playSeq || attempt !== attemptSeq) return;
+            audioStatusEl.textContent = 'AUDIO: COMPLETE';
+            audioStatusEl.className = 'pill';
+            if (!isLast && state.autoAdvance) {
+              state.advanceTimer = setTimeout(() => {
+                if (seq === state.playSeq) {
+                  advanceLine();
+                }
+              }, 300);
+            }
+          };
+
+          audioEl.onerror = () => {
+            if (seq !== state.playSeq || attempt !== attemptSeq) return;
+            tryFallbackOrError('AUDIO: ERROR');
+          };
+
+          const playPromise = audioEl.play();
+          if (playPromise && typeof playPromise.then === 'function') {
+            playPromise
+              .then(() => {
+                if (seq !== state.playSeq || attempt !== attemptSeq) return;
+                state.needsAudioUnlock = false;
+                state.audioUnlocked = true;
+                updateUnlockBanner();
+              })
+              .catch((err) => {
+                if (seq !== state.playSeq || attempt !== attemptSeq) return;
+                const msg = err && err.message ? String(err.message) : '';
+                if (
+                  err &&
+                  (err.name === 'NotAllowedError' || /notallowed|user didn't interact|gesture/i.test(msg))
+                ) {
+                  state.needsAudioUnlock = true;
+                  updateUnlockBanner();
+                  audioStatusEl.textContent = 'AUDIO: CLICK TO UNLOCK';
+                  audioStatusEl.className = 'pill warn';
+                  return;
+                }
+                tryFallbackOrError('AUDIO: ERROR');
+              });
+          }
+        };
+
+        startPlayback(soundUrl);
+      }
+
       function renderCurrentLine(suppressAudio) {
         clearTimers();
         const node = bundle.manifest.dialogueGraph.nodes[state.currentNodeId];
@@ -895,42 +1261,35 @@ function renderSimulatorHtml(episodeId: string): string {
         renderChoices(node);
 
         const soundUrl = bundle.soundFiles[line.id];
+        const fallbackOggUrl = bundle.fallbackOggFiles ? bundle.fallbackOggFiles[line.id] : null;
+        const knownDur = bundle.lineDurations ? (bundle.lineDurations[line.id] || 0) : 0;
         const isLast = state.lineIndex >= lines.length - 1;
         stopAudio();
 
         if (suppressAudio) {
+          state.needsAudioUnlock = false;
+          updateUnlockBanner();
           audioStatusEl.textContent = 'AUDIO: QUIET HUB RETURN';
           audioStatusEl.className = 'pill';
           return;
         }
 
         if (!soundUrl) {
+          state.needsAudioUnlock = false;
+          updateUnlockBanner();
           audioStatusEl.textContent = 'AUDIO: TEXT-ONLY STUB';
           audioStatusEl.className = 'pill warn';
           return;
         }
 
         if (state.muted) {
+          updateUnlockBanner();
           audioStatusEl.textContent = 'AUDIO: MUTED';
           audioStatusEl.className = 'pill warn';
           return;
         }
 
-        audioStatusEl.textContent = 'AUDIO: PLAYING';
-        audioStatusEl.className = 'pill';
-        audioEl.src = soundUrl;
-        audioEl.onended = () => {
-          audioStatusEl.textContent = 'AUDIO: COMPLETE';
-          if (!isLast && state.autoAdvance) {
-            state.advanceTimer = setTimeout(() => {
-              advanceLine();
-            }, 300);
-          }
-        };
-        audioEl.play().catch(() => {
-          audioStatusEl.textContent = 'AUDIO: CLICK REPLAY';
-          audioStatusEl.className = 'pill warn';
-        });
+        playLineAudio(soundUrl, fallbackOggUrl, knownDur, isLast);
       }
 
       function advanceLine() {
@@ -949,9 +1308,19 @@ function renderSimulatorHtml(episodeId: string): string {
         const node = bundle.manifest.dialogueGraph.nodes[nodeId];
         if (!node) return;
 
+        clearFinaleTimers();
+        state.inFinale = false;
+        state.cinemaVisible = false;
+        dialoguePanel.classList.remove('fading-out');
+        scenePlateImg.classList.remove('event-horizon-zoom');
+        eventHorizonFlash.classList.remove('swelling');
+        cinemaOverlay.classList.remove('active', 'controls-visible');
+        cinemaOverlay.setAttribute('aria-hidden', 'true');
+        cinemaFlash.classList.remove('dissolved');
+
         stopAudio();
         coldOpenVideo.pause();
-        stageWrapper.classList.remove('video-mode', 'walk-mode');
+        stageWrapper.classList.remove('walk-mode');
 
         if (opts.resetZone || node.zoneId !== state.activeZoneId) {
           state.activeZoneId = node.zoneId;
@@ -1001,6 +1370,8 @@ function renderSimulatorHtml(episodeId: string): string {
 
         if (nextNode.zoneId !== currentNode.zoneId && !state.autoSkipWalks) {
           stopAudio();
+          state.awaitingContinue = false;
+          state.awaitingFinaleContinue = false;
           state.pendingWalkNodeId = nextNode.id;
           const fromLabel = ZONE_LABELS[currentNode.zoneId] || currentNode.zoneId;
           const toLabel = ZONE_LABELS[nextNode.zoneId] || nextNode.zoneId;
@@ -1015,7 +1386,7 @@ function renderSimulatorHtml(episodeId: string): string {
             ? 'Descend from the Control Room and cross the 3D Stargate Gate Room floor beneath the iris and embarkation ramp toward the MALP Maintenance Bay.'
             : 'Closing 2D Portrait Dialogue to walk through the 3D Cheyenne Mountain SGC corridor to ' + toLabel + '.';
 
-          stageWrapper.classList.remove('scene-mode', 'video-mode');
+          stageWrapper.classList.remove('scene-mode');
           stageWrapper.classList.add('walk-mode');
           choicesListEl.innerHTML = '';
           return;
@@ -1024,15 +1395,183 @@ function renderSimulatorHtml(episodeId: string): string {
         openNode(nextNode.id);
       }
 
-      function launchColdOpenVideo() {
-        stopAudio();
-        stageWrapper.classList.remove('scene-mode', 'walk-mode');
-        stageWrapper.classList.add('video-mode');
-        const videoUrl = bundle.vaultUrls['intro_s01_sterling'] || '/vault/video/intro_s01_sterling.mp4';
-        coldOpenVideo.src = videoUrl;
-        coldOpenVideo.currentTime = 0;
-        coldOpenVideo.play().catch(() => {});
+      function showCinemaControlsTemporarily() {
+        cinemaOverlay.classList.add('controls-visible');
+        if (state.controlsHideTimer !== null) {
+          clearTimeout(state.controlsHideTimer);
+        }
+        state.controlsHideTimer = setTimeout(() => {
+          cinemaOverlay.classList.remove('controls-visible');
+          state.controlsHideTimer = null;
+        }, 2500);
       }
+
+      function launchObservationFinale() {
+        if (state.inFinale) return;
+        clearFinaleTimers();
+        stopAudio();
+        state.inFinale = true;
+        state.cinemaVisible = false;
+        state.awaitingContinue = false;
+        state.awaitingFinaleContinue = false;
+        state.needsAudioUnlock = false;
+        updateUnlockBanner();
+
+        const videoUrl =
+          (bundle && bundle.vaultUrls && bundle.vaultUrls['intro_s01_sterling']) ||
+          '/vault/video/intro_s01_sterling.mp4';
+
+        coldOpenVideo.muted = false;
+        coldOpenVideo.volume = state.volume;
+        if (coldOpenVideo.getAttribute('src') !== videoUrl) {
+          coldOpenVideo.src = videoUrl;
+        }
+        coldOpenVideo.currentTime = 0;
+        coldOpenVideo
+          .play()
+          .then(() => {
+            if (!state.cinemaVisible) {
+              coldOpenVideo.pause();
+              coldOpenVideo.currentTime = 0;
+            }
+          })
+          .catch(() => {});
+
+        dialoguePanel.classList.add('fading-out');
+        scenePlateImg.classList.remove('event-horizon-zoom');
+        eventHorizonFlash.classList.remove('swelling');
+        void scenePlateImg.offsetWidth;
+        scenePlateImg.classList.add('event-horizon-zoom');
+
+        state.flashTimer = setTimeout(() => {
+          state.flashTimer = null;
+          eventHorizonFlash.classList.add('swelling');
+        }, 1100);
+
+        state.cinemaTimer = setTimeout(() => {
+          state.cinemaTimer = null;
+          state.cinemaVisible = true;
+          cinemaFlash.classList.remove('dissolved');
+          cinemaOverlay.classList.add('active');
+          cinemaOverlay.setAttribute('aria-hidden', 'false');
+          showCinemaControlsTemporarily();
+
+          if (cinemaOverlay.requestFullscreen) {
+            cinemaOverlay.requestFullscreen().catch(() => {});
+          }
+
+          coldOpenVideo.muted = false;
+          coldOpenVideo.volume = state.volume;
+          coldOpenVideo.currentTime = 0;
+          coldOpenVideo.play().catch(() => {});
+
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              cinemaFlash.classList.add('dissolved');
+            });
+          });
+        }, 1750);
+      }
+
+      function exitColdOpenCinema() {
+        clearFinaleTimers();
+        if (!state.inFinale && !state.cinemaVisible) return;
+        state.inFinale = false;
+        state.cinemaVisible = false;
+
+        if (document.fullscreenElement && document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+
+        coldOpenVideo.pause();
+        coldOpenVideo.removeAttribute('src');
+        coldOpenVideo.load();
+
+        cinemaOverlay.classList.remove('active', 'controls-visible');
+        cinemaOverlay.setAttribute('aria-hidden', 'true');
+        cinemaFlash.classList.remove('dissolved');
+        dialoguePanel.classList.remove('fading-out');
+        scenePlateImg.classList.remove('event-horizon-zoom');
+        eventHorizonFlash.classList.remove('swelling');
+
+        state.visitedHubs.clear();
+        state.visitedChoices.clear();
+        state.pendingWalkNodeId = null;
+        openNode(bundle.manifest.dialogueGraph.entryNodeId, { resetZone: true });
+      }
+
+      function playTestAudioChime() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) {
+          audioStatusEl.textContent = 'AUDIO: NO WEBAUDIO';
+          audioStatusEl.className = 'pill warn';
+          return;
+        }
+        if (!testAudioCtx) {
+          testAudioCtx = new AudioCtx();
+        }
+        testAudioCtx
+          .resume()
+          .then(() => {
+            const now = testAudioCtx.currentTime;
+            const gain = testAudioCtx.createGain();
+            const merger = testAudioCtx.createChannelMerger(2);
+            const masterGain = Math.max(0.05, state.volume) * 0.22;
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(masterGain, now + 0.02);
+            gain.gain.setValueAtTime(masterGain, now + 0.14);
+            gain.gain.exponentialRampToValueAtTime(masterGain * 0.9, now + 0.16);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+            const osc = testAudioCtx.createOscillator();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(440, now);
+            osc.frequency.setValueAtTime(660, now + 0.16);
+
+            osc.connect(gain);
+            gain.connect(merger, 0, 0);
+            gain.connect(merger, 0, 1);
+            merger.connect(testAudioCtx.destination);
+
+            osc.start(now);
+            osc.stop(now + 0.44);
+            audioStatusEl.textContent = 'AUDIO: TEST CHIME (2CH)';
+            audioStatusEl.className = 'pill';
+          })
+          .catch(() => {
+            audioStatusEl.textContent = 'AUDIO: TEST ERROR';
+            audioStatusEl.className = 'pill warn';
+          });
+      }
+
+      function unlockAndReplayActiveLine() {
+        if (!state.needsAudioUnlock) return;
+        state.needsAudioUnlock = false;
+        state.audioUnlocked = true;
+        updateUnlockBanner();
+        if (!state.muted && !state.inFinale && state.currentNodeId) {
+          renderCurrentLine(false);
+        }
+      }
+
+      btnUnlockAudio.addEventListener('click', (e) => {
+        e.stopPropagation();
+        unlockAndReplayActiveLine();
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!state.needsAudioUnlock) return;
+        const target = e.target;
+        if (
+          target &&
+          typeof target.closest === 'function' &&
+          target.closest('button:not(#btn-unlock-audio), select, input, a, video')
+        ) {
+          return;
+        }
+        unlockAndReplayActiveLine();
+      });
 
       btnArrive.addEventListener('click', () => {
         if (state.pendingWalkNodeId) {
@@ -1056,11 +1595,24 @@ function renderSimulatorHtml(episodeId: string): string {
         btnMute.classList.toggle('active', state.muted);
         if (state.muted) {
           stopAudio();
+          updateUnlockBanner();
           audioStatusEl.textContent = 'AUDIO: MUTED';
           audioStatusEl.className = 'pill warn';
         } else {
           renderCurrentLine(false);
         }
+      });
+
+      volumeSlider.addEventListener('input', () => {
+        const pct = Math.max(0, Math.min(100, Number(volumeSlider.value) || 0));
+        state.volume = pct / 100;
+        volumeLabelEl.textContent = pct + '%';
+        audioEl.volume = state.volume;
+        coldOpenVideo.volume = state.volume;
+      });
+
+      btnTestAudio.addEventListener('click', () => {
+        playTestAudioChime();
       });
 
       btnAutoSkip.addEventListener('click', () => {
@@ -1081,27 +1633,45 @@ function renderSimulatorHtml(episodeId: string): string {
         openNode(beatSelect.value, { resetZone: true });
       });
 
+      cinemaOverlay.addEventListener('mousemove', () => {
+        if (state.cinemaVisible) {
+          showCinemaControlsTemporarily();
+        }
+      });
+
       btnReplayVideo.addEventListener('click', () => {
+        coldOpenVideo.muted = false;
+        coldOpenVideo.volume = state.volume;
         coldOpenVideo.currentTime = 0;
         coldOpenVideo.play().catch(() => {});
+        showCinemaControlsTemporarily();
       });
 
       btnCloseVideo.addEventListener('click', () => {
-        coldOpenVideo.pause();
-        coldOpenVideo.removeAttribute('src');
-        stageWrapper.classList.remove('video-mode');
-        state.visitedHubs.clear();
-        state.visitedChoices.clear();
-        openNode(bundle.manifest.dialogueGraph.entryNodeId, { resetZone: true });
+        exitColdOpenCinema();
+      });
+
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && state.cinemaVisible) {
+          exitColdOpenCinema();
+        }
       });
 
       window.addEventListener('keydown', (e) => {
+        if (e.code === 'Escape' && (state.inFinale || state.cinemaVisible)) {
+          e.preventDefault();
+          exitColdOpenCinema();
+          return;
+        }
         if (e.code !== 'Space') return;
         const tag = (document.activeElement && document.activeElement.tagName) || '';
         if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'VIDEO') return;
         if (state.awaitingContinue) {
           e.preventDefault();
           advanceLine();
+        } else if (state.awaitingFinaleContinue && !state.inFinale) {
+          e.preventDefault();
+          launchObservationFinale();
         }
       });
 
@@ -1139,17 +1709,7 @@ export function createDialoguePreviewServer(options: PreviewServerOptions = {}):
   const storyRepoDir = options.storyRepoDir ?? path.resolve(rootDir, '../arma3-sg2-story');
 
   const manifest = loadEpisodeManifest(episodeId, storyRepoDir);
-  const localVaultDir = path.join(rootDir, DEFAULT_VAULT_DIR);
-  const storyVaultDir = path.join(storyRepoDir, DEFAULT_VAULT_DIR);
-  const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'sgc_hub' };
-  const missionSoundDir = path.join(
-    rootDir,
-    'build',
-    'missions',
-    `${manifest.episodeId}.${target.mapSuffix}`,
-    'sound',
-  );
-  const ttsCacheDir = path.join(rootDir, 'build', 'tts-cache');
+  const audioDirs = getPreviewAudioDirs(manifest, rootDir, storyRepoDir);
 
   return http.createServer((req, res) => {
     const method = req.method ?? 'GET';
@@ -1177,7 +1737,7 @@ export function createDialoguePreviewServer(options: PreviewServerOptions = {}):
     }
 
     if (rawPath === '/api/episode') {
-      const bundle = buildEpisodeBundle(manifest, rootDir);
+      const bundle = buildEpisodeBundle(manifest, rootDir, storyRepoDir);
       if (method === 'HEAD') {
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end();
@@ -1189,7 +1749,10 @@ export function createDialoguePreviewServer(options: PreviewServerOptions = {}):
 
     if (rawPath.startsWith('/vault/')) {
       const subPath = rawPath.slice('/vault/'.length);
-      const resolved = resolveSafeFileInsideDirs(subPath, [localVaultDir, storyVaultDir]);
+      const resolved = resolveSafeFileInsideDirs(subPath, [
+        audioDirs.localVaultDir,
+        audioDirs.storyVaultDir,
+      ]);
       if (resolved.status !== 200) {
         sendError(res, resolved.status, resolved.message);
         return;
@@ -1198,9 +1761,80 @@ export function createDialoguePreviewServer(options: PreviewServerOptions = {}):
       return;
     }
 
+    if (rawPath.startsWith('/preview-sound/')) {
+      const subPath = rawPath.slice('/preview-sound/'.length);
+      let decoded = '';
+      try {
+        decoded = decodeURIComponent(subPath);
+      } catch {
+        sendError(res, 403, 'Forbidden: malformed path encoding');
+        return;
+      }
+
+      if (
+        subPath.includes('..') ||
+        subPath.includes('/') ||
+        subPath.includes('\\') ||
+        subPath.includes('\0') ||
+        decoded.includes('..') ||
+        decoded.includes('/') ||
+        decoded.includes('\\') ||
+        decoded.includes('\0') ||
+        !/^[a-f0-9]{64}\.wav$/i.test(decoded)
+      ) {
+        sendError(res, 403, 'Forbidden: invalid preview sound cache key');
+        return;
+      }
+
+      const ttsCacheKey = decoded.slice(0, -'.wav'.length).toLowerCase();
+      const matching = collectManifestLines(manifest).find(
+        ({ line }) => line.ttsCacheKey === ttsCacheKey,
+      );
+      if (!matching) {
+        sendError(res, 404, 'Not Found');
+        return;
+      }
+
+      const resolved = resolveLineAudioSource(manifest, matching.line, audioDirs);
+      const srcPath = resolved.vaultWavPath ?? resolved.oggPath;
+      if (!srcPath) {
+        sendError(res, 404, 'Not Found');
+        return;
+      }
+
+      const cachedWavPath = path.join(audioDirs.previewWavCacheDir, `${ttsCacheKey}_v2.wav`);
+      const srcStat = fs.statSync(srcPath);
+      const cacheValid =
+        fs.existsSync(cachedWavPath) &&
+        fs.statSync(cachedWavPath).size >= 44 &&
+        fs.statSync(cachedWavPath).mtimeMs >= srcStat.mtimeMs;
+
+      if (!cacheValid) {
+        try {
+          fs.mkdirSync(audioDirs.previewWavCacheDir, { recursive: true });
+          const rawBuf = fs.readFileSync(srcPath);
+          const effect = resolved.vaultWavPath ? (matching.line.audioEffect ?? 'none') : 'none';
+          const wavBuf = transcodeToStereoPreviewWav(rawBuf, effect);
+          const tmpPath = `${cachedWavPath}.tmp-${process.pid}-${Date.now()}`;
+          fs.writeFileSync(tmpPath, wavBuf);
+          fs.renameSync(tmpPath, cachedWavPath);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          sendError(res, 500, `Failed transcoding preview WAV: ${msg}`);
+          return;
+        }
+      }
+
+      serveFileWithRangeSupport(req, res, cachedWavPath);
+      return;
+    }
+
     if (rawPath.startsWith('/sound/')) {
       const subPath = rawPath.slice('/sound/'.length);
-      const resolved = resolveSafeFileInsideDirs(subPath, [missionSoundDir, ttsCacheDir]);
+      const resolved = resolveSafeFileInsideDirs(subPath, [
+        audioDirs.missionSoundDir,
+        audioDirs.ttsCacheDir,
+      ]);
       if (resolved.status !== 200) {
         sendError(res, resolved.status, resolved.message);
         return;
