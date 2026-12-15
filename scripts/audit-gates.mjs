@@ -95,32 +95,147 @@ for (const linkName of ['CLAUDE.md', 'GEMINI.md']) {
   }
 }
 
-const REQUIRED_AGENT_GUIDES = [
-  'ARMA-RESEARCHER.md',
-  'TECH-DOCUMENTER.md',
-  'ENGINE-TTS.md',
-  'MISSION-INTEGRATOR.md',
-  'TECH-VALIDATOR.md',
+const REQUIRED_SKILLS = [
+  'sg2-coordinator',
+  'sg2-arma-research',
+  'sg2-docs-sync',
+  'sg2-compiler',
+  'sg2-sqf-runtime',
+  'sg2-media-pipeline',
+  'sg2-mission-sqm',
+  'sg2-review',
 ];
-const MAX_AGENT_DOC_LINES = 140;
-const MAX_AGENT_DOC_BYTES = 10240;
+const MAX_SKILL_LINES = 140;
+const MAX_SKILL_BYTES = 10240;
+const MAX_AGENTS_MD_LINES = 90;
+const MAX_AGENTS_MD_BYTES = 8192;
 
-for (const guideName of REQUIRED_AGENT_GUIDES) {
-  const guidePath = path.join(ROOT_DIR, 'docs/agents', guideName);
-  const r = rel(guidePath);
-  if (!fs.existsSync(guidePath)) {
-    addViolation('Gate 1', 'Required Agent Guides', r, `Missing ${r}`);
-    continue;
+function validateSkillFrontmatter(content, expectedName) {
+  const lines = content.split(/\r?\n/);
+  if (lines[0] !== '---') {
+    return 'Missing YAML frontmatter opening "---" on line 1';
   }
-  const content = fs.readFileSync(guidePath, 'utf8');
-  const lineCount = content.split('\n').length;
-  const byteSize = Buffer.byteLength(content, 'utf8');
-  if (lineCount > MAX_AGENT_DOC_LINES || byteSize > MAX_AGENT_DOC_BYTES) {
+  const endIdx = lines.indexOf('---', 1);
+  if (endIdx === -1) {
+    return 'Missing YAML frontmatter closing "---"';
+  }
+  const fmLines = lines.slice(1, endIdx);
+  let foundName = null;
+  let hasDescription = false;
+
+  for (let i = 0; i < fmLines.length; i += 1) {
+    const line = fmLines[i];
+    const nameMatch = line.match(/^name:\s*(.+?)\s*$/);
+    if (nameMatch) {
+      foundName = nameMatch[1].replace(/^['"]|['"]$/g, '');
+      continue;
+    }
+    const descMatch = line.match(/^description:\s*(.*)$/);
+    if (descMatch) {
+      const rest = descMatch[1].trim();
+      if (rest && !/^[>|][+-]?$/.test(rest)) {
+        hasDescription = true;
+      } else {
+        // Check folded/literal block lines indented beneath description:
+        for (let j = i + 1; j < fmLines.length; j += 1) {
+          const blockLine = fmLines[j];
+          if (/^\S/.test(blockLine)) break;
+          if (blockLine.trim().length > 0) {
+            hasDescription = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  if (foundName !== expectedName) {
+    return `Frontmatter name "${foundName ?? ''}" must match directory "${expectedName}"`;
+  }
+  if (!hasDescription) {
+    return 'Frontmatter must include a non-empty description';
+  }
+  return null;
+}
+
+const agentsMdPath = path.join(ROOT_DIR, 'AGENTS.md');
+if (!fs.existsSync(agentsMdPath)) {
+  addViolation('Gate 1', 'Core Rules Size Budget', 'AGENTS.md', 'Missing AGENTS.md');
+} else {
+  const agentsContent = fs.readFileSync(agentsMdPath, 'utf8');
+  const agentsLines = agentsContent.split('\n').length;
+  const agentsBytes = Buffer.byteLength(agentsContent, 'utf8');
+  if (agentsLines > MAX_AGENTS_MD_LINES || agentsBytes > MAX_AGENTS_MD_BYTES) {
     addViolation(
       'Gate 1',
-      'Agent Guide Size Budget',
+      'Core Rules Size Budget',
+      'AGENTS.md',
+      `Exceeds ceiling (${agentsLines} lines / ${agentsBytes} bytes; max ${MAX_AGENTS_MD_LINES} lines / ${MAX_AGENTS_MD_BYTES} bytes)`,
+    );
+  }
+}
+
+const skillsRootDir = path.join(ROOT_DIR, '.agents/skills');
+if (fs.existsSync(skillsRootDir)) {
+  for (const entry of fs.readdirSync(skillsRootDir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const skillFile = path.join(skillsRootDir, entry.name, 'SKILL.md');
+    if (!fs.existsSync(skillFile)) {
+      addViolation(
+        'Gate 1',
+        'Skill Directory Structure',
+        `.agents/skills/${entry.name}`,
+        `Directory lacks SKILL.md: .agents/skills/${entry.name}`,
+      );
+    }
+  }
+}
+
+for (const skillName of REQUIRED_SKILLS) {
+  const skillPath = path.join(skillsRootDir, skillName, 'SKILL.md');
+  const r = rel(skillPath);
+  if (!fs.existsSync(skillPath)) {
+    addViolation('Gate 1', 'Required Skills', r, `Missing ${r}`);
+    continue;
+  }
+  const content = fs.readFileSync(skillPath, 'utf8');
+  const lineCount = content.split('\n').length;
+  const byteSize = Buffer.byteLength(content, 'utf8');
+  if (lineCount > MAX_SKILL_LINES || byteSize > MAX_SKILL_BYTES) {
+    addViolation(
+      'Gate 1',
+      'Skill Size Budget',
       r,
-      `Exceeds ceiling (${lineCount} lines / ${byteSize} bytes; max ${MAX_AGENT_DOC_LINES} lines / ${MAX_AGENT_DOC_BYTES} bytes)`,
+      `Exceeds ceiling (${lineCount} lines / ${byteSize} bytes; max ${MAX_SKILL_LINES} lines / ${MAX_SKILL_BYTES} bytes)`,
+    );
+  }
+  const fmError = validateSkillFrontmatter(content, skillName);
+  if (fmError) {
+    addViolation('Gate 1', 'Skill Frontmatter', r, fmError);
+  }
+}
+
+const hooksJsonPath = path.join(ROOT_DIR, '.agents/hooks.json');
+if (!fs.existsSync(hooksJsonPath)) {
+  addViolation('Gate 1', 'Agent Hooks Config', '.agents/hooks.json', 'Missing .agents/hooks.json');
+} else {
+  const hooksRaw = fs.readFileSync(hooksJsonPath, 'utf8');
+  try {
+    JSON.parse(hooksRaw);
+  } catch (err) {
+    addViolation(
+      'Gate 1',
+      'Agent Hooks Config',
+      '.agents/hooks.json',
+      `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+  if (!hooksRaw.includes('scripts/hooks/guard-sibling-repos.mjs')) {
+    addViolation(
+      'Gate 1',
+      'Agent Hooks Config',
+      '.agents/hooks.json',
+      'Must reference scripts/hooks/guard-sibling-repos.mjs',
     );
   }
 }
@@ -160,11 +275,20 @@ const EPHEMERAL_HANDOFF_REF_RE =
 const permanentDocFiles = ['README.md', 'AGENTS.md', 'CONTEXT.md', 'docs/BACKLOG.md'].map(
   (docRel) => path.join(ROOT_DIR, docRel),
 );
-for (const docSubdir of ['docs/adr', 'docs/agents', 'docs/episodes']) {
+for (const docSubdir of ['docs/adr', 'docs/episodes']) {
   const dirAbs = path.join(ROOT_DIR, docSubdir);
   if (fs.existsSync(dirAbs)) {
     for (const entry of fs.readdirSync(dirAbs).filter((f) => f.endsWith('.md')).sort()) {
       permanentDocFiles.push(path.join(dirAbs, entry));
+    }
+  }
+}
+if (fs.existsSync(skillsRootDir)) {
+  for (const entry of fs.readdirSync(skillsRootDir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    if (!entry.isDirectory()) continue;
+    const skillDoc = path.join(skillsRootDir, entry.name, 'SKILL.md');
+    if (fs.existsSync(skillDoc)) {
+      permanentDocFiles.push(skillDoc);
     }
   }
 }
@@ -198,9 +322,11 @@ for (const file of allRepoFiles) {
     r.startsWith('scripts/') ||
     r.startsWith('tests/') ||
     r.startsWith('build/missions/') ||
+    r.startsWith('.agents/') ||
+    r.startsWith('.githooks/') ||
     !r.includes('/');
 
-  if (inTextDir && TEXT_EXTENSIONS.has(ext)) {
+  if (inTextDir && (TEXT_EXTENSIONS.has(ext) || (r.startsWith('.githooks/') && (ext === '' || ext === '.sh')))) {
     const lines = fs.readFileSync(file, 'utf8').split('\n');
     lines.forEach((lineText, idx) => {
       if (lineText.includes(EM_DASH) || lineText.includes(EM_DASH_ENTITY)) {
@@ -895,7 +1021,7 @@ if (!fs.existsSync(sqmPath)) {
     'Gate 4',
     'Thin Spatial Map Existence',
     sqmRel,
-    'Missing src/episodes/ep00/mission.sqm (pending Stage 2b MISSION-INTEGRATOR)',
+    'Missing src/episodes/ep00/mission.sqm (pending sg2-mission-sqm)',
   );
 } else if (ep00Manifest) {
   const sqmContent = fs.readFileSync(sqmPath, 'utf8');

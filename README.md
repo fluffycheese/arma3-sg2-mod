@@ -14,13 +14,18 @@ Downstream Arma 3 TypeScript-to-SQF mission compiler, 2D **Portrait Dialogue** G
 
 ---
 
-## Sub-Agent Pipeline
+## Agent Roles and Skills
 
-1. **Stage 0 (`ARMA-RESEARCHER`)**: Read-only recon of Arma 3 SQF/GUI APIs, `CBA_A3`, Stargate Workshop classnames, upstream `epXX-manifest.json` contracts, and cross-repo drift (`docs/agents/ARMA-RESEARCHER.md`).
-2. **Stage 1 (`TECH-DOCUMENTER`)**: Syncs `CONTEXT.md` and `docs/adr/` byte-for-byte from `../arma3-sg2-story` and maintains `docs/episodes/epXX-wiring.md`, `README.md`, `AGENTS.md`, and stage guides (`docs/agents/TECH-DOCUMENTER.md`).
-3. **Stage 2a (`ENGINE-TTS`)**: Owns `src/compiler/`, `src/runtime/`, `src/tts/`, `scripts/audit-gates.mjs`, and `tests/` (`docs/agents/ENGINE-TTS.md`).
-4. **Stage 2b (`MISSION-INTEGRATOR`)**: Wires Eden **Thin Spatial Maps** (`src/episodes/epXX/mission.sqm`) with 1:1 manifest entity ID parity and zero inline multi-line SQF (`docs/agents/MISSION-INTEGRATOR.md`).
-5. **Stage 3 (`TECH-VALIDATOR`)**: Runs `npm run build && npm run audit:gates && npm test` and signs off across Gates 1-4 (`docs/agents/TECH-VALIDATOR.md`).
+Core rules live in [`AGENTS.md`](AGENTS.md), and role procedures are on-demand skills in [`.agents/skills/`](.agents/skills/). `npm run check` is the deterministic verification gate, and `sg2-review` is optional.
+
+- [`sg2-coordinator`](.agents/skills/sg2-coordinator/SKILL.md): Task routing, stage and model selection, final `npm run check`, commits, and branch promotion.
+- [`sg2-arma-research`](.agents/skills/sg2-arma-research/SKILL.md): Read-only BIKI/CBA/Workshop recon, mod scouting, and cross-repo drift audit.
+- [`sg2-docs-sync`](.agents/skills/sg2-docs-sync/SKILL.md): Pulls `CONTEXT.md` and ADRs from `../arma3-sg2-story`, and maintains wiring specs, catalog, and guides.
+- [`sg2-compiler`](.agents/skills/sg2-compiler/SKILL.md): TypeScript manifest-to-SQF/HPP compiler, browser preview, `audit-gates.mjs`, hooks, tests, and `package.json`.
+- [`sg2-sqf-runtime`](.agents/skills/sg2-sqf-runtime/SKILL.md): `src/runtime/` 2D GUI dialogs (`.hpp`), SQF state machines, SGC Hub crew/lighting, and large-interior guardrails.
+- [`sg2-media-pipeline`](.agents/skills/sg2-media-pipeline/SKILL.md): OpenAI TTS SHA-256 voice cache (`src/tts/`) and Cloudflare R2 media vault sync/push (`src/assets/`).
+- [`sg2-mission-sqm`](.agents/skills/sg2-mission-sqm/SKILL.md): Eden **Thin Spatial Maps** (`src/episodes/epXX/mission.sqm`), embedded **SGC Hub** box, zones, triggers, and master/squad scripts.
+- [`sg2-review`](.agents/skills/sg2-review/SKILL.md): Optional judgment review for new Episodes, large runtime changes, or lore-sensitive UI copy.
 
 ---
 
@@ -29,11 +34,22 @@ Downstream Arma 3 TypeScript-to-SQF mission compiler, 2D **Portrait Dialogue** G
 ```text
 arma3-sg2-mod/
 ├── CONTEXT.md                       # Byte-for-byte mirror of ../arma3-sg2-story/CONTEXT.md
-├── AGENTS.md                        # Core compiler/runtime rules (CLAUDE.md & GEMINI.md symlink here)
+├── AGENTS.md                        # Core always-loaded rules (CLAUDE.md & GEMINI.md symlink here)
 ├── example.env                      # Repo-local env template for OpenAI TTS and Cloudflare R2
+├── .agents/
+│   ├── hooks.json                   # Sibling-repo write guard
+│   └── skills/                      # On-demand role skills (<= 140 lines, <= 10,240 bytes each)
+│       ├── sg2-coordinator/
+│       ├── sg2-arma-research/
+│       ├── sg2-docs-sync/
+│       ├── sg2-compiler/
+│       ├── sg2-sqf-runtime/
+│       ├── sg2-media-pipeline/
+│       ├── sg2-mission-sqm/
+│       └── sg2-review/
+├── .githooks/                       # Local git hooks (pre-commit hygiene, pre-push check)
 ├── docs/
 │   ├── adr/                         # Byte-for-byte mirror of ../arma3-sg2-story/docs/adr/
-│   ├── agents/                      # Bounded stage guides (<= 140 lines, <= 10,240 bytes)
 │   ├── episodes/ep00-wiring.md      # Technical Episode 0 wiring spec (<= 220 lines)
 │   ├── mod-catalog.json             # Approved Mod Catalog (Scouted -> Verified Workshop registry)
 │   └── BACKLOG.md                   # Deferred feature backlog & /grill-with-docs brainstorm log
@@ -44,7 +60,9 @@ arma3-sg2-mod/
 │   ├── runtime/                     # 2D Portrait Dialogue GUI, Recap Selector & Season Dossier SQF
 │   ├── tts/                         # SHA-256 cached OpenAI TTS .ogg synthesizer (--text-only default)
 │   └── episodes/ep00/mission.sqm    # Eden Thin Spatial Map for SGC Hub Prologue
-├── scripts/audit-gates.mjs          # Deterministic QA gate checker (Gates 1-4)
+├── scripts/
+│   ├── audit-gates.mjs              # Deterministic QA gate checker (Gates 1-4)
+│   └── hooks/                       # Agent and git hook scripts
 ├── tests/                           # Compiler, TTS cache, and SQF bracket-balance unit tests
 └── build/                           # Disposable compiled mission outputs (gitignored)
 ```
@@ -53,13 +71,13 @@ arma3-sg2-mod/
 
 ## Key Documents
 
-- [`CONTEXT.md`](CONTEXT.md): Canonical 36-term ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
-- [`AGENTS.md`](AGENTS.md): Core compiler rules, 5-stage pipeline, worker model discipline, and git workflow (`CLAUDE.md` and `GEMINI.md` symlink here).
+- [`CONTEXT.md`](CONTEXT.md): Canonical ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
+- [`AGENTS.md`](AGENTS.md): Always-loaded core rules, commands, role/skill map, and git workflow (`CLAUDE.md` and `GEMINI.md` symlink here).
 - [`docs/mod-catalog.json`](docs/mod-catalog.json): **Approved Mod Catalog** tracking Season 1 **Season Core Modpack** and **Episode Add-On Modpack** Workshop candidates from `scouted` to `verified` (`ADR-0006`).
-- [`docs/armory-loadouts.md`](docs/armory-loadouts.md): **SGC Hub** Armory, wardrobe modpack split (`ADR-0006`), 7 squad-wide Deployment Kits, Portrait-to-3D continuity, and `camouflageCoef` consequence spec.
-- [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist (`B-001`..`B-009`).
+- [`docs/armory-loadouts.md`](docs/armory-loadouts.md): **SGC Hub** Armory, wardrobe modpack split (`ADR-0006`), squad-wide Deployment Kits, Portrait-to-3D continuity, and `camouflageCoef` consequence spec.
+- [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist.
 - [`docs/episodes/ep00-wiring.md`](docs/episodes/ep00-wiring.md): Episode 0 ("Prologue: The Second Chance") technical wiring specification, Dual-Pane `IDD 5200` / `IDD 5300` mapping, and `mission.sqm` entity ID table.
-- [`docs/agents/ARMA-RESEARCHER.md`](docs/agents/ARMA-RESEARCHER.md), [`docs/agents/TECH-DOCUMENTER.md`](docs/agents/TECH-DOCUMENTER.md), [`docs/agents/ENGINE-TTS.md`](docs/agents/ENGINE-TTS.md), [`docs/agents/MISSION-INTEGRATOR.md`](docs/agents/MISSION-INTEGRATOR.md), [`docs/agents/TECH-VALIDATOR.md`](docs/agents/TECH-VALIDATOR.md): Bounded stage guides (`<= 140` lines, `<= 10,240` bytes).
+- [`.agents/skills/`](.agents/skills/): On-demand role skills (each `<= 140` lines / `<= 10,240` bytes).
 - Architectural Decision Records ([`docs/adr/`](docs/adr/), byte-for-byte mirror of upstream):
   - [`0001-arma-3-engine-with-2d-portrait-dialogue.md`](docs/adr/0001-arma-3-engine-with-2d-portrait-dialogue.md)
   - [`0002-embedded-3d-sgc-via-workshop-dependency.md`](docs/adr/0002-embedded-3d-sgc-via-workshop-dependency.md)
@@ -72,6 +90,16 @@ arma3-sg2-mod/
   - [`0009-provider-agnostic-visual-direction-and-art-bible.md`](docs/adr/0009-provider-agnostic-visual-direction-and-art-bible.md)
   - [`0010-provider-agnostic-musical-direction-and-music-bible.md`](docs/adr/0010-provider-agnostic-musical-direction-and-music-bible.md)
   - [`0011-field-banter-and-episodic-poi-pacing.md`](docs/adr/0011-field-banter-and-episodic-poi-pacing.md)
+
+---
+
+## Setup
+
+Enable local git hooks once after cloning:
+
+```bash
+git config core.hooksPath .githooks
+```
 
 ---
 
