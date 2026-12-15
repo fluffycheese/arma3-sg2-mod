@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -21,13 +22,19 @@ import {
   computeTtsCacheKey,
   type EpisodeManifest,
 } from '../src/compiler/manifest-loader.ts';
+import { createDialoguePreviewServer } from '../src/preview/dialogue-preview-server.ts';
 import {
   AUDIO_EFFECT_FFMPEG_FILTERS,
   buildFfmpegVorbisArgs,
   isOggVorbisBuffer,
+  probeOggDurationSec,
+  resolveFfmpegBinary,
   transcodeToOggVorbis,
 } from '../src/tts/audio-transcode.ts';
-import { syncEpisodeTtsAssets } from '../src/tts/synthesize-tts.ts';
+import {
+  createTtsStubOggBuffer,
+  syncEpisodeTtsAssets,
+} from '../src/tts/synthesize-tts.ts';
 
 const ROOT_DIR = process.cwd();
 const STORY_REPO_DIR = path.resolve(ROOT_DIR, '../arma3-sg2-story');
@@ -499,6 +506,11 @@ describe('buildEpisode 3-tier portrait priority', () => {
         fs.readFileSync(path.join(STORY_REPO_DIR, 'dist', 'episodes', 'ep00-manifest.json'), 'utf8'),
       ) as EpisodeManifest;
       delete unpinnedEp00.assetLock;
+      for (const node of Object.values(unpinnedEp00.dialogueGraph.nodes)) {
+        for (const line of node.lines) {
+          delete line.curatedAudioSha256;
+        }
+      }
       fs.writeFileSync(
         path.join(storyUnpinnedEpisodesDir, 'ep00-manifest.json'),
         JSON.stringify(unpinnedEp00, null, 2),
@@ -913,6 +925,141 @@ describe('audio-transcode.ts & hybrid curated/live Ogg Vorbis synthesize-tts.ts'
       ]);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('resolveFfmpegBinary & probeOggDurationSec', () => {
+  it('honors explicit ffmpegPath, FFMPEG_PATH env, and NixOS store resolution', () => {
+    assert.equal(resolveFfmpegBinary('/nonexistent/custom-ffmpeg'), '/nonexistent/custom-ffmpeg');
+
+    const prevEnv = process.env.FFMPEG_PATH;
+    try {
+      process.env.FFMPEG_PATH = '/opt/test/ffmpeg';
+      assert.equal(resolveFfmpegBinary(), '/opt/test/ffmpeg');
+      delete process.env.FFMPEG_PATH;
+      const resolved = resolveFfmpegBinary();
+      assert.ok(typeof resolved === 'string' && resolved.length > 0);
+    } finally {
+      if (prevEnv !== undefined) {
+        process.env.FFMPEG_PATH = prevEnv;
+      } else {
+        delete process.env.FFMPEG_PATH;
+      }
+    }
+  });
+
+  it('probes Ogg Vorbis duration accurately and returns 0 for stubs or invalid buffers', () => {
+    assert.equal(probeOggDurationSec(Buffer.alloc(0)), 0);
+    assert.equal(probeOggDurationSec(Buffer.from('RIFF\x00\x00\x00\x00WAVE', 'ascii')), 0);
+    assert.equal(probeOggDurationSec(createTtsStubOggBuffer('a'.repeat(64))), 0);
+
+    // Construct synthetic 2-page Ogg Vorbis buffer: sampleRate=44100, granule=66150 -> 1.50s
+    const bosPage = Buffer.alloc(28 + 30);
+    bosPage.write('OggS', 0, 4, 'ascii');
+    bosPage.writeUInt8(0x00, 4);
+    bosPage.writeUInt8(0x02, 5);
+    bosPage.writeBigInt64LE(0n, 6);
+    bosPage.writeUInt8(1, 26);
+    bosPage.writeUInt8(30, 27);
+    Buffer.from([0x01, 0x76, 0x6f, 0x72, 0x62, 0x69, 0x73]).copy(bosPage, 28);
+    bosPage.writeUInt32LE(44100, 28 + 12);
+
+    const eosPage = Buffer.alloc(28 + 8);
+    eosPage.write('OggS', 0, 4, 'ascii');
+    eosPage.writeUInt8(0x00, 4);
+    eosPage.writeUInt8(0x04, 5);
+    eosPage.writeBigInt64LE(66150n, 6);
+    eosPage.writeUInt8(1, 26);
+    eosPage.writeUInt8(8, 27);
+
+    const oggBuf = Buffer.concat([bosPage, eosPage]);
+    assert.equal(probeOggDurationSec(oggBuf), 1.5);
+  });
+});
+
+describe('createDialoguePreviewServer HTTP simulator smoke tests', () => {
+  it('serves HTML UI, /api/episode bundle, Range /vault/* media, and rejects traversal with 403', async () => {
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sg2-preview-test-'));
+    const vaultSamplePath = path.join(tmpRoot, '.sg2-vault', 'video', 'intro_s01_sterling.mp4');
+    fs.mkdirSync(path.dirname(vaultSamplePath), { recursive: true });
+    const sampleBytes = Buffer.from('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'ascii');
+    fs.writeFileSync(vaultSamplePath, sampleBytes);
+
+    const server = createDialoguePreviewServer({
+      episodeId: 'ep00',
+      rootDir: tmpRoot,
+      storyRepoDir: STORY_REPO_DIR,
+    });
+
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const addr = server.address();
+      assert.ok(addr && typeof addr === 'object');
+      const baseUrl = `http://127.0.0.1:${addr.port}`;
+
+      const htmlRes = await fetch(`${baseUrl}/`);
+      assert.equal(htmlRes.status, 200);
+      const htmlText = await htmlRes.text();
+      assert.ok(htmlText.includes('pane-left'));
+      assert.ok(htmlText.includes('pane-right'));
+      assert.ok(htmlText.includes('/api/episode'));
+      assert.equal(htmlText.includes('\u2014'), false);
+
+      const apiRes = await fetch(`${baseUrl}/api/episode`);
+      assert.equal(apiRes.status, 200);
+      const bundle = (await apiRes.json()) as {
+        episodeId: string;
+        manifest: EpisodeManifest;
+        gazeMap: Record<string, string>;
+        defaultListenerBackdrops: Record<string, { backdropId: string }>;
+        soundFiles: Record<string, string | null>;
+        vaultUrls: Record<string, string>;
+      };
+      assert.equal(bundle.episodeId, 'ep00');
+      assert.equal(Object.keys(bundle.manifest.dialogueGraph.nodes).length, 40);
+      assert.equal(bundle.gazeMap.portrait_hammond, 'right');
+      assert.equal(bundle.gazeMap.portrait_mercer, 'left');
+      assert.equal(
+        bundle.defaultListenerBackdrops.zone_sgc_armory.backdropId,
+        'backdrop_portrait_sgc_armory_a',
+      );
+      assert.equal(bundle.vaultUrls.intro_s01_sterling, '/vault/video/intro_s01_sterling.mp4');
+
+      const rangeRes = await fetch(`${baseUrl}/vault/video/intro_s01_sterling.mp4`, {
+        headers: { Range: 'bytes=0-15' },
+      });
+      assert.equal(rangeRes.status, 206);
+      assert.equal(rangeRes.headers.get('content-range'), `bytes 0-15/${sampleBytes.length}`);
+      const rangeBody = Buffer.from(await rangeRes.arrayBuffer());
+      assert.deepEqual(rangeBody, sampleBytes.subarray(0, 16));
+
+      const rawRequestStatus = (reqPath: string): Promise<number> =>
+        new Promise<number>((resolve, reject) => {
+          const req = http.request(
+            {
+              hostname: '127.0.0.1',
+              port: addr.port,
+              path: reqPath,
+              method: 'GET',
+            },
+            (res) => {
+              res.resume();
+              resolve(res.statusCode ?? 0);
+            },
+          );
+          req.on('error', reject);
+          req.end();
+        });
+
+      assert.equal(await rawRequestStatus('/vault/%2e%2e/secret.txt'), 403);
+      assert.equal(await rawRequestStatus('/vault/../../etc/passwd'), 403);
+      assert.equal(await rawRequestStatus('/sound/../../secret.ogg'), 403);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve())),
+      );
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
 });
