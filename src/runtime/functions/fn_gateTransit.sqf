@@ -1,4 +1,4 @@
-// Stargate SG-2: Gate Transit & Outbound Season Dossier Commit Handler (ADR-0002 / ADR-0003)
+// Stargate SG-2: Gate Transit, Prologue Observation Cold-Open & Season Dossier Commit Handler (ADR-0002 / ADR-0003)
 
 SG2_fnc_executeGateTransit = {
     params [
@@ -21,12 +21,53 @@ SG2_fnc_executeGateTransit = {
     true
 };
 
+SG2_fnc_onObservationFinale = {
+    if (missionNamespace getVariable ["sg2_observation_finale_fired", false]) exitWith {false};
+    missionNamespace setVariable ["sg2_observation_finale_fired", true];
+
+    private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
+    private _commitTrigger = _meta getOrDefault ["commitTrigger", "prologue_cold_open"];
+
+    if (!isNil "SG2_fnc_commitSeasonDossier") then {
+        [_commitTrigger] call SG2_fnc_commitSeasonDossier;
+    };
+
+    [] spawn {
+        if (!isNil "SG2_fnc_stopLineAudio") then {
+            [] call SG2_fnc_stopLineAudio;
+        };
+        if (!isNull (findDisplay 5200)) then {
+            closeDialog 0;
+        };
+
+        if (hasInterface && {fileExists "video\intro_s01_sterling.ogv"} && {!isNil "BIS_fnc_playVideo"}) then {
+            private _videoScript = ["video\intro_s01_sterling.ogv"] call BIS_fnc_playVideo;
+            if (!isNil "_videoScript" && {_videoScript isEqualType scriptNull}) then {
+                waitUntil {
+                    sleep 0.2;
+                    scriptDone _videoScript
+                };
+            };
+        };
+
+        if (!isNil "BIS_fnc_endMission") then {
+            "END1" call BIS_fnc_endMission;
+        };
+    };
+
+    true
+};
+
 SG2_fnc_onGateTransit = {
     if (missionNamespace getVariable ["sg2_gate_transit_fired", false]) exitWith {false};
 
     private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
     private _episodeId = _meta getOrDefault ["episodeId", "ep00"];
     private _commitTrigger = _meta getOrDefault ["commitTrigger", "outbound_gate_transit"];
+
+    if (_commitTrigger == "prologue_cold_open") exitWith {
+        [] call SG2_fnc_onObservationFinale
+    };
 
     if (_commitTrigger == "outbound_gate_transit") then {
         if !(missionNamespace getVariable ["sg2_ready_for_gate_transit", false]) exitWith {
