@@ -90,6 +90,7 @@ arma3-sg2-mod/
   - [`0009-provider-agnostic-visual-direction-and-art-bible.md`](docs/adr/0009-provider-agnostic-visual-direction-and-art-bible.md)
   - [`0010-provider-agnostic-musical-direction-and-music-bible.md`](docs/adr/0010-provider-agnostic-musical-direction-and-music-bible.md)
   - [`0011-field-banter-and-episodic-poi-pacing.md`](docs/adr/0011-field-banter-and-episodic-poi-pacing.md)
+  - [`0012-structured-registries-and-owner-split-episode-files.md`](docs/adr/0012-structured-registries-and-owner-split-episode-files.md)
 
 ---
 
