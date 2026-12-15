@@ -8,17 +8,24 @@ import {
   BANNED_COMBAT_STATION_ANIMS,
   BANNED_DLC_CLASSNAMES,
   BROKEN_UNIFORM_CLASSNAMES,
+  EP00_BRIEFING_PODIUM_POSITIONS,
+  EP00_BRIEFING_SG_LEADERS,
+  EP00_ELEVATOR_INTERCOM_SPEC,
+  EP00_STORY_CREW,
   FRAISER_EXCLUSIVE_FACE,
   HHD_SGC_BASE_LOCAL,
   SGC_ALL_CREW,
   SGC_AMBIENT_STAFF,
   SGC_STORY_CREW,
   SGC_TALIA_APPEARANCE,
+  resolveEpisodeSgcCrew,
   roundCoord,
   toVrPosition,
   validateSgcAmbientRoster,
 } from '../src/compiler/sgc-hub-roster.ts';
-import { validateSqfBracketBalance } from '../src/compiler/sqf-codegen.ts';
+import { validateMissionSqmThinContract, validateSqfBracketBalance } from '../src/compiler/sqf-codegen.ts';
+import { loadEpisodeManifest } from '../src/compiler/manifest-loader.ts';
+import { buildEp00MissionSqm } from '../scripts/build-ep00-mission.mjs';
 import {
   DEFAULT_HHD_MOD_DIR,
   auditFurnitureClearance,
@@ -29,6 +36,7 @@ import {
   serializeSqmDocument,
 } from '../scripts/build-sgc-hub-master.mjs';
 import { exportSgcHubPrefab } from '../scripts/export-sgc-hub-prefab.mjs';
+import { STORY_REPO_DIR } from './helpers/manifest-fixtures.ts';
 
 const ROOT_DIR = process.cwd();
 
@@ -79,6 +87,8 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.equal(mercer.rank, 'MAJOR');
     assert.equal(mercer.inventory.uniform, 'SGA_SGC_BLUE');
     assert.equal(mercer.inventory.goggles, 'TRYK_headset_glasses');
+    assert.equal(mercer.inventory.handgun, undefined);
+    assert.equal(mercer.inventory.primaryWeapon, undefined);
 
     assert.equal(hammond.face, 'WhiteHead_19');
     assert.equal(hammond.displayName, 'Maj. Gen. George Hammond');
@@ -86,6 +96,8 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.equal(hammond.lastName, 'Hammond');
     assert.equal(hammond.rank, 'COLONEL');
     assert.equal(hammond.inventory.uniform, 'SGA_SGC_BLUE');
+    assert.equal(hammond.inventory.handgun, undefined);
+    assert.equal(hammond.inventory.primaryWeapon, undefined);
 
     assert.equal(fraiser.face, FRAISER_EXCLUSIVE_FACE);
     assert.equal(fraiser.displayName, 'Dr. Janet Fraiser');
@@ -109,17 +121,23 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.equal(hale.lastName, 'Hale');
     assert.equal(hale.rank, 'CAPTAIN');
     assert.equal(hale.inventory.uniform, 'SGA_SGC_BLUE');
-    assert.equal(hale.inventory.vest, 'SGA_sgc_vest');
+    assert.equal(hale.inventory.vest, undefined);
     assert.equal(hale.inventory.headgear, undefined);
+    assert.equal(hale.inventory.handgun, undefined);
+    assert.equal(hale.inventory.primaryWeapon, undefined);
+    assert.ok(hale.hhdPos[2] < 93.8 && hale.hhdPos[1] < 6.0);
 
     assert.equal(boone.face, 'WhiteHead_17');
     assert.equal(boone.displayName, 'MCPO Marcus Boone');
     assert.equal(boone.firstName, 'Marcus');
     assert.equal(boone.lastName, 'Boone');
     assert.equal(boone.rank, 'SERGEANT');
-    assert.equal(boone.inventory.uniform, 'SGA_SG1_Uniform');
-    assert.equal(boone.inventory.vest, 'SGA_sgc_vest');
+    assert.equal(boone.taskAnim, 'STAND_IA');
+    assert.equal(boone.inventory.uniform, 'SGA_SGC_BLUE');
+    assert.equal(boone.inventory.vest, undefined);
     assert.equal(boone.inventory.headgear, undefined);
+    assert.equal(boone.inventory.handgun, undefined);
+    assert.equal(boone.inventory.primaryWeapon?.name, 'SMG_03C_black');
     assert.equal(boone.inventory.goggles, 'TRYK_Beard_Gr2');
 
     for (const storyMember of SGC_STORY_CREW) {
@@ -693,6 +711,60 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       assert.equal(exportRes.manifest.unitCount, 46);
       assert.equal(exportRes.manifest.patrolCount, 16);
       assert.ok(fs.existsSync(exportRes.manifestPath));
+    } finally {
+      fs.rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('defines ep00 Prologue placement overrides, 7 briefing leaders, and stamps playable ep00.VR mission.sqm', () => {
+    assert.equal(EP00_STORY_CREW.length, 6);
+    assert.equal(EP00_BRIEFING_SG_LEADERS.length, 7);
+    assert.equal(resolveEpisodeSgcCrew('ep00').length, 53);
+    assert.equal(EP00_ELEVATOR_INTERCOM_SPEC.id, 'sg2_obj_elevator_intercom');
+    assert.ok(EP00_BRIEFING_PODIUM_POSITIONS.sg2_boone.hhdPos[1] > 11.0);
+    assert.ok(EP00_BRIEFING_PODIUM_POSITIONS.sg2_sterling.hhdPos[1] > 11.0);
+    assert.ok(EP00_BRIEFING_PODIUM_POSITIONS.sg2_hale.hhdPos[1] > 11.0);
+
+    for (const leader of EP00_BRIEFING_SG_LEADERS) {
+      assert.equal(leader.inventory.uniform, 'SGA_SGC_BLUE');
+      assert.equal(leader.taskAnim, 'SIT_AT_TABLE');
+      assert.equal(leader.inventory.primaryWeapon, undefined);
+      assert.equal(leader.inventory.handgun, undefined);
+    }
+
+    if (!fs.existsSync(path.join(DEFAULT_HHD_MOD_DIR, 'composition.sqe'))) {
+      return;
+    }
+
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sg2-ep00-sqm-test-'));
+    try {
+      const tmpSqmPath = path.join(tmpRoot, 'mission.sqm');
+      const summary = buildEp00MissionSqm({
+        rootDir: ROOT_DIR,
+        storyRepoDir: STORY_REPO_DIR,
+        hhdDir: DEFAULT_HHD_MOD_DIR,
+        outSqmPath: tmpSqmPath,
+      });
+      assert.equal(summary.crewCount, 53);
+      assert.equal(summary.counts.units, 53);
+      assert.ok(summary.sgaBasePos);
+      assert.ok(Math.abs(summary.sgaBasePos[0] - 2000) < 0.01);
+      assert.ok(Math.abs(summary.sgaBasePos[2] - 2000) < 0.01);
+
+      const sqmText = fs.readFileSync(tmpSqmPath, 'utf8');
+      assert.equal(sqmText.includes('\u2014'), false);
+      assert.ok(sqmText.includes('name="sg2_obj_elevator_intercom";'));
+      assert.ok(sqmText.includes('name="trig_ep00_observation_finale";'));
+      assert.ok(sqmText.includes('sg2_ready_for_observation_finale'));
+      assert.ok(sqmText.includes('sgc_ep00_leader_7'));
+      assert.equal((sqmText.match(/EP00_Briefing_Chairs/g) ?? []).length >= 1, true);
+
+      const manifest = loadEpisodeManifest('ep00', STORY_REPO_DIR);
+      const wiringContent = fs.readFileSync(path.join(ROOT_DIR, 'docs/episodes/ep00-wiring.md'), 'utf8');
+      assert.deepEqual(
+        validateMissionSqmThinContract(sqmText, manifest, wiringContent, 'src/episodes/ep00/mission.sqm'),
+        [],
+      );
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }

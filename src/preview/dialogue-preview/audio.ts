@@ -119,7 +119,7 @@ export function getPreviewAudioDirs(
   rootDir: string,
   storyRepoDir: string,
 ): PreviewAudioDirs {
-  const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'sgc_hub' };
+  const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'VR' };
   return {
     localVaultDir: path.join(rootDir, DEFAULT_VAULT_DIR),
     storyVaultDir: path.join(storyRepoDir, DEFAULT_VAULT_DIR),

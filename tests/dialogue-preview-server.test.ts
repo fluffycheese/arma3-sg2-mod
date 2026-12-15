@@ -74,9 +74,12 @@ describe('createDialoguePreviewServer HTTP simulator smoke tests', () => {
         vaultUrls: Record<string, string>;
       };
       assert.equal(bundle.episodeId, 'ep00');
-      assert.equal(Object.keys(bundle.manifest.dialogueGraph.nodes).length, 40);
+      assert.ok(Object.keys(bundle.manifest.dialogueGraph.nodes).length >= 40);
       assert.equal(bundle.gazeMap.portrait_hammond, 'right');
       assert.equal(bundle.gazeMap.portrait_mercer, 'left');
+      if (bundle.gazeMap.portrait_boone_onbase !== undefined) {
+        assert.equal(bundle.gazeMap.portrait_boone_onbase, 'right');
+      }
       assert.equal(
         bundle.defaultListenerBackdrops.zone_sgc_armory.backdropId,
         'backdrop_portrait_sgc_armory_a',

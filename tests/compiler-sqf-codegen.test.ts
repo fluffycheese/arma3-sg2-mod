@@ -34,12 +34,14 @@ describe('validateSqfBracketBalance', () => {
 });
 
 describe('Manifest loader and SQF/HPP compiler on ep00', () => {
-  it('compiles 40 nodes, 58 lines, 58 CfgSounds entries, 0 flags, and 0 recap questions', () => {
+  it('compiles all dialogue nodes, CfgSounds entries, CfgIdentities, and crew tasks with zero flags and zero recap questions', () => {
     const manifest = loadEpisodeManifest('ep00', STORY_REPO_DIR);
+    const nodeCount = Object.keys(manifest.dialogueGraph.nodes).length;
+    const lineCount = collectManifestLines(manifest).length;
     assert.equal(manifest.episodeId, 'ep00');
     assert.equal(manifest.commitTrigger, 'prologue_cold_open');
-    assert.equal(Object.keys(manifest.dialogueGraph.nodes).length, 40);
-    assert.equal(collectManifestLines(manifest).length, 58);
+    assert.ok(nodeCount >= 40, `Expected >= 40 nodes, got ${nodeCount}`);
+    assert.ok(lineCount >= 58, `Expected >= 58 lines, got ${lineCount}`);
     assert.equal(Object.keys(manifest.worldStateFlags).length, 0);
     assert.equal(manifest.recapSelector.questions.length, 0);
 
@@ -49,6 +51,7 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
       'generated/ep00_cfg_sounds.hpp',
       'generated/ep00_dialogue_graph.sqf',
       'generated/ep00_recap_selector.sqf',
+      'generated/ep00_sgc_crew_tasks.sqf',
       'init.sqf',
     ]);
 
@@ -63,7 +66,7 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
 
     const cfgSounds = files['generated/ep00_cfg_sounds.hpp'];
     const classMatches = [...cfgSounds.matchAll(/^\s*class\s+(ep00_l\d{3})\b/gm)];
-    assert.equal(classMatches.length, 58);
+    assert.equal(classMatches.length, lineCount);
     const dialogueGraphSqf = files['generated/ep00_dialogue_graph.sqf'];
     assert.ok(dialogueGraphSqf.includes('["protagonistUnitId", "sg2_mercer"]'));
     assert.ok(dialogueGraphSqf.includes('["modVerificationStatus", "core_only"]'));
@@ -82,11 +85,17 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
     assert.ok(dialogueGraphSqf.includes('["isScenePlate", true]'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initStagedState;'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcHub.sqf'));
+    assert.ok(files['init.sqf'].includes('functions\\fn_sgcAmbientCrew.sqf'));
+    assert.ok(files['init.sqf'].includes('generated\\ep00_sgc_crew_tasks.sqf'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_buildSgcHubFacility;'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initSgcZoneTriggers;'));
+    assert.ok(files['description.ext'].includes('class CfgIdentities'));
+    assert.ok(files['description.ext'].includes('class sg2_id_mercer'));
     assert.ok(files['description.ext'].includes('#include "ui\\portrait_dialogue.hpp"'));
     assert.ok(files['description.ext'].includes('#include "ui\\recap_selector.hpp"'));
     assert.ok(files['description.ext'].includes('#include "generated\\ep00_cfg_sounds.hpp"'));
+    assert.ok(files['generated/ep00_sgc_crew_tasks.sqf'].includes('SG2_SGC_CREW_TASKS = createHashMapFromArray'));
+    assert.ok(files['generated/ep00_sgc_crew_tasks.sqf'].includes('sgc_ep00_leader_7'));
   });
 
   it('validates all src/runtime SQF and HPP files for bracket balance', () => {

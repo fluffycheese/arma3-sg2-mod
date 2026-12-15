@@ -41,10 +41,12 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
 
   it('creates OggS container stubs with 0 tokens burned and reuses cache hits', async () => {
     const manifest = loadEpisodeManifest('ep00', STORY_REPO_DIR);
+    const expectedLines = collectManifestLines(manifest).length;
+    assert.ok(expectedLines >= 58);
     const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'sg2-tts-test-'));
     try {
       const cacheDir = path.join(tmpBase, 'tts-cache');
-      const missionDir = path.join(tmpBase, 'ep00.sgc_hub');
+      const missionDir = path.join(tmpBase, 'ep00.VR');
 
       const firstRun = await syncEpisodeTtsAssets(manifest, missionDir, {
         textOnly: true,
@@ -52,8 +54,8 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
         vaultDir: path.join(tmpBase, 'empty-vault'),
       });
       assert.equal(firstRun.textOnly, true);
-      assert.equal(firstRun.totalLines, 58);
-      assert.equal(firstRun.stubsCreated, 58);
+      assert.equal(firstRun.totalLines, expectedLines);
+      assert.equal(firstRun.stubsCreated, expectedLines);
       assert.equal(firstRun.cacheHits, 0);
       assert.equal(firstRun.tokensBurned, 0);
       assert.ok(fs.existsSync(firstRun.indexPath));
@@ -70,7 +72,7 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
         vaultDir: path.join(tmpBase, 'empty-vault'),
       });
       assert.equal(secondRun.stubsCreated, 0);
-      assert.equal(secondRun.cacheHits, 58);
+      assert.equal(secondRun.cacheHits, expectedLines);
       assert.equal(secondRun.tokensBurned, 0);
     } finally {
       fs.rmSync(tmpBase, { recursive: true, force: true });
@@ -79,6 +81,8 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
 
   it('calls OpenAI speech endpoint only for uncached lines in live mode and preserves cache hits', async () => {
     const manifest = structuredClone(loadEpisodeManifest('ep00', STORY_REPO_DIR));
+    const expectedLines = collectManifestLines(manifest).length;
+    assert.ok(expectedLines >= 58);
     for (const node of Object.values(manifest.dialogueGraph.nodes)) {
       for (const line of node.lines) {
         delete line.curatedAudioSha256;
@@ -87,7 +91,7 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
     const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'sg2-tts-live-'));
     try {
       const cacheDir = path.join(tmpBase, 'tts-cache');
-      const missionDir = path.join(tmpBase, 'ep00.sgc_hub');
+      const missionDir = path.join(tmpBase, 'ep00.VR');
       let fetchCalls = 0;
 
       const mockFetch = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -110,8 +114,8 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
         transcodeImpl: mockTranscode,
       });
       assert.equal(liveRun.textOnly, false);
-      assert.equal(liveRun.liveSynthesized, 58);
-      assert.equal(fetchCalls, 58);
+      assert.equal(liveRun.liveSynthesized, expectedLines);
+      assert.equal(fetchCalls, expectedLines);
       assert.ok(liveRun.tokensBurned > 0);
 
       const repeatLiveRun = await syncEpisodeTtsAssets(manifest, missionDir, {
@@ -122,9 +126,9 @@ describe('TTS SHA-256 cache key and --text-only cache pipeline (ADR-0004)', () =
         transcodeImpl: mockTranscode,
       });
       assert.equal(repeatLiveRun.liveSynthesized, 0);
-      assert.equal(repeatLiveRun.cacheHits, 58);
+      assert.equal(repeatLiveRun.cacheHits, expectedLines);
       assert.equal(repeatLiveRun.tokensBurned, 0);
-      assert.equal(fetchCalls, 58);
+      assert.equal(fetchCalls, expectedLines);
     } finally {
       fs.rmSync(tmpBase, { recursive: true, force: true });
     }

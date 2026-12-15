@@ -54,7 +54,7 @@ export const BANNED_COMBAT_STATION_ANIMS: readonly string[] = [
   'WATCH2',
 ];
 
-const STANDARD_P90_LOADOUT = {
+export const STANDARD_P90_LOADOUT = {
   name: 'SMG_03C_black',
   magazine: '50Rnd_570x28_SMG_03',
   ammoLeft: 50,

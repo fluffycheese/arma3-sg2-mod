@@ -34,3 +34,12 @@ export {
 export { SGC_STORY_CREW } from './sgc-hub-roster/story-crew.ts';
 export { SGC_ALL_CREW, SGC_AMBIENT_STAFF } from './sgc-hub-roster/roster.ts';
 export { validateSgcAmbientRoster } from './sgc-hub-roster/validate.ts';
+export type { Ep00PropPlacementSpec } from './sgc-hub-roster/ep00-prologue.ts';
+export {
+  EP00_BRIEFING_CHAIRS,
+  EP00_BRIEFING_PODIUM_POSITIONS,
+  EP00_BRIEFING_SG_LEADERS,
+  EP00_ELEVATOR_INTERCOM_SPEC,
+  EP00_STORY_CREW,
+  resolveEpisodeSgcCrew,
+} from './sgc-hub-roster/ep00-prologue.ts';
