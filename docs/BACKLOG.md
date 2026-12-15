@@ -58,13 +58,17 @@ This document captures deferred feature ideas, core mod polish items, and archit
   - Apply native SQF `setUnitTrait ["camouflageCoef", ...]` modifiers and manageable extreme-environment penalties (such as `ep08` arctic exposure without `kit_04_arctic`) while keeping **Brute-Force Fallback** paths free of progression blocks.
 
 ### `B-005` · Populated **SGC Hub** Ambient NPCs & Background Activity
-- **Status**: Scheduled / In Progress (Master Template & Living-Base Runtime Ready for Eden Review; Final `ep00`/`ep01` Integration Pending User Walkthrough Sign-Off)
-- **Target Slice**: **SGC Hub** Living Base (`ep00` Polish / `ep01+`)
+- **Status**: Scheduled / In Progress (Master Template & Living-Base Runtime Ready; `ep00.VR` Integration Spec Locked)
+- **Target Slice**: **SGC Hub** Living Base (`ep00.VR` Integration / `ep01+`)
 - **Context & Design**:
   - Built around the reusable **SGC Hub Master Prefab** workflow (`sgc_hub_master.VR` template and `SG2_SGC_Hub_Master` Eden Composition via `npm run sgc:build-master` / `npm run sgc:sync-from-eden`, using `HHD_SGC_FULL` `2978295647` strictly at design time with zero player subscription required).
   - `fn_sgcAmbientCrew.sqf` living-base runtime populates the **SGC Hub** Gate Room, Control Room, **Armory**, **Infirmary**, Lockers/Quarters, Mess Hall, and Science Lab with 40 ambient NPCs (70/30 military/scientists+civilians, 80/20 male/female, multi-floor indoor patrols) reusing **Season Core Modpack** uniforms, **MH Female Heads**, and **RDS Civilian Pack** lab coats/civilian attire.
-  - Verified in `sgc_hub_master.VR` and ready for `ep00`/`ep01` integration: living-base lighting (26 proximity-pooled world-space fixtures), off-world AI hibernation, Story Crew names/ranks/Draw3D nameplates, relaxed non-combat stances, and Gate Room survivability (`flags=3`, frame-0 `allowDamage=0`, static HMG `disableSimulation=1`).
-  - Keep ambient NPCs lightweight (simple ambient idle animations and indoor patrols, zero heavy AI loops or extra player Workshop dependencies) inside the `[1000, 1000, 0]` **SGC Hub** coordinates box, with final `ep00`/`ep01` integration pending user walkthrough sign-off.
+  - Verified in `sgc_hub_master.VR`: living-base lighting (26 proximity-pooled world-space fixtures), off-world AI hibernation, Story Crew names/ranks/Draw3D nameplates, relaxed non-combat stances, and Gate Room survivability (`flags=3`, frame-0 `allowDamage=0`, static HMG `disableSimulation=1`).
+  - **Locked `ep00.VR` Integration Decisions** ([`ep00-wiring.md`](episodes/ep00-wiring.md)):
+    - **Two-Layer Story Crew Placement**: `src/compiler/sgc-hub-roster/story-crew.ts` keeps canonical home rooms as the `ep01+` default, while `ep00` applies Prologue route overrides (Elevator -> Armory -> Control Room -> Gate Room walk -> MALP Bay -> Infirmary -> Briefing Room).
+    - **3D Elevation-Aware (`DeltaZ`) Triggers & Breadcrumbs**: Zone checks enforce floor-height bounds so Control Room (`~6.20m`) and Briefing Room (`~11.68m`) never overlap, with pass-through HUD breadcrumbs for the 3D Gate Room floor and Level 28-to-27 stairwell.
+    - **Beat 3 Briefing Room Staging**: On Beat 2 Infirmary exit, `sg2_boone`, `sg2_sterling`, and `sg2_hale` relocate out-of-sight to stand at the West podium opposite Hammond's Office while `npc_hammond` sits at the East head of `sgc_Table_wl` with 7 seated `SGA_SGC_BLUE` SG team leaders.
+  - Keep ambient NPCs lightweight (simple ambient idle animations and indoor patrols, zero heavy AI loops or extra player Workshop dependencies) inside the **SGC Hub** coordinates box, with final `ep00`/`ep01` in-game walkthrough sign-off next.
 
 ### `B-006` · Generalized Bidirectional Interior/Exterior Hibernation & Large-Interior Lighting Manager (`@SG2_Core`)
 - **Status**: Scheduled (`ep01+` Large Interiors - Abydos Mine, Goa'uld bases, Ha'tak interiors; excludes small houses/huts)
