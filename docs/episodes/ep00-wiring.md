@@ -1,121 +1,103 @@
 # Episode 0 Technical Wiring Specification (`ep00` - Prologue: The Second Chance)
 
-> **Episode ID:** `ep00` | **Build Target:** `build/missions/ep00.sgc_hub/` | **Commit Trigger:** `outbound_gate_transit` ([`ADR-0003`](../adr/0003-staged-episode-state-and-debrief-commit.md))
+> **Episode ID:** `ep00` | **Build Target:** `build/missions/ep00.sgc_hub/` | **Commit Trigger:** `prologue_cold_open` ([`ADR-0003`](../adr/0003-staged-episode-state-and-debrief-commit.md), [`ADR-0011`](../adr/0011-field-banter-and-episodic-poi-pacing.md))
 
 ---
 
 ## 1. Upstream Episode Manifest Contract Summary
 
-Read-only input: `../arma3-sg2-story/dist/episodes/ep00-manifest.json`
+Read-only inputs: `../arma3-sg2-story/dist/episodes/ep00-manifest.json` and `../arma3-sg2-story/docs/episodes/ep00-prologue.md`.
 
 | Manifest Field | Verified Value | Compiler / Runtime Target |
 |---|---|---|
 | `schemaVersion` | `"1.0.0"` | Validated by `src/compiler/` prior to SQF/HPP emission |
 | `episodeId` / `title` | `"ep00"` / `"Prologue: The Second Chance"` | `mission.sqm` mission header + `description.ext` |
-| `destination` | `"Abydos"` | Outbound **Gate Transit** target at `trig_gate_transit_abydos` |
-| `commitTrigger` | `"outbound_gate_transit"` | Calls `SG2_fnc_commitSeasonDossier` on Gate Transit |
-| `dialogueGraph` | **20** nodes (`ep00_briefing_orders` -> `ep00_gate_transit_commit`) | Compiled to `build/missions/ep00.sgc_hub/functions/ep00/` |
-| Voice Lines | **37** lines (`ep00_l001`..`ep00_l037`) | SHA-256 `CfgSounds` entries + cached `.ogg` (`--text-only` default) |
-| `voiceProfiles` | **6** profiles (`vp_mercer`, `vp_hammond`, `vp_sterling`, `vp_hale`, `vp_boone`, `vp_fraiser`) | `voiceProfile\|lineText\|toneInstruction` TTS key inputs |
-| `worldStateFlags` | **5** flags (`flag_ep0_cartouche_notes`, `flag_ep0_command_stance`, `flag_ep0_fraiser_boone_trust`, `flag_ep0_armory_calibrated`, `flag_ep0_rushed_dispatch`) | Staged in `missionNamespace`; committed to `profileNamespace` |
-| `recapSelector` | **4** questions (`recap_ep0_command_stance`, `recap_ep0_cartouche_notes`, `recap_ep0_fraiser_boone_trust`, `recap_ep0_readiness`) | Compiled for Episode 1 **Recap Selector** (`IDD 5300`) fallback |
+| `destination` | `"SGC Hub (Cheyenne Mountain)"` | Non-combat Prologue inside Cheyenne Mountain **SGC Hub** |
+| `commitTrigger` | `"prologue_cold_open"` | Fires `SG2_fnc_onObservationFinale` (`ep00_observation_finale_commit`) |
+| `dialogueGraph` | **40** nodes (`ep00_elevator_summons` -> `ep00_observation_finale_commit`) | Compiled to `build/missions/ep00.sgc_hub/functions/ep00/` |
+| Voice Lines | **58** lines (`ep00_l001`..`ep00_l074`) | SHA-256 `CfgSounds` entries + Ogg Vorbis `.ogg` / `curatedAudioSha256` |
+| `voiceProfiles` | **6** profiles (`vp_mercer`, `vp_hammond`, `vp_sterling`, `vp_hale`, `vp_boone`, `vp_fraiser`) | `voiceProfile\|lineText\|toneInstruction` (+ `\|audioEffect`) TTS keys |
+| `worldStateFlags` | `{}` (**0** flags) | Consequence-free Prologue; zero `missionNamespace` flags staged |
+| `recapSelector` | `questions: []` (**0** questions) | `ep01` launches directly without a pre-game **Recap Selector** quiz (`IDD 5300` activates `ep02+`) |
+| `assetLock` | **105** entries (`7` portrait, `7` character_ref, `30` backdrop, `1` music_track, `2` video_clip, `58` voice_audio) | Hydrated into `.sg2-vault/` via `npm run assets:sync` or offline stubs |
 
 ---
 
-## 2. Thin Spatial Map (`src/episodes/ep00/mission.sqm`) & Walkable 3D SGC Hub Box
+## 2. Thin Spatial Map (`src/episodes/ep00/mission.sqm`) & 3D SGC Hub Box
 
-All 11 `spatialEntities` IDs from `ep00-manifest.json` MUST appear verbatim in `src/episodes/ep00/mission.sqm` inside the isolated 3D **SGC Hub** coordinates box anchored at `[1000, 1000, 0]`, with zero multi-line SQF logic in `init` or `expActiv` fields.
+All **13** `spatialEntities` identifiers from `ep00-manifest.json` MUST appear verbatim in `src/episodes/ep00/mission.sqm` inside the isolated 3D **SGC Hub** box anchored at `[1000, 1000, 0]`, with zero multi-line SQF logic in `init` or `expActiv` fields.
 
-| Category | Entity ID | SGC Hub Offset `[X, Y, Z]` (Box `[1000, 1000, 0]`) | Wiring Role & Runtime Hook |
+| Category | Entity ID | SGC Hub Coordinates `[X, Y, Z]` | Wiring Role & Runtime Hook |
 |---|---|---|---|
-| **Unit** | `sg2_mercer` | `[1000, 992, 0]` | Player unit (SG-2 Leader, `vp_mercer`) in central SGC corridor |
-| **Unit** | `sg2_sterling` | `[1002.5, 1002.5, 0]` | Slot 4 Linguist (`vp_sterling`); in Briefing Room, attaches after Briefing |
-| **Unit** | `sg2_hale` | `[1024, 992, 0]` | Combat Engineer (`vp_hale`); starts in Armory, attaches on `attachSquadmates` |
-| **Unit** | `sg2_boone` | `[1026, 992, 0]` | Heavy Recon (`vp_boone`); starts in Armory, attaches on `attachSquadmates` |
-| **Unit** | `npc_hammond` | `[1000, 1004, 0]` | SGC Commander (`vp_hammond`); Briefing Room `Portrait Dialogue` trigger |
-| **Unit** | `npc_fraiser` | `[982, 994, 0]` | Chief Medical Officer (`vp_fraiser`); Infirmary `Portrait Dialogue` trigger |
-| **Zone** | `zone_sgc_briefing` | `[1000, 1003, 0]` | Stop 1 marker/zone: Briefing Room (`scene_1_briefing`) |
-| **Zone** | `zone_sgc_infirmary` | `[982, 994, 0]` | Stop 2A marker/zone: Infirmary (`scene_2a_infirmary`) |
-| **Zone** | `zone_sgc_armory` | `[1025, 992, 0]` | Stop 2B marker/zone: Armory (`scene_2b_armory`), attaches Hale + Boone |
-| **Zone** | `zone_sgc_gateroom` | `[1000, 970, 0]` | Stop 3 marker/zone: Gate Room & Embarkation Ramp (`scene_3_gateroom`) |
-| **Trigger** | `trig_gate_transit_abydos` | `[1000, 962, 0]` | Stargate Event Horizon trigger; single-line call `[] call SG2_fnc_onGateTransit;` |
-
-### Walkable 3D SGC Hub Layout (`[1000, 1000, 0]` Box)
-
-- **Corridor Spawn (`sg2_mercer`, `[1000, 992, 0]`)**: Player spawns in the central SGC corridor facing north toward the open **Briefing Room** doorway (`10.5m` ahead).
-- **Stop 1 - Briefing Room (`zone_sgc_briefing`, `[1000, 1003, 0]`)**: Enclosed 3D bunker room containing a central **Conference Table** at `[1000, 1002.5, 0]`, chairs, tactical boards, `npc_hammond` (`[1000, 1004, 0]`), and `sg2_sterling` (`[1002.5, 1002.5, 0]`).
-- **Stop 2A - Infirmary (`zone_sgc_infirmary`, `[982, 994, 0]`)**: West wing off the central corridor with a medical desk, exam cot, cases, and `npc_fraiser`.
-- **Stop 2B - Armory (`zone_sgc_armory`, `[1025, 992, 0]`)**: East wing off the central corridor with a gear workbench, crates, `sg2_hale`, and `sg2_boone`.
-- **Stop 3 - Gate Room & Embarkation Ramp (`zone_sgc_gateroom`, `[1000, 970, 0]` -> `trig_gate_transit_abydos`, `[1000, 962, 0]`)**: South wing with ramp readiness point at `[1000, 970, 0]`, embarkation ramp, 3D Stargate ring frame, and cyan Event Horizon at `[1000, 962, 0]`.
+| **Unit** | `sg2_mercer` | `[1000, 984, 0]` | Player unit (SG-2 Leader, `vp_mercer`); spawns at `zone_sgc_elevator` |
+| **Unit** | `sg2_boone` | `[1025, 992, 0]` | Heavy Tactical & Recon (`vp_boone`); Beat 1A in `zone_sgc_armory` |
+| **Unit** | `sg2_sterling` | `[1000, 976, 0]` | Slot 4 Linguist (`vp_sterling`); Beat 1B in `zone_sgc_controlroom` |
+| **Unit** | `sg2_hale` | `[1018, 966, 0]` | Combat Engineer (`vp_hale`); Beat 1C in `zone_sgc_malpbay` |
+| **Unit** | `npc_fraiser` | `[982, 994, 0]` | Chief Medical Officer (`vp_fraiser`); Beat 2 in `zone_sgc_infirmary` |
+| **Unit** | `npc_hammond` | `[1000, 1004, 0]` | SGC Commander (`vp_hammond`); `sgc_intercom` PA at spawn, Beats 3 & 4 in `zone_sgc_briefing` |
+| **Zone** | `zone_sgc_elevator` | `[1000, 984, 0]` | Spawn: Level 28 Elevator landing (`scene_0_elevator`, Hammond PA summons) |
+| **Zone** | `zone_sgc_armory` | `[1025, 992, 0]` | Beat 1A: SGC Armory (`scene_1a_armory`, Boone habitat check-in) |
+| **Zone** | `zone_sgc_controlroom` | `[1000, 976, 0]` | Beat 1B: SGC Control Room (`scene_1b_controlroom`, Sterling habitat check-in) |
+| **Zone** | `zone_sgc_malpbay` | `[1018, 966, 0]` | Beat 1C: MALP Maintenance Bay (`scene_1c_malpbay`, Hale check-in after 3D Gate Room walk) |
+| **Zone** | `zone_sgc_infirmary` | `[982, 994, 0]` | Beat 2: SGC Infirmary (`scene_2_infirmary`, Fraiser 3-file review + Roster Defense) |
+| **Zone** | `zone_sgc_briefing` | `[1000, 1003, 0]` | Beats 3 & 4: SGC Briefing Room (`scene_3_briefing` seminar + `scene_4_observation_finale` 1-on-1; 7 silent SG leaders) |
+| **Trigger** | `trig_ep00_observation_finale` | `[1000, 1002, 0]` | Briefing Room Observation Window trigger; single-line call `[] call SG2_fnc_onObservationFinale;` |
 
 ---
 
-## 3. 2D Portrait Dialogue (`IDD 5200`) & Recap Selector (`IDD 5300`) GUI Mapping
+## 3. Gaze-Aware Dual-Pane 2D Portrait Dialogue (`IDD 5200`) & Recap (`IDD 5300`)
 
-Compiled UI definitions live in `build/missions/ep00.sgc_hub/ui/sg2_dialogue.hpp` and `ui/sg2_recap.hpp` and are driven by `src/runtime/` SQF controllers.
+Compiled UI definitions live in `build/missions/ep00.sgc_hub/ui/sg2_dialogue.hpp` and `ui/sg2_recap.hpp`, driven by `src/runtime/` SQF controllers.
 
 | Dialog / Control | IDD / IDC | Control Type | Runtime Purpose |
 |---|---|---|---|
-| **Portrait Dialogue Dialog** | `IDD 5200` | `SG2_PortraitDialogue` | Modal 2D Fallout 1/2-style conversation overlay (`createDialog`) |
-| Speaker Portrait | `IDC 5201` | `RscPicture` | Loads bundled `512x512` baseline (non-progressive) `.jpg` from `portraits/<portraitId>.jpg` |
+| **Portrait Dialogue Dialog** | `IDD 5200` | `SG2_PortraitDialogue` | Modal 2D Gaze-Aware Dual-Pane conversation overlay (`createDialog`) |
+| Left `1:1` Portrait Pane | `IDC 5201` | `RscPicture` | Displays active conversation partner or left-pane speaker `512x512` baseline portrait |
+| Right `1:1` Portrait Pane | `IDC 5205` | `RscPicture` | Displays counterpart (`sg2_mercer` or active conversational partner) for eye-line continuity |
+| Left Pane Dimmer | `IDC 5206` | `RscText` | Semi-transparent overlay dimming the Left `1:1` Portrait Pane when the Right speaker holds the floor |
+| Right Pane Dimmer | `IDC 5207` | `RscText` | Semi-transparent overlay dimming the Right `1:1` Portrait Pane when the Left speaker holds the floor |
+| `16:9` Widescreen Scene Plate | `IDC 5208` | `RscPicture` | Renders scene `backdropId` (with optional `backdropFlip` horizontal flip and `backdrop_scene_sgc_observation_finale` zoom) |
 | Speaker Header | `IDC 5202` | `RscText` | Active line `speakerName` + `voiceProfile` (`vp_*`) badge |
-| Dialogue Body | `IDC 5203` | `RscStructuredText` | Active line `text` rendered alongside optional `playSound` TTS `.ogg` |
-| Specialist Telemetry Bar | `IDC 5204` | `RscStructuredText` | Shows conscious/nearby **SG-2** status and active **Specialist Interjection** cues |
-| Choice Buttons (`0..5`) | `IDC 5210..5215` | `RscButton` | Up to 6 branching choices (`sardonic`, `diplomatic`, `pragmatic`, specialist, fallback) |
-| **Recap Selector Dialog** | `IDD 5300` | `SG2_RecapSelector` | Pre-briefing SGC Hub archive UI for `ep01+` standalone starts |
-| Recap Prompt & Summary | `IDC 5301..5302` | `RscStructuredText` | Renders `recapSelector.title`, question `prompt`, and option `summary` |
-| Recap Option Buttons | `IDC 5310..5315` | `RscButton` | Selects `recap_ep0_*` option and writes default/chosen `flag_ep0_*` values |
-| Recap Confirm Commit | `IDC 5320` | `RscButton` | Stages selections and invokes `SG2_fnc_commitSeasonDossier` |
-
-Bundled `512x512` baseline `.jpg` portrait textures resolved by `IDC 5201`: `portrait_mercer`, `portrait_sterling`, `portrait_hale`, `portrait_boone`, `portrait_talia`, `portrait_hammond`, and `portrait_fraiser`.
+| Active Single-Line Subtitle | `IDC 5203` | `RscStructuredText` | Renders the active line `lines[i].text` one line at a time during sequential stepping |
+| Specialist Telemetry Bar | `IDC 5204` | `RscStructuredText` | Shows conscious/nearby **SG-2** status and active **Specialist Interjection** cues (`ep01+`) |
+| Choice / Continue Buttons | `IDC 5210..5215` | `RscButton` | Active `Continue` step button during multi-line playback or up to 6 branching choices (`sardonic`, `diplomatic`, `pragmatic`, `inquiry_hub`) |
+| **Recap Selector Dialog** | `IDD 5300` | `SG2_RecapSelector` | Pre-briefing archive UI (`IDC 5301..5320`); inactive in `ep00`/`ep01` (`questions: []`), active `ep02+` |
 
 ---
 
-## 4. 3D SGC Hub Controller (`functions/fn_sgcHub.sqf`) & Zone-Boundary Walk Mode
+## 4. Sequential Playback, Zone Walk Mode, Cold-Open & Preview Simulator
 
-1. **`SG2_fnc_buildSgcHubFacility`**: Constructs the walkable 3D **SGC Hub** rooms, interior furniture (Conference Table, chairs, tactical boards, Infirmary desk/cot, Armory workbench/crates), embarkation ramp, Stargate ring frame with cyan Event Horizon, interior lighting, and optional Workshop class detection.
-2. **`SG2_fnc_initSgcZoneTriggers`**: Registers `4.2m` proximity auto-triggers at the Conference Table (`zone_sgc_briefing`), Infirmary Desk (`zone_sgc_infirmary`), Armory Workbench (`zone_sgc_armory`), and Gate Room Ramp (`zone_sgc_gateroom`), paired with scroll-wheel fallback actions.
-3. **`SG2_fnc_setSgcObjectiveWaypoint`**: Updates the active 3D HUD waypoint marker pointing Mercer toward the next chosen SGC Hub stop.
-4. **Zone-Boundary Walk Mode (`SG2_fnc_selectDialogueChoice`)**: Selecting a choice that transitions to a different `zoneId` (or to `trig_gate_transit_abydos`) attaches `sg2_sterling` after Briefing Room completion, sets the destination room's pending entry node and 3D HUD waypoint, closes the 2D dialog (`closeDialog 0`), and lets the player walk through the SGC corridors to trigger the next scene.
-
----
-
-## 5. Staged State & Outbound Gate Transit Commit Flow
-
-1. **Transient Mission Staging (`missionNamespace`)**:
-   - At mission start (`init.sqf`), `SG2_fnc_initStagedFlags` initializes defaults in `missionNamespace`:
-     - `sg2_staged_flag_ep0_cartouche_notes = false`
-     - `sg2_staged_flag_ep0_command_stance = "pragmatic"`
-     - `sg2_staged_flag_ep0_fraiser_boone_trust = false`
-     - `sg2_staged_flag_ep0_armory_calibrated = false`
-     - `sg2_staged_flag_ep0_rushed_dispatch = false`
-   - Choice nodes mutate `missionNamespace setVariable [format ["sg2_staged_%1", _flagId], _value]` without writing `profileNamespace`.
-2. **Specialist & Formation Rules**:
-   - Completing `ep00_armory_rally` executes `attachSquadmates: ["sg2_hale", "sg2_boone"]`, joining them to Mercer's group so `requiresConsciousNearby` passes on the Gate Room ramp (`ep00_gateroom_readiness_check`).
-   - If `sg2_hale` or `sg2_boone` is absent or **Incapacitated**, `IDC 5210..5215` disables the gated **Specialist Interjection** button while keeping the **Brute-Force Fallback** (`ep00_c_ramp_bruteforce`) enabled.
-3. **Outbound Gate Transit Commit (`trig_gate_transit_abydos`)**:
-   - Entering `trig_gate_transit_abydos` runs `ep00_gate_transit_commit`, plays `ep00_l037`, and calls `SG2_fnc_commitSeasonDossier`, which merges all `sg2_staged_flag_ep0_*` keys into `profileNamespace` variable `sg2_dossier_season1` and executes `saveProfileNamespace` before concluding the mission for Abydos (`ep01`).
+1. **Sequential Auto-Advance & `playSoundUI` / `stopSound` Cut-Off (`ADR-0011`)**:
+   - Multi-line `DialogueNodeSpec.lines[0..n-1]` step sequentially on a single active line in `IDC 5203`, honoring per-line `ttsCacheKey`, `audioEffect` (`sgc_intercom` at spawn), `pacingMode`, `backdropId`, and `backdropFlip`.
+   - Voice lines play via `playSoundUI` (returning a sound handle) and automatically advance after clip duration + beat pause, or cut off immediately via `stopSound` when the player clicks `Continue` (`IDC 5210`) or skips ahead before activating `choices[]`.
+2. **Quiet `inquiry_hub` Return Loops**:
+   - Both `ep00_infirmary_hub` (3 clinical/psych files) and `ep00_briefing_seminar_hub` (4 franchise-lore podium topics, 1-click skippable) return quietly to the hub prompt without replaying introductory banter or mutating **World State Flags**.
+3. **Cross-Zone 3D Walk Mode (`currentNode.zoneId !== nextNode.zoneId`)**:
+   - Crossing zones (`zone_sgc_elevator` -> `zone_sgc_armory` -> `zone_sgc_controlroom` -> 3D `Gate Room` floor walk -> `zone_sgc_malpbay` -> `zone_sgc_infirmary` -> `zone_sgc_briefing`) closes 2D **Portrait Dialogue** (`closeDialog 0`) and updates the 3D HUD waypoint to `nextNode.zoneId`.
+   - Same-`zoneId` edges (all `player_lanes` reactions, `inquiry_hub` loops, and Beat 3 -> Beat 4 inside `zone_sgc_briefing`) continue seamlessly in 2D.
+4. **Observation Window Cold-Open (`prologue_cold_open`)**:
+   - Terminal node `ep00_observation_finale_commit` triggers `trig_ep00_observation_finale` (`[] call SG2_fnc_onObservationFinale;`), switches `IDC 5208` to `backdrop_scene_sgc_observation_finale`, plays `ep00_l062`, and launches the `.ogv` cold-open video (`video\intro_s01_sterling.ogv`) via `BIS_fnc_playVideo` before ending the Prologue with zero `profileNamespace` mutations.
+5. **Standalone Browser Dialogue Simulator (`npm run preview:dialogue`)**:
+   - `src/preview/` renders the compiled `ep00` **Dialogue Graph** in a local browser Dual-Pane `IDD 5200` simulator against `.sg2-vault/` portraits, backdrops, and `.ogg`/`.wav` audio to verify line pacing, dimmer gaze switching, `inquiry_hub` loops, and `prologue_cold_open` without booting Arma 3.
 
 ---
 
-## 6. Compiler & Runtime Execution Flow
+## 5. Compiler & Runtime Execution Flow
 
 ```mermaid
 flowchart TD
-    MANIFEST["ep00-manifest.json (Read-Only Upstream)"] --> COMP["TypeScript Compiler (src/compiler/)"]
-    TTS["OpenAI TTS Cache (src/tts/ --text-only default)"] --> COMP
+    MANIFEST["ep00-manifest.json (40 Nodes, 58 Lines, 0 Flags, 105 AssetLock)"] --> COMP["TypeScript Compiler (src/compiler/)"]
+    TTS["OpenAI TTS / Curated Vault (src/tts/ --text-only default)"] --> COMP
     COMP --> BUILD["Disposable Build (build/missions/ep00.sgc_hub/)"]
-    MAP["Thin Spatial Map (src/episodes/ep00/mission.sqm)"] --> BUILD
-    BUILD --> INIT["init.sqf: Stage missionNamespace (sg2_staged_flag_ep0_*)"]
-    INIT --> HUB["fn_sgcHub.sqf: Build 3D SGC Hub + 4.2m Zone Triggers + HUD Waypoint"]
-    HUB -->|"Corridor Spawn [1000, 992, 0] -> Walk North"| TABLE["4.2m Conference Table Trigger (zone_sgc_briefing)"]
-    TABLE --> UI["2D Portrait Dialogue (IDD 5200: 512x512 .jpg IDC 5201)"]
-    UI -->|"Zone-Boundary Walk Mode (closeDialog 0 + Waypoint)"| WALK["Walk SGC Corridors (Attach sg2_sterling -> Infirmary / Armory / Ramp)"]
-    WALK -->|"Armory attachSquadmates"| TEAM["Attach sg2_hale + sg2_boone (nearby)"]
-    TEAM --> RAMP{"Gate Room Ramp Trigger (ep00_gateroom_readiness_check)"}
-    RAMP -->|"Conscious and Nearby"| SPEC["Specialist Interjection -> flag_ep0_armory_calibrated"]
-    RAMP -->|"Absent or Rushed (Brute-Force Fallback)"| FALL["Fallback -> flag_ep0_rushed_dispatch"]
-    SPEC --> TRIG["Trigger: trig_gate_transit_abydos (SG2_fnc_onGateTransit)"]
-    FALL --> TRIG
-    TRIG --> COMMIT["SG2_fnc_commitSeasonDossier -> profileNamespace (sg2_dossier_season1)"]
+    MAP["Thin Spatial Map (src/episodes/ep00/mission.sqm: 13 Entities)"] --> BUILD
+    PREVIEW["Browser Simulator (npm run preview:dialogue in src/preview/)"] -.->|"QA Pacing & Dual-Pane Preview"| MANIFEST
+    BUILD --> SPAWN["Spawn: zone_sgc_elevator (sg2_mercer + Hammond sgc_intercom PA)"]
+    SPAWN -->|"Cross-Zone Walk"| ARMORY["Beat 1A: zone_sgc_armory (Boone + 3-Lane Roleplay)"]
+    ARMORY -->|"Cross-Zone Walk"| CTRL["Beat 1B: zone_sgc_controlroom (Sterling + 3-Lane Roleplay)"]
+    CTRL -->|"Cross-Zone 3D Gate Room Walk"| MALP["Beat 1C: zone_sgc_malpbay (Hale + 3-Lane Roleplay)"]
+    MALP -->|"Cross-Zone Walk"| INF["Beat 2: zone_sgc_infirmary (Fraiser 3-File Hub + Defense Lanes)"]
+    INF -->|"Cross-Zone Walk"| BRIEF["Beat 3: zone_sgc_briefing (4-Topic Seminar Hub + Orders)"]
+    BRIEF -->|"Continuous 2D (Same zoneId)"| PRIV["Beat 4: zone_sgc_briefing Private Hammond 1-on-1 + Observation Quip"]
+    PRIV -->|"Dual-Pane IDD 5200 + playSoundUI/stopSound"| FINALE["trig_ep00_observation_finale: SG2_fnc_onObservationFinale"]
+    FINALE -->|"prologue_cold_open (0 Flags Committed)"| VIDEO["IDC 5208 Observation Zoom -> video\\intro_s01_sterling.ogv"]
 ```
