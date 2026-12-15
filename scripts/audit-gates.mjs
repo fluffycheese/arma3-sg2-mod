@@ -18,7 +18,14 @@ import {
   validateMissionSqmThinContract,
   validateSqfBracketBalance,
 } from '../src/compiler/sqf-codegen.ts';
-import { validateBaselineJpeg512 } from '../src/compiler/jpeg-validator.ts';
+import {
+  collectEpisodeTileSpecs,
+  collectRequiredPortraitIds,
+} from '../src/compiler/gaze-layout.ts';
+import {
+  validateBaselineJpeg512,
+  validateBaselineJpegDimensions,
+} from '../src/compiler/jpeg-validator.ts';
 
 const ROOT_DIR = process.cwd();
 const STORY_REPO_DIR = path.resolve(ROOT_DIR, '../arma3-sg2-story');
@@ -247,12 +254,12 @@ if (!fs.existsSync(localContextPath)) {
 } else {
   const localContext = fs.readFileSync(localContextPath, 'utf8');
   const termCount = [...localContext.matchAll(/^\*\*([^*]+)\*\*:/gm)].length;
-  if (termCount < 31) {
+  if (termCount < 36) {
     addViolation(
       'Gate 2',
       'Canonical Glossary Completeness',
       'CONTEXT.md',
-      `Expected >= 31 canonical **Term**: headings, found ${termCount}`,
+      `Expected >= 36 canonical **Term**: headings, found ${termCount}`,
     );
   }
   if (!fs.existsSync(upstreamContextPath)) {
@@ -284,7 +291,19 @@ const upstreamAdrs = fs.existsSync(upstreamAdrDir)
   ? fs.readdirSync(upstreamAdrDir).filter((f) => f.endsWith('.md')).sort()
   : [];
 
-for (const prefix of ['0001-', '0002-', '0003-', '0004-', '0005-', '0006-', '0007-', '0008-']) {
+for (const prefix of [
+  '0001-',
+  '0002-',
+  '0003-',
+  '0004-',
+  '0005-',
+  '0006-',
+  '0007-',
+  '0008-',
+  '0009-',
+  '0010-',
+  '0011-',
+]) {
   if (!localAdrs.some((f) => f.startsWith(prefix))) {
     addViolation('Gate 2', 'Required ADRs', 'docs/adr/', `Missing ADR starting with "${prefix}"`);
   }
@@ -451,18 +470,9 @@ if (ep00Manifest) {
       }
     }
 
-    // Verify 512x512 baseline JPEG portraits in build/missions/ep00.sgc_hub/portraits/
-    const requiredPortraits = new Set([
-      ...Object.values(ep00Manifest.dialogueGraph.nodes).map((n) => n.portraitId),
-      'portrait_mercer',
-      'portrait_sterling',
-      'portrait_hale',
-      'portrait_boone',
-      'portrait_talia',
-      'portrait_hammond',
-      'portrait_fraiser',
-    ]);
-    for (const portraitId of [...requiredPortraits].sort()) {
+    // Verify 512x512 baseline JPEG portraits & composite tiles + 1024x576 scene plates in build/missions/ep00.sgc_hub/portraits/
+    const requiredPortraits = collectRequiredPortraitIds(ep00Manifest);
+    for (const portraitId of requiredPortraits) {
       const jpgRel = `${missionBuildRel}/portraits/${portraitId}.jpg`;
       const jpgAbs = path.join(ROOT_DIR, jpgRel);
       if (!fs.existsSync(jpgAbs)) {
@@ -476,6 +486,48 @@ if (ep00Manifest) {
         const jpegErrors = validateBaselineJpeg512(fs.readFileSync(jpgAbs), jpgRel);
         for (const err of jpegErrors) {
           addViolation('Gate 3', 'Baseline 512x512 JPEG Validity', jpgRel, err);
+        }
+      }
+    }
+
+    const { composites, sceneBackdropIds } = collectEpisodeTileSpecs(ep00Manifest);
+    for (const comp of composites) {
+      const compRel = `${missionBuildRel}/portraits/${comp.compId}.jpg`;
+      const compAbs = path.join(ROOT_DIR, compRel);
+      if (!fs.existsSync(compAbs)) {
+        addViolation(
+          'Gate 3',
+          'Composite Portrait Tile Parity',
+          compRel,
+          `Missing mission build 512x512 composite JPEG for "${comp.portraitId}" + "${comp.backdropId}"`,
+        );
+      } else {
+        const jpegErrors = validateBaselineJpeg512(fs.readFileSync(compAbs), compRel);
+        for (const err of jpegErrors) {
+          addViolation('Gate 3', 'Baseline 512x512 Composite JPEG Validity', compRel, err);
+        }
+      }
+    }
+
+    for (const backdropId of sceneBackdropIds) {
+      const sceneRel = `${missionBuildRel}/portraits/scene_${backdropId}.jpg`;
+      const sceneAbs = path.join(ROOT_DIR, sceneRel);
+      if (!fs.existsSync(sceneAbs)) {
+        addViolation(
+          'Gate 3',
+          'Widescreen Scene Plate Parity',
+          sceneRel,
+          `Missing mission build 1024x576 scene plate JPEG for "${backdropId}"`,
+        );
+      } else {
+        const sceneErrors = validateBaselineJpegDimensions(
+          fs.readFileSync(sceneAbs),
+          1024,
+          576,
+          sceneRel,
+        );
+        for (const err of sceneErrors) {
+          addViolation('Gate 3', 'Baseline 1024x576 Scene Plate Validity', sceneRel, err);
         }
       }
     }
