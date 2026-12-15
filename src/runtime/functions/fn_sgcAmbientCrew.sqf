@@ -53,6 +53,20 @@ SG2_fnc_applySgcUnitIdentity = {
     true
 };
 
+SG2_fnc_isUnitInsideSgcHub = {
+    params [["_u", objNull, [objNull]]];
+    if (isNull _u) exitWith {false};
+
+    private _sgcBase = [_u, 180, true] call SG2_fnc_findSgcBase;
+    if (!isNull _sgcBase) exitWith {
+        (_u distance _sgcBase) <= 95
+    };
+
+    private _entities = missionNamespace getVariable ["SG2_EP_SPATIAL_ENTITIES", createHashMap];
+    private _zones = _entities getOrDefault ["zones", []];
+    ("zone_sgc_briefing" in _zones) && {!(missionNamespace getVariable ["sg2_gate_transit_fired", false])}
+};
+
 SG2_fnc_restorePlayerUnitMovement = {
     params [["_u", objNull, [objNull]]];
     if (isNull _u) exitWith {false};
@@ -64,14 +78,90 @@ SG2_fnc_restorePlayerUnitMovement = {
         _u switchMove "";
     };
 
+    if (!isPlayer _u && {_u getVariable ["sg2_stationed_in_sgc", false]}) exitWith {
+        _u allowDamage false;
+        _u setDamage 0;
+        _u setHitPointDamage ["hitLegs", 0];
+        _u disableAI "MOVE";
+        _u disableAI "PATH";
+        _u disableAI "AUTOCOMBAT";
+        _u disableAI "TARGET";
+        _u disableAI "AUTOTARGET";
+        _u setBehaviour "SAFE";
+        (group _u) setBehaviour "SAFE";
+        (group _u) setCombatMode "BLUE";
+        _u setUnitPos "UP";
+        doStop _u;
+        if (primaryWeapon _u != "") then {
+            _u action ["WeaponOnBack", _u];
+        };
+        true
+    };
+
     _u enableAI "ALL";
-    _u forceWalk false;
     _u setAnimSpeedCoef 1;
     _u enableStamina false;
     _u enableFatigue false;
     _u allowDamage false;
     _u setDamage 0;
     _u setHitPointDamage ["hitLegs", 0];
+
+    private _insideSgc = [_u] call SG2_fnc_isUnitInsideSgcHub;
+    if (isPlayer _u || {_u == player}) then {
+        missionNamespace setVariable ["sg2_in_sgc_walk_mode", _insideSgc];
+        if (_insideSgc && {!(missionNamespace getVariable ["sg2_lshift_jog_held", false])}) then {
+            _u forceWalk true;
+        } else {
+            _u forceWalk false;
+        };
+    } else {
+        _u forceWalk false;
+    };
+
+    true
+};
+
+SG2_fnc_initSgcWalkModeHandler = {
+    if (!hasInterface) exitWith {false};
+    if (missionNamespace getVariable ["sg2_walk_key_eh_added", false]) exitWith {false};
+    missionNamespace setVariable ["sg2_walk_key_eh_added", true];
+
+    waitUntil {
+        sleep 0.05;
+        !isNull (findDisplay 46) && {!isNull player}
+    };
+
+    private _disp = findDisplay 46;
+    if (isNull _disp) exitWith {
+        missionNamespace setVariable ["sg2_walk_key_eh_added", false];
+        false
+    };
+
+    _disp displayAddEventHandler ["KeyDown", {
+        params ["_displayOrCtrl", "_dikCode", "_shift", "_ctrl", "_alt"];
+        if (
+            _dikCode == 42 &&
+            {missionNamespace getVariable ["sg2_in_sgc_walk_mode", false]} &&
+            {!isNull player}
+        ) then {
+            missionNamespace setVariable ["sg2_lshift_jog_held", true];
+            player forceWalk false;
+        };
+        false
+    }];
+
+    _disp displayAddEventHandler ["KeyUp", {
+        params ["_displayOrCtrl", "_dikCode", "_shift", "_ctrl", "_alt"];
+        if (
+            _dikCode == 42 &&
+            {missionNamespace getVariable ["sg2_in_sgc_walk_mode", false]} &&
+            {!isNull player}
+        ) then {
+            missionNamespace setVariable ["sg2_lshift_jog_held", false];
+            player forceWalk true;
+        };
+        false
+    }];
 
     true
 };
@@ -103,10 +193,13 @@ SG2_fnc_initPlayerMovement = {
         addMissionEventHandler ["TeamSwitch", {
             params ["_previousUnit", "_newUnit"];
             if (!isNull _newUnit) then {
+                _newUnit setVariable ["sg2_stationed_in_sgc", false, true];
                 [_newUnit] call SG2_fnc_restorePlayerUnitMovement;
             };
         }];
     };
+
+    [] spawn SG2_fnc_initSgcWalkModeHandler;
 
     true
 };

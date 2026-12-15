@@ -164,6 +164,10 @@ SG2_fnc_onPortraitDialogueUnload = {
     if (isNull (findDisplay 5300)) then {
         [false] call SG2_fnc_setDialogueCeasefire;
     };
+    if (missionNamespace getVariable ["sg2_in_sgc_walk_mode", false] && {!isNull player}) then {
+        missionNamespace setVariable ["sg2_lshift_jog_held", false];
+        player forceWalk true;
+    };
     true
 };
 
@@ -193,6 +197,9 @@ SG2_fnc_checkSpecialistConsciousNearby = {
 
 SG2_fnc_attachSquadmates = {
     params [["_unitIds", [], [[]]]];
+    private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
+    if ((_meta getOrDefault ["commitTrigger", ""]) == "prologue_cold_open") exitWith {0};
+
     private _attachedCount = 0;
 
     {
@@ -686,6 +693,9 @@ SG2_fnc_selectDialogueChoice = {
     // Generalized Cross-Zone Walk Mode: closing 2D Portrait Dialogue when crossing room boundaries.
     if (_nextZone != "" && {_currentZone != ""} && {_nextZone != _currentZone}) exitWith {
         missionNamespace setVariable [format ["sg2_done_%1", _currentZone], true];
+        if (_nextZone == "zone_sgc_briefing" && {!isNil "SG2_fnc_relocateSg2ToBriefingPodium"}) then {
+            [] call SG2_fnc_relocateSg2ToBriefingPodium;
+        };
         if (!isNil "SG2_fnc_setSgcObjectiveWaypoint") then {
             [_nextZone, _nextNodeId] call SG2_fnc_setSgcObjectiveWaypoint;
         };
@@ -693,11 +703,11 @@ SG2_fnc_selectDialogueChoice = {
             closeDialog 0;
         };
         private _destLabel = switch (_nextZone) do {
-            case "zone_sgc_armory": {"the SGC Armory (East Wing)"};
+            case "zone_sgc_armory": {"the Level 28 SGC Armory"};
             case "zone_sgc_controlroom": {"the SGC Control Room"};
             case "zone_sgc_malpbay": {"the MALP Maintenance Bay across the 3D Gate Room floor"};
-            case "zone_sgc_infirmary": {"the SGC Infirmary (West Wing)"};
-            case "zone_sgc_briefing": {"the SGC Briefing Room"};
+            case "zone_sgc_infirmary": {"the Level 28 SGC Infirmary"};
+            case "zone_sgc_briefing": {"the Level 27 SGC Briefing Room"};
             case "zone_sgc_elevator": {"the Level 28 Elevator landing"};
             default {_nextZone};
         };
