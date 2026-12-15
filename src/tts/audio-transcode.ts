@@ -14,7 +14,7 @@ export const AUDIO_EFFECT_FFMPEG_FILTERS: Record<AudioEffect, string | null> = {
     'asetrate=44100*0.92,aresample=44100,aecho=0.8:0.88:18|32:0.35|0.25,highpass=f=85,lowpass=f=6500',
   radio_comms:
     'highpass=f=320,lowpass=f=3200,acompressor=threshold=-18dB:ratio=4:attack=5:release=50',
-  sgc_intercom: 'highpass=f=240,lowpass=f=4200,aecho=0.8:0.75:35:0.22',
+  sgc_intercom: 'highpass=f=240,lowpass=f=4200,aecho=0.8:0.75:35:0.22,volume=1.55',
 };
 
 const OGG_MAGIC = Buffer.from('OggS', 'ascii');
@@ -135,11 +135,7 @@ export function isOggVorbisBuffer(buf: Buffer): boolean {
   return headerSlice.includes(VORBIS_IDENT);
 }
 
-/**
- * Builds deterministic ffmpeg CLI arguments to transcode piped stdin audio into Arma 3-native
- * mono 44.1 kHz Ogg Vorbis with optional audioEffect DSP filter chain.
- */
-export function buildFfmpegVorbisArgs(audioEffect: AudioEffect = 'none'): string[] {
+function buildFfmpegArgs(audioEffect: AudioEffect, outputArgs: readonly string[]): string[] {
   if (!(audioEffect in AUDIO_EFFECT_FFMPEG_FILTERS)) {
     throw new Error(`Unsupported audioEffect "${String(audioEffect)}"`);
   }
@@ -148,21 +144,17 @@ export function buildFfmpegVorbisArgs(audioEffect: AudioEffect = 'none'): string
   if (filterChain) {
     args.push('-af', filterChain);
   }
-  args.push('-c:a', 'libvorbis', '-q:a', '5', '-ar', '44100', '-ac', '1', '-f', 'ogg', 'pipe:1');
+  args.push(...outputArgs);
   return args;
 }
 
-/**
- * Transcodes an audio buffer (WAV, OGG, MP3, etc.) into Arma 3-native Ogg Vorbis via ffmpeg.
- */
-export function transcodeToOggVorbis(
+function runFfmpegPipe(
   inputBuffer: Buffer,
-  audioEffect: AudioEffect = 'none',
+  args: string[],
+  targetLabel: string,
   options?: { ffmpegPath?: string },
 ): Buffer {
   const ffmpegPath = resolveFfmpegBinary(options?.ffmpegPath);
-  const args = buildFfmpegVorbisArgs(audioEffect);
-
   const result = spawnSync(ffmpegPath, args, {
     input: inputBuffer,
     maxBuffer: 64 * 1024 * 1024,
@@ -173,7 +165,7 @@ export function transcodeToOggVorbis(
     if (errCode === 'ENOENT') {
       throw new Error(
         `ffmpeg binary "${ffmpegPath}" was not found on PATH (ENOENT). ` +
-          `Install ffmpeg with libvorbis support to transcode live or curated audio to Arma-native Ogg Vorbis, ` +
+          `Install ffmpeg with libvorbis support to transcode live or curated audio to ${targetLabel}, ` +
           `or run in --text-only mode.`,
       );
     }
@@ -183,7 +175,7 @@ export function transcodeToOggVorbis(
   if (result.status !== 0) {
     const stderrText = result.stderr ? result.stderr.toString('utf8').trim() : '';
     throw new Error(
-      `ffmpeg exited with status ${String(result.status)} while transcoding to Ogg Vorbis` +
+      `ffmpeg exited with status ${String(result.status)} while transcoding to ${targetLabel}` +
         `${stderrText ? `: ${stderrText}` : ''}`,
     );
   }
@@ -193,8 +185,152 @@ export function transcodeToOggVorbis(
     : Buffer.from(result.stdout ?? '');
 
   if (outputBuffer.length === 0) {
-    throw new Error('ffmpeg produced empty output while transcoding to Ogg Vorbis');
+    throw new Error(`ffmpeg produced empty output while transcoding to ${targetLabel}`);
   }
 
   return outputBuffer;
+}
+
+function patchPipedWavHeader(buf: Buffer): Buffer {
+  if (
+    buf.length < 12 ||
+    buf.subarray(0, 4).toString('ascii') !== 'RIFF' ||
+    buf.subarray(8, 12).toString('ascii') !== 'WAVE'
+  ) {
+    return buf;
+  }
+
+  const out = Buffer.from(buf);
+  if (out.readUInt32LE(4) === 0xffffffff) {
+    out.writeUInt32LE(Math.min(0xfffffffe, out.length - 8), 4);
+  }
+
+  let offset = 12;
+  while (offset + 8 <= out.length) {
+    const chunkId = out.subarray(offset, offset + 4).toString('ascii');
+    const chunkSize = out.readUInt32LE(offset + 4);
+    if (chunkId === 'data') {
+      if (chunkSize === 0xffffffff) {
+        out.writeUInt32LE(Math.min(0xfffffffe, out.length - (offset + 8)), offset + 4);
+      }
+      break;
+    }
+    if (chunkSize === 0xffffffff) {
+      break;
+    }
+    offset += 8 + chunkSize + (chunkSize % 2);
+  }
+
+  return out;
+}
+
+/**
+ * Pure-Node RIFF/WAVE PCM duration probe in seconds (rounded to 2 decimal places).
+ * Returns 0 for invalid buffers or missing fmt/data chunks.
+ */
+export function probeWavDurationSec(buf: Buffer): number {
+  if (
+    !Buffer.isBuffer(buf) ||
+    buf.length < 44 ||
+    buf.subarray(0, 4).toString('ascii') !== 'RIFF' ||
+    buf.subarray(8, 12).toString('ascii') !== 'WAVE'
+  ) {
+    return 0;
+  }
+
+  let byteRate = 0;
+  let dataSize = 0;
+  let offset = 12;
+
+  while (offset + 8 <= buf.length) {
+    const chunkId = buf.subarray(offset, offset + 4).toString('ascii');
+    const chunkSize = buf.readUInt32LE(offset + 4);
+    if (chunkId === 'fmt ' && offset + 24 <= buf.length) {
+      byteRate = buf.readUInt32LE(offset + 16);
+    } else if (chunkId === 'data') {
+      dataSize = chunkSize === 0xffffffff ? Math.max(0, buf.length - (offset + 8)) : chunkSize;
+      break;
+    }
+    if (chunkSize === 0xffffffff) {
+      break;
+    }
+    offset += 8 + chunkSize + (chunkSize % 2);
+  }
+
+  if (byteRate <= 0 || dataSize <= 0) {
+    return 0;
+  }
+  return Math.round((dataSize / byteRate) * 100) / 100;
+}
+
+/**
+ * Builds deterministic ffmpeg CLI arguments to transcode piped stdin audio into Arma 3-native
+ * mono 44.1 kHz Ogg Vorbis with optional audioEffect DSP filter chain.
+ */
+export function buildFfmpegVorbisArgs(audioEffect: AudioEffect = 'none'): string[] {
+  return buildFfmpegArgs(audioEffect, [
+    '-c:a',
+    'libvorbis',
+    '-q:a',
+    '5',
+    '-ar',
+    '44100',
+    '-ac',
+    '1',
+    '-f',
+    'ogg',
+    'pipe:1',
+  ]);
+}
+
+/**
+ * Builds deterministic ffmpeg CLI arguments to transcode piped stdin audio into 2-channel
+ * stereo 48 kHz 16-bit PCM WAV for browser simulator playback with optional audioEffect DSP.
+ */
+export function buildFfmpegStereoWavArgs(audioEffect: AudioEffect = 'none'): string[] {
+  return buildFfmpegArgs(audioEffect, [
+    '-c:a',
+    'pcm_s16le',
+    '-ar',
+    '48000',
+    '-ac',
+    '2',
+    '-f',
+    'wav',
+    'pipe:1',
+  ]);
+}
+
+/**
+ * Transcodes an audio buffer (WAV, OGG, MP3, etc.) into Arma 3-native Ogg Vorbis via ffmpeg.
+ */
+export function transcodeToOggVorbis(
+  inputBuffer: Buffer,
+  audioEffect: AudioEffect = 'none',
+  options?: { ffmpegPath?: string },
+): Buffer {
+  return runFfmpegPipe(
+    inputBuffer,
+    buildFfmpegVorbisArgs(audioEffect),
+    'Arma-native Ogg Vorbis',
+    options,
+  );
+}
+
+/**
+ * Transcodes an audio buffer into 2-channel stereo 48 kHz 16-bit PCM WAV via ffmpeg
+ * and fixes streaming 0xFFFFFFFF RIFF/data chunk sizes for seekable browser playback.
+ */
+export function transcodeToStereoPreviewWav(
+  inputBuffer: Buffer,
+  audioEffect: AudioEffect = 'none',
+  options?: { ffmpegPath?: string },
+): Buffer {
+  const rawWav = runFfmpegPipe(
+    inputBuffer,
+    buildFfmpegStereoWavArgs(audioEffect),
+    'stereo preview WAV',
+    options,
+  );
+  return patchPipedWavHeader(rawWav);
 }
