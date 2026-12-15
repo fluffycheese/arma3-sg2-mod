@@ -3,11 +3,27 @@
  * Compatible with Node.js v26 native TypeScript type-stripping.
  */
 
+import fs from 'node:fs';
+import path from 'node:path';
+import { probeOggDurationSec } from '../tts/audio-transcode.ts';
+import {
+  DEFAULT_PROTAGONIST_ZONE_BACKDROPS,
+  collectRequiredPortraitIds,
+  computeCompositeTileId,
+  isWidescreenSceneBackdrop,
+  resolveEffectiveLineBackdrop,
+  resolvePortraitGaze,
+  resolveProtagonistPortraitId,
+} from './gaze-layout.ts';
 import {
   collectManifestLines,
   type EpisodeManifest,
   type VoiceProfileSpec,
 } from './manifest-loader.ts';
+
+export interface CompileEpisodeOptions {
+  cacheDir?: string;
+}
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -131,7 +147,24 @@ export function toSqfValue(value: unknown, indentLevel = 0): string {
   return escapeSqfString(String(value));
 }
 
-function generateDialogueGraphSqf(manifest: EpisodeManifest): string {
+function probeCachedLineDuration(
+  cacheDir: string,
+  ttsCacheKey: string,
+  memo: Map<string, number>,
+): number {
+  if (memo.has(ttsCacheKey)) {
+    return memo.get(ttsCacheKey) ?? 0;
+  }
+  const oggPath = path.join(cacheDir, `${ttsCacheKey}.ogg`);
+  let duration = 0;
+  if (fs.existsSync(oggPath) && fs.statSync(oggPath).isFile()) {
+    duration = probeOggDurationSec(fs.readFileSync(oggPath));
+  }
+  memo.set(ttsCacheKey, duration);
+  return duration;
+}
+
+function generateDialogueGraphSqf(manifest: EpisodeManifest, cacheDir: string): string {
   const protagonistUnitId = manifest.protagonistUnitId ?? 'sg2_mercer';
   const modVerificationStatus = manifest.modVerificationStatus ?? 'core_only';
   const squadRoster = deriveSquadRoster(manifest);
@@ -147,6 +180,7 @@ function generateDialogueGraphSqf(manifest: EpisodeManifest): string {
     entryNodeId: manifest.dialogueGraph.entryNodeId,
   };
 
+  const durationMemo = new Map<string, number>();
   const compiledNodes: Record<string, unknown> = {};
   for (const [nodeId, node] of Object.entries(manifest.dialogueGraph.nodes)) {
     compiledNodes[nodeId] = {
@@ -157,18 +191,38 @@ function generateDialogueGraphSqf(manifest: EpisodeManifest): string {
       kind: node.kind,
       speaker: node.speaker,
       portraitId: node.portraitId,
+      backdropId: node.backdropId ?? '',
+      backdropFlip: Boolean(node.backdropFlip),
       engagementPosture: node.engagementPosture ?? '',
       isTerminal: Boolean(node.isTerminal),
       commitsSeasonDossier: Boolean(node.commitsSeasonDossier),
-      lines: node.lines.map((line) => ({
-        id: line.id,
-        voiceProfile: line.voiceProfile,
-        speakerName: line.speakerName,
-        text: line.text,
-        toneInstruction: line.toneInstruction,
-        audioEffect: line.audioEffect ?? 'none',
-        ttsCacheKey: line.ttsCacheKey,
-      })),
+      lines: node.lines.map((line) => {
+        const effective = resolveEffectiveLineBackdrop(node, line);
+        const effectiveBg = effective.backdropId || undefined;
+        const compositeTexId = computeCompositeTileId(
+          node.portraitId,
+          effectiveBg,
+          effective.backdropFlip,
+        );
+        const isScenePlate = isWidescreenSceneBackdrop(effectiveBg);
+        const durationSec = probeCachedLineDuration(cacheDir, line.ttsCacheKey, durationMemo);
+
+        return {
+          id: line.id,
+          voiceProfile: line.voiceProfile,
+          speakerName: line.speakerName,
+          text: line.text,
+          toneInstruction: line.toneInstruction,
+          audioEffect: line.audioEffect ?? 'none',
+          pacingMode: line.pacingMode ?? 'standard_banter',
+          ttsCacheKey: line.ttsCacheKey,
+          durationSec,
+          backdropId: effective.backdropId,
+          backdropFlip: effective.backdropFlip,
+          compositeTexId,
+          isScenePlate,
+        };
+      }),
       choices: node.choices.map((choice) => ({
         id: choice.id,
         label: choice.label,
@@ -184,6 +238,30 @@ function generateDialogueGraphSqf(manifest: EpisodeManifest): string {
     };
   }
 
+  const portraitGazeMap: Record<string, string> = {};
+  for (const portraitId of collectRequiredPortraitIds(manifest)) {
+    portraitGazeMap[portraitId] = resolvePortraitGaze(portraitId);
+  }
+
+  const protagonistPortraitId = resolveProtagonistPortraitId(manifest);
+  const defaultListenerTiles: Record<string, [string, string, boolean, string]> = {};
+  for (const zoneId of manifest.spatialEntities.zones) {
+    const spec = DEFAULT_PROTAGONIST_ZONE_BACKDROPS[zoneId];
+    const defaultBgId = spec?.backdropId ?? '';
+    const defaultFlip = spec?.backdropFlip ?? false;
+    const compositeTexId = computeCompositeTileId(
+      protagonistPortraitId,
+      defaultBgId || undefined,
+      defaultFlip,
+    );
+    defaultListenerTiles[zoneId] = [
+      protagonistPortraitId,
+      defaultBgId,
+      defaultFlip,
+      compositeTexId,
+    ];
+  }
+
   return [
     `// Generated by arma3-sg2-mod compiler for ${manifest.episodeId} (${manifest.title})`,
     '// Cattle, Not Pets: Do not edit manually; regenerate via "npm run build".',
@@ -193,6 +271,10 @@ function generateDialogueGraphSqf(manifest: EpisodeManifest): string {
     `SG2_EP_SQUAD_ROSTER = ${toSqfValue(squadRoster, 0)};`,
     '',
     `SG2_EP_VOICE_PROFILES = ${toSqfValue(manifest.voiceProfiles, 0)};`,
+    '',
+    `SG2_EP_PORTRAIT_GAZE = ${toSqfValue(portraitGazeMap, 0)};`,
+    '',
+    `SG2_EP_DEFAULT_LISTENER_TILES = ${toSqfValue(defaultListenerTiles, 0)};`,
     '',
     `SG2_EP_WORLD_STATE_FLAGS = ${toSqfValue(manifest.worldStateFlags, 0)};`,
     '',
@@ -321,12 +403,16 @@ function generateInitSqf(manifest: EpisodeManifest): string {
 /**
  * Compiles an EpisodeManifest into a deterministic map of relative mission file paths to contents.
  */
-export function compileEpisodeToFiles(manifest: EpisodeManifest): Record<string, string> {
+export function compileEpisodeToFiles(
+  manifest: EpisodeManifest,
+  options: CompileEpisodeOptions = {},
+): Record<string, string> {
   const epId = manifest.episodeId;
+  const cacheDir = options.cacheDir ?? path.resolve(process.cwd(), 'build/tts-cache');
   return {
     'description.ext': generateDescriptionExt(manifest),
     'init.sqf': generateInitSqf(manifest),
-    [`generated/${epId}_dialogue_graph.sqf`]: generateDialogueGraphSqf(manifest),
+    [`generated/${epId}_dialogue_graph.sqf`]: generateDialogueGraphSqf(manifest, cacheDir),
     [`generated/${epId}_cfg_sounds.hpp`]: generateCfgSoundsHpp(manifest),
     [`generated/${epId}_recap_selector.sqf`]: generateRecapSelectorSqf(manifest),
   };
