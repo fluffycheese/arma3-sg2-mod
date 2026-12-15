@@ -58,7 +58,7 @@ This document captures deferred feature ideas, core mod polish items, and archit
   - Apply native SQF `setUnitTrait ["camouflageCoef", ...]` modifiers and manageable extreme-environment penalties (such as `ep08` arctic exposure without `kit_04_arctic`) while keeping **Brute-Force Fallback** paths free of progression blocks.
 
 ### `B-005` · Populated **SGC Hub** Ambient NPCs & Background Activity
-- **Status**: Scheduled / In Progress (Master Template & Living-Base Runtime Ready; `ep00.VR` Integration Spec Locked)
+- **Status**: Implemented in `ep00.VR` & `sgc_hub_master.VR` (Ready for In-Game Walkthrough Sign-Off)
 - **Target Slice**: **SGC Hub** Living Base (`ep00.VR` Integration / `ep01+`)
 - **Context & Design**:
   - Built around the reusable **SGC Hub Master Prefab** workflow (`sgc_hub_master.VR` template and `SG2_SGC_Hub_Master` Eden Composition via `npm run sgc:build-master` / `npm run sgc:sync-from-eden`, using `HHD_SGC_FULL` `2978295647` strictly at design time with zero player subscription required).

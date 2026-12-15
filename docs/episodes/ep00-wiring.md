@@ -1,6 +1,6 @@
 # Episode 0 Technical Wiring Specification (`ep00` - Prologue: The Second Chance)
 
-> **Episode ID:** `ep00` | **Build Target:** `build/missions/ep00.VR/` (transitioning from legacy `build/missions/ep00.sgc_hub/`) | **Commit Trigger:** `prologue_cold_open` ([`ADR-0003`](../adr/0003-staged-episode-state-and-debrief-commit.md), [`ADR-0011`](../adr/0011-field-banter-and-episodic-poi-pacing.md))
+> **Episode ID:** `ep00` | **Build Target:** `build/missions/ep00.VR/` | **Commit Trigger:** `prologue_cold_open` ([`ADR-0003`](../adr/0003-staged-episode-state-and-debrief-commit.md), [`ADR-0011`](../adr/0011-field-banter-and-episodic-poi-pacing.md))
 
 ## 1. Purpose, Upstream Contract & Owning Modules
 

@@ -1,5 +1,14 @@
 // Stargate SG-2: Gate Transit, Prologue Observation Cold-Open & Season Dossier Commit Handler (ADR-0002 / ADR-0003)
 
+SG2_fnc_clearSgcWalkMode = {
+    missionNamespace setVariable ["sg2_in_sgc_walk_mode", false];
+    missionNamespace setVariable ["sg2_lshift_jog_held", false];
+    if (!isNull player) then {
+        player forceWalk false;
+    };
+    true
+};
+
 SG2_fnc_executeGateTransit = {
     params [
         ["_targetPos", [1000, 962, 0], [[]]],
@@ -7,6 +16,13 @@ SG2_fnc_executeGateTransit = {
     ];
 
     cutText ["", "BLACK OUT", 0.6];
+
+    private _destInSgc = !isNil "SG2_fnc_findSgcBase" && {
+        !isNull ([_targetPos, 95, false] call SG2_fnc_findSgcBase)
+    };
+    if (!_destInSgc) then {
+        [] call SG2_fnc_clearSgcWalkMode;
+    };
 
     private _squad = units (group player);
     {
@@ -140,6 +156,7 @@ SG2_fnc_onGateTransit = {
         };
 
         missionNamespace setVariable ["sg2_gate_transit_fired", true];
+        [] call SG2_fnc_clearSgcWalkMode;
 
         private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
         private _terminalNodeId = format ["%1_gate_transit_commit", _episodeId];
