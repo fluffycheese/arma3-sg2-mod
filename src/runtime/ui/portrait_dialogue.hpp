@@ -100,7 +100,9 @@ class SG2_PortraitDialogue
 {
     idd = 5200;
     movingEnable = 0;
-    enableSimulation = 1;
+    enableSimulation = 0;
+    onLoad = "_this call SG2_fnc_onPortraitDialogueLoad;";
+    onUnload = "_this call SG2_fnc_onPortraitDialogueUnload;";
 
     class ControlsBackground
     {

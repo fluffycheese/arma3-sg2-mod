@@ -1,6 +1,171 @@
 // Stargate SG-2: Gaze-Aware Dual-Pane 2D Portrait Dialogue Controller (IDD 5200)
 // Evaluates Specialist Interjections, Brute-Force Fallbacks, Dual-Pane gaze slotting,
-// sequential playSoundUI/stopSound stepping, quiet inquiry_hub loops, and zone handoffs.
+// sequential playSoundUI/stopSound stepping, UI-time auto-advance, ceasefire guard, and hotkeys.
+
+SG2_fnc_setDialogueCeasefire = {
+    params [["_enable", true, [true]]];
+
+    if (_enable) exitWith {
+        if (missionNamespace getVariable ["sg2_ceasefire_active", false]) exitWith {true};
+
+        private _candidates = [];
+        if (!isNull player) then {
+            _candidates pushBackUnique player;
+            {
+                _candidates pushBackUnique _x;
+            } forEach (units (group player));
+        };
+
+        private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
+        private _protagonistId = _meta getOrDefault ["protagonistUnitId", "sg2_mercer"];
+        private _protagonist = missionNamespace getVariable [_protagonistId, objNull];
+        if (!isNull _protagonist) then {
+            _candidates pushBackUnique _protagonist;
+        };
+
+        {
+            _x params ["", "_unitId"];
+            private _u = missionNamespace getVariable [_unitId, objNull];
+            if (!isNull _u) then {
+                _candidates pushBackUnique _u;
+            };
+        } forEach (missionNamespace getVariable ["SG2_EP_SQUAD_ROSTER", []]);
+
+        private _saved = [];
+        {
+            if (!isNull _x) then {
+                _saved pushBack [_x, isDamageAllowed _x, captive _x];
+                _x allowDamage false;
+                _x setCaptive true;
+            };
+        } forEach _candidates;
+
+        missionNamespace setVariable ["sg2_ceasefire_saved_units", _saved];
+        missionNamespace setVariable ["sg2_ceasefire_active", true];
+        true
+    };
+
+    if !(missionNamespace getVariable ["sg2_ceasefire_active", false]) exitWith {false};
+    missionNamespace setVariable ["sg2_ceasefire_active", false];
+
+    {
+        _x params ["_u", "_wasDamageAllowed", "_wasCaptive"];
+        if (!isNull _u) then {
+            if (_u getVariable ["sg2_incapacitated", false] || {lifeState _u == "INCAPACITATED"}) then {
+                _u allowDamage false;
+                _u setCaptive true;
+            } else {
+                _u allowDamage _wasDamageAllowed;
+                _u setCaptive _wasCaptive;
+            };
+        };
+    } forEach (missionNamespace getVariable ["sg2_ceasefire_saved_units", []]);
+
+    missionNamespace setVariable ["sg2_ceasefire_saved_units", []];
+    true
+};
+
+SG2_fnc_onPortraitDialogueEachFrame = {
+    if (isNull (findDisplay 5200)) exitWith {false};
+    if !(uiNamespace getVariable ["sg2_awaiting_line_continue", false]) exitWith {false};
+
+    private _dueAt = uiNamespace getVariable ["sg2_auto_advance_at", -1];
+    if (_dueAt > 0 && {diag_tickTime >= _dueAt}) exitWith {
+        uiNamespace setVariable ["sg2_auto_advance_at", -1];
+        if (
+            (missionNamespace getVariable ["sg2_active_dialogue_node_id", ""]) == (uiNamespace getVariable ["sg2_auto_advance_node", ""]) &&
+            {(uiNamespace getVariable ["sg2_active_line_index", -1]) == (uiNamespace getVariable ["sg2_auto_advance_line", -1])} &&
+            {(missionNamespace getVariable ["sg2_dialogue_line_token", -1]) == (uiNamespace getVariable ["sg2_auto_advance_token", -1])}
+        ) then {
+            [] call SG2_fnc_advanceDialogueLine;
+        };
+        true
+    };
+
+    false
+};
+
+SG2_fnc_onPortraitDialogueKeyDown = {
+    params ["_displayOrCtrl", "_dikCode", "_shift", "_ctrl", "_alt"];
+    disableSerialization;
+
+    // Allow DIK_ESCAPE (1) to close IDD 5200 natively and trigger onUnload suspend cleanup.
+    if (_dikCode == 1) exitWith {false};
+
+    private _isAdvanceKey = _dikCode in [28, 57, 156];
+    private _isNumberKey = _dikCode >= 2 && {_dikCode <= 7};
+    if (!_isAdvanceKey && {!_isNumberKey}) exitWith {false};
+
+    if ((diag_tickTime - (uiNamespace getVariable ["sg2_dialogue_opened_at", -10])) < 0.22) exitWith {true};
+
+    private _display = findDisplay 5200;
+    if (isNull _display) exitWith {false};
+
+    if (uiNamespace getVariable ["sg2_awaiting_line_continue", false]) exitWith {
+        if (_isAdvanceKey || {_dikCode == 2}) then {
+            [] call SG2_fnc_advanceDialogueLine;
+        };
+        true
+    };
+
+    if (_isNumberKey) exitWith {
+        private _choiceIdx = _dikCode - 2;
+        private _btn = _display displayCtrl (5210 + _choiceIdx);
+        if (!isNull _btn && {ctrlShown _btn} && {ctrlEnabled _btn}) then {
+            [_choiceIdx] call SG2_fnc_selectDialogueChoice;
+        };
+        true
+    };
+
+    if (_isAdvanceKey) exitWith {
+        private _choices = uiNamespace getVariable ["sg2_active_choices", []];
+        private _btn0 = _display displayCtrl 5210;
+        if (count _choices == 1 && {!isNull _btn0} && {ctrlShown _btn0} && {ctrlEnabled _btn0}) then {
+            [0] call SG2_fnc_selectDialogueChoice;
+        };
+        true
+    };
+
+    false
+};
+
+SG2_fnc_onPortraitDialogueLoad = {
+    params [["_display", displayNull, [displayNull]]];
+    disableSerialization;
+
+    uiNamespace setVariable ["sg2_dialogue_opened_at", diag_tickTime];
+    uiNamespace setVariable ["sg2_auto_advance_at", -1];
+    [true] call SG2_fnc_setDialogueCeasefire;
+
+    if (!isNull _display) then {
+        _display displayAddEventHandler ["KeyDown", {_this call SG2_fnc_onPortraitDialogueKeyDown}];
+    };
+
+    private _oldEh = missionNamespace getVariable ["sg2_dialogue_eachframe_eh", -1];
+    if (_oldEh >= 0) then {
+        removeMissionEventHandler ["EachFrame", _oldEh];
+    };
+    private _ehId = addMissionEventHandler ["EachFrame", {[] call SG2_fnc_onPortraitDialogueEachFrame;}];
+    missionNamespace setVariable ["sg2_dialogue_eachframe_eh", _ehId];
+    true
+};
+
+SG2_fnc_onPortraitDialogueUnload = {
+    uiNamespace setVariable ["sg2_auto_advance_at", -1];
+    uiNamespace setVariable ["sg2_awaiting_line_continue", false];
+
+    private _ehId = missionNamespace getVariable ["sg2_dialogue_eachframe_eh", -1];
+    if (_ehId >= 0) then {
+        removeMissionEventHandler ["EachFrame", _ehId];
+        missionNamespace setVariable ["sg2_dialogue_eachframe_eh", -1];
+    };
+
+    [] call SG2_fnc_stopLineAudio;
+    if (isNull (findDisplay 5300)) then {
+        [false] call SG2_fnc_setDialogueCeasefire;
+    };
+    true
+};
 
 SG2_fnc_checkSpecialistConsciousNearby = {
     params [["_unitIds", [], [[], ""]]];
@@ -278,7 +443,7 @@ SG2_fnc_renderDialogueLine = {
     if (!_isLastLine) then {
         uiNamespace setVariable ["sg2_awaiting_line_continue", true];
         private _continueBtn = _display displayCtrl 5210;
-        _continueBtn ctrlSetText "[Continue]";
+        _continueBtn ctrlSetText "[Space] Continue";
         _continueBtn ctrlShow true;
         _continueBtn ctrlEnable true;
 
@@ -289,22 +454,17 @@ SG2_fnc_renderDialogueLine = {
         };
 
         if (!_suppressAudio && {_durationSec > 0}) then {
-            [_nodeId, _lineIndex, _lineToken, _durationSec] spawn {
-                params ["_expectedNodeId", "_expectedLineIdx", "_expectedToken", "_dur"];
-                sleep (_dur + 0.30);
-                if (
-                    !isNull (findDisplay 5200) &&
-                    {(missionNamespace getVariable ["sg2_active_dialogue_node_id", ""]) == _expectedNodeId} &&
-                    {(uiNamespace getVariable ["sg2_active_line_index", -1]) == _expectedLineIdx} &&
-                    {(missionNamespace getVariable ["sg2_dialogue_line_token", -1]) == _expectedToken}
-                ) then {
-                    [] call SG2_fnc_advanceDialogueLine;
-                };
-            };
+            uiNamespace setVariable ["sg2_auto_advance_node", _nodeId];
+            uiNamespace setVariable ["sg2_auto_advance_line", _lineIndex];
+            uiNamespace setVariable ["sg2_auto_advance_token", _lineToken];
+            uiNamespace setVariable ["sg2_auto_advance_at", diag_tickTime + _durationSec + 0.30];
+        } else {
+            uiNamespace setVariable ["sg2_auto_advance_at", -1];
         };
         exitWith {true};
     };
 
+    uiNamespace setVariable ["sg2_auto_advance_at", -1];
     uiNamespace setVariable ["sg2_awaiting_line_continue", false];
 
     private _choices = _node getOrDefault ["choices", []];
@@ -321,7 +481,7 @@ SG2_fnc_renderDialogueLine = {
         private _terminalLabel = if (_commitTrigger == "prologue_cold_open") then {
             "Continue"
         } else {
-            "[Continue] Close Comm Overlay"
+            "Close Comm Overlay"
         };
         _choices = [
             createHashMapFromArray [
@@ -349,7 +509,7 @@ SG2_fnc_renderDialogueLine = {
             if (!_enabled && {_reason != ""}) then {
                 _label = format ["%1 (%2)", _label, _reason];
             };
-            _ctrl ctrlSetText _label;
+            _ctrl ctrlSetText format ["[%1] %2", _i + 1, _label];
             _ctrl ctrlShow true;
             _ctrl ctrlEnable _enabled;
         } else {
@@ -507,7 +667,8 @@ SG2_fnc_selectDialogueChoice = {
     if (_nextNodeId == "") exitWith {
         private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
         if ((_meta getOrDefault ["commitTrigger", ""]) == "prologue_cold_open" && {!isNil "SG2_fnc_onObservationFinale"}) then {
-            [] spawn SG2_fnc_onObservationFinale;
+            missionNamespace setVariable ["sg2_ready_for_observation_finale", true];
+            [] call SG2_fnc_onObservationFinale;
         } else {
             if (!isNull (findDisplay 5200)) then {
                 closeDialog 0;

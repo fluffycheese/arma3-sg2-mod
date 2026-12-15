@@ -15,6 +15,7 @@ SG2_fnc_initStagedState = {
 
     missionNamespace setVariable ["sg2_staged_flag_ids", _flagIds];
     missionNamespace setVariable ["sg2_gate_transit_fired", false];
+    missionNamespace setVariable ["sg2_ready_for_observation_finale", false];
     true
 };
 
@@ -156,12 +157,13 @@ SG2_fnc_renderRecapQuestion = {
         private _ctrl = _display displayCtrl (5310 + _i);
         if (_i < count _options) then {
             private _opt = _options select _i;
-            _ctrl ctrlSetText (_opt getOrDefault ["label", "Option"]);
+            private _label = _opt getOrDefault ["label", "Option"];
+            _ctrl ctrlSetText format ["[%1] %2", _i + 1, _label];
             _ctrl ctrlShow true;
             _ctrl ctrlEnable true;
             _summaryLines pushBack format [
                 "- %1: %2",
-                _opt getOrDefault ["label", "Option"],
+                _label,
                 _opt getOrDefault ["summary", ""]
             ];
         } else {
@@ -170,8 +172,65 @@ SG2_fnc_renderRecapQuestion = {
         };
     };
 
+    (_display displayCtrl 5320) ctrlEnable false;
     uiNamespace setVariable ["sg2_recap_active_options", _options];
     (_display displayCtrl 5302) ctrlSetStructuredText parseText (_summaryLines joinString "<br/>");
+    true
+};
+
+SG2_fnc_onRecapSelectorKeyDown = {
+    params ["_displayOrCtrl", "_dikCode", "_shift", "_ctrl", "_alt"];
+    disableSerialization;
+
+    if (_dikCode == 1) exitWith {false};
+
+    private _isAdvanceKey = _dikCode in [28, 57, 156];
+    private _isNumberKey = _dikCode >= 2 && {_dikCode <= 7};
+    if (!_isAdvanceKey && {!_isNumberKey}) exitWith {false};
+
+    if ((diag_tickTime - (uiNamespace getVariable ["sg2_recap_opened_at", -10])) < 0.22) exitWith {true};
+
+    private _display = findDisplay 5300;
+    if (isNull _display) exitWith {false};
+
+    if (_isNumberKey) exitWith {
+        private _optIdx = _dikCode - 2;
+        private _btn = _display displayCtrl (5310 + _optIdx);
+        if (!isNull _btn && {ctrlShown _btn} && {ctrlEnabled _btn}) then {
+            [_optIdx] call SG2_fnc_selectRecapOption;
+        };
+        true
+    };
+
+    if (_isAdvanceKey) exitWith {
+        private _confirmBtn = _display displayCtrl 5320;
+        if (!isNull _confirmBtn && {ctrlShown _confirmBtn} && {ctrlEnabled _confirmBtn}) then {
+            [] call SG2_fnc_confirmRecapSelector;
+        };
+        true
+    };
+
+    false
+};
+
+SG2_fnc_onRecapSelectorLoad = {
+    params [["_display", displayNull, [displayNull]]];
+    disableSerialization;
+
+    uiNamespace setVariable ["sg2_recap_opened_at", diag_tickTime];
+    if (!isNil "SG2_fnc_setDialogueCeasefire") then {
+        [true] call SG2_fnc_setDialogueCeasefire;
+    };
+    if (!isNull _display) then {
+        _display displayAddEventHandler ["KeyDown", {_this call SG2_fnc_onRecapSelectorKeyDown}];
+    };
+    true
+};
+
+SG2_fnc_onRecapSelectorUnload = {
+    if (!isNil "SG2_fnc_setDialogueCeasefire" && {isNull (findDisplay 5200)}) then {
+        [false] call SG2_fnc_setDialogueCeasefire;
+    };
     true
 };
 

@@ -23,9 +23,10 @@
 
 Every `spatialEntities` identifier (`units`, `zones`, `triggers`) declared in `ep00-manifest.json` must appear in `src/episodes/ep00/mission.sqm` with zero multi-line SQF in `init` or `expActiv` (enforced by `validateMissionSqmThinContract` in `src/compiler/sqf-codegen.ts`).
 
-**Two-Layer Roster Placement Rule:**
+**Two-Layer Roster Placement, Uniform & Weapon Rules:**
 - **Baseline SGC Hub Home Rooms (`ep01+` default in `src/compiler/sgc-hub-roster/story-crew.ts`)**: Each **SG-2** and **SGC Hub** regular defaults to their canonical home room (Boone in Armory, Sterling in Level 27 Archeology Office, Hale in MALP Maintenance, Fraiser in Infirmary, Hammond in Briefing Room / General Hammond Office).
 - **`ep00` Prologue Placement Override**: Overrides initial positions onto the guided `ep00` character-introduction route across the three `SG2_SGC_Hub_Master` elevations (Level 28 floor `~5.01m`, Control Room deck `~6.20m`, Level 27 Briefing/Office `~11.68m`).
+- **On-Base Uniform & Weapon Rule**: All **SG-2** members and `npc_hammond` wear `SGA_SGC_BLUE` On-Base Blue unarmed on base (no pistols or tactical vests; `npc_fraiser` in `rds_uniform_doctor`; `sg2_sterling` in civilian academic attire matching his On-Base portrait), except `sg2_boone` carries a lowered rifle (`STAND_IA`) while stationed in `zone_sgc_armory` and stows/strips it (`removeAllWeapons`) when relocating upstairs to `zone_sgc_briefing` for Beat 3.
 
 | Category | Entity ID | SGC Hub Room & Elevation | Placement Intent & Runtime Hook |
 |---|---|---|---|
@@ -51,6 +52,7 @@ Every `spatialEntities` identifier (`units`, `zones`, `triggers`) declared in `e
 4. **Multi-Floor Pass-Through HUD Breadcrumbs (`fn_sgcHub.sqf`)**: Same-floor legs point the 3D HUD objective chevron directly at the target NPC; crossings route through one `~3.0m` pass-through breadcrumb (zero click/stop) across the 3D Gate Room floor (`zone_sgc_controlroom` -> Gate Room floor -> `zone_sgc_malpbay`) and the Level 28-to-27 stairwell (`zone_sgc_infirmary` -> Level 27 stairs -> `zone_sgc_briefing`).
 5. **Out-of-Sight Beat 3 Assembly & Seated Table Staging (`fn_sgcHub.sqf`, `fn_sgcAmbientCrew.sqf`)**: Boone, Sterling, and Hale remain detached during Beats 1 and 2 (so Mercer enters `zone_sgc_infirmary` alone), then relocate out-of-sight on Beat 2 exit to stand at the West presentation/podium end of `zone_sgc_briefing` opposite Hammond's Office while `npc_hammond` sits at the East head of `sgc_Table_wl` with 7 seated `SGA_SGC_BLUE` SG leaders (non-floating seated poses on non-playable NPCs; playable `sg2_*` units stay standing).
 6. **Dialogue-Gated Cold-Open Finale (`fn_gateTransit.sqf`, `fn_stagedState.sqf`)**: Beat 3 -> Beat 4 stays seamless in 2D inside `zone_sgc_briefing`; terminal node `ep00_observation_finale_commit` sets `sg2_ready_for_observation_finale` and calls `SG2_fnc_onObservationFinale`, zooming `IDC 5208` -> `WHITE OUT` -> `video\intro_s01_sterling.ogv` -> `END1` with zero **Season Dossier** writes (`ADR-0003`).
+7. **SGC Walk Mode (`fn_sgcAmbientCrew.sqf`, `fn_sgcHub.sqf`)**: `sg2_mercer` starts in calm walk mode (`player forceWalk true`) inside the **SGC Hub**, allowing temporary `Left Shift` hold-to-jog (`forceWalk false` while held, snapping back to `forceWalk true` on release) and resetting to `forceWalk false` upon outbound off-world **Gate Transit**.
 
 ## 4. Execution Flow
 
