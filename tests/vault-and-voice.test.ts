@@ -25,11 +25,14 @@ import {
 import { createDialoguePreviewServer } from '../src/preview/dialogue-preview-server.ts';
 import {
   AUDIO_EFFECT_FFMPEG_FILTERS,
+  buildFfmpegStereoWavArgs,
   buildFfmpegVorbisArgs,
   isOggVorbisBuffer,
   probeOggDurationSec,
+  probeWavDurationSec,
   resolveFfmpegBinary,
   transcodeToOggVorbis,
+  transcodeToStereoPreviewWav,
 } from '../src/tts/audio-transcode.ts';
 import {
   createTtsStubOggBuffer,
@@ -604,9 +607,63 @@ describe('buildEpisode 3-tier portrait priority', () => {
   });
 });
 
+function createPcm16WavBuffer(sampleRate = 24000, channels = 1, durationSec = 0.1): Buffer {
+  const numSamples = Math.max(1, Math.round(sampleRate * durationSec));
+  const blockAlign = channels * 2;
+  const byteRate = sampleRate * blockAlign;
+  const dataSize = numSamples * blockAlign;
+  const buf = Buffer.alloc(44 + dataSize);
+  buf.write('RIFF', 0, 4, 'ascii');
+  buf.writeUInt32LE(36 + dataSize, 4);
+  buf.write('WAVE', 8, 4, 'ascii');
+  buf.write('fmt ', 12, 4, 'ascii');
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(channels, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(byteRate, 28);
+  buf.writeUInt16LE(blockAlign, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36, 4, 'ascii');
+  buf.writeUInt32LE(dataSize, 40);
+  for (let i = 0; i < numSamples; i += 1) {
+    const val = Math.round(Math.sin((2 * Math.PI * 440 * i) / sampleRate) * 6000);
+    for (let ch = 0; ch < channels; ch += 1) {
+      buf.writeInt16LE(val, 44 + (i * channels + ch) * 2);
+    }
+  }
+  return buf;
+}
+
+function readWavFmtInfo(buf: Buffer): { channels: number; sampleRate: number; bitsPerSample: number; dataSize: number } {
+  assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(buf.subarray(8, 12).toString('ascii'), 'WAVE');
+  assert.notEqual(buf.readUInt32LE(4), 0xffffffff);
+  let channels = 0;
+  let sampleRate = 0;
+  let bitsPerSample = 0;
+  let dataSize = 0;
+  let offset = 12;
+  while (offset + 8 <= buf.length) {
+    const chunkId = buf.subarray(offset, offset + 4).toString('ascii');
+    const chunkSize = buf.readUInt32LE(offset + 4);
+    if (chunkId === 'fmt ') {
+      channels = buf.readUInt16LE(offset + 10);
+      sampleRate = buf.readUInt32LE(offset + 12);
+      bitsPerSample = buf.readUInt16LE(offset + 22);
+    } else if (chunkId === 'data') {
+      dataSize = chunkSize;
+      break;
+    }
+    offset += 8 + chunkSize + (chunkSize % 2);
+  }
+  return { channels, sampleRate, bitsPerSample, dataSize };
+}
+
 describe('audio-transcode.ts & hybrid curated/live Ogg Vorbis synthesize-tts.ts', () => {
-  it('builds ffmpeg libvorbis args for all 4 AudioEffect modes and detects Ogg Vorbis vs Opus', () => {
+  it('builds ffmpeg libvorbis and stereo preview WAV args with sgc_intercom makeup gain', () => {
     assert.equal(AUDIO_EFFECT_FFMPEG_FILTERS.none, null);
+    assert.ok(AUDIO_EFFECT_FFMPEG_FILTERS.sgc_intercom?.includes('volume=1.55'));
     assert.deepEqual(buildFfmpegVorbisArgs('none'), [
       '-i',
       'pipe:0',
@@ -622,14 +679,44 @@ describe('audio-transcode.ts & hybrid curated/live Ogg Vorbis synthesize-tts.ts'
       'ogg',
       'pipe:1',
     ]);
+    assert.deepEqual(buildFfmpegStereoWavArgs('none'), [
+      '-i',
+      'pipe:0',
+      '-c:a',
+      'pcm_s16le',
+      '-ar',
+      '48000',
+      '-ac',
+      '2',
+      '-f',
+      'wav',
+      'pipe:1',
+    ]);
 
     for (const effect of ['goauld_symbiote', 'radio_comms', 'sgc_intercom'] as const) {
-      const args = buildFfmpegVorbisArgs(effect);
-      const afIndex = args.indexOf('-af');
-      assert.ok(afIndex > 0, `${effect} must include -af`);
-      assert.equal(args[afIndex + 1], AUDIO_EFFECT_FFMPEG_FILTERS[effect]);
-      assert.ok(args.includes('libvorbis'));
+      const vorbisArgs = buildFfmpegVorbisArgs(effect);
+      const vorbisAfIndex = vorbisArgs.indexOf('-af');
+      assert.ok(vorbisAfIndex > 0, `${effect} must include -af`);
+      assert.equal(vorbisArgs[vorbisAfIndex + 1], AUDIO_EFFECT_FFMPEG_FILTERS[effect]);
+      assert.ok(vorbisArgs.includes('libvorbis'));
+
+      const wavArgs = buildFfmpegStereoWavArgs(effect);
+      const wavAfIndex = wavArgs.indexOf('-af');
+      assert.ok(wavAfIndex > 0, `${effect} stereo WAV must include -af`);
+      assert.equal(wavArgs[wavAfIndex + 1], AUDIO_EFFECT_FFMPEG_FILTERS[effect]);
+      assert.ok(wavArgs.includes('pcm_s16le'));
+      assert.ok(wavArgs.includes('48000'));
+      assert.ok(wavArgs.includes('2'));
     }
+
+    const inputWav = createPcm16WavBuffer(24000, 1, 0.12);
+    assert.equal(probeWavDurationSec(inputWav), 0.12);
+    const stereoWav = transcodeToStereoPreviewWav(inputWav, 'sgc_intercom');
+    const wavInfo = readWavFmtInfo(stereoWav);
+    assert.equal(wavInfo.channels, 2);
+    assert.equal(wavInfo.sampleRate, 48000);
+    assert.equal(wavInfo.bitsPerSample, 16);
+    assert.ok(wavInfo.dataSize > 0 && wavInfo.dataSize !== 0xffffffff);
 
     const vorbisBuf = Buffer.concat([
       Buffer.from('OggS\x00\x02\x00\x00\x00\x00\x00\x00\x00\x00', 'binary'),
@@ -979,12 +1066,24 @@ describe('resolveFfmpegBinary & probeOggDurationSec', () => {
 });
 
 describe('createDialoguePreviewServer HTTP simulator smoke tests', () => {
-  it('serves HTML UI, /api/episode bundle, Range /vault/* media, and rejects traversal with 403', async () => {
+  it('serves HTML UI, /api/episode bundle, Range /vault/* & /preview-sound/*.wav media, and rejects traversal with 403', async () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sg2-preview-test-'));
     const vaultSamplePath = path.join(tmpRoot, '.sg2-vault', 'video', 'intro_s01_sterling.mp4');
     fs.mkdirSync(path.dirname(vaultSamplePath), { recursive: true });
     const sampleBytes = Buffer.from('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'ascii');
     fs.writeFileSync(vaultSamplePath, sampleBytes);
+
+    const ep00L001WavPath = path.join(tmpRoot, '.sg2-vault', 'voice', 'ep00', 'ep00_l001.wav');
+    fs.mkdirSync(path.dirname(ep00L001WavPath), { recursive: true });
+    fs.writeFileSync(ep00L001WavPath, createPcm16WavBuffer(24000, 1, 0.15));
+
+    const l002Key = 'a11c75707eac2089bb9fa714bc1fdd39aabca00087d43d7b9e20eee6948ceb75';
+    const ep00L002OggPath = path.join(tmpRoot, 'build', 'tts-cache', `${l002Key}.ogg`);
+    fs.mkdirSync(path.dirname(ep00L002OggPath), { recursive: true });
+    fs.writeFileSync(
+      ep00L002OggPath,
+      transcodeToOggVorbis(createPcm16WavBuffer(24000, 1, 0.2), 'sgc_intercom'),
+    );
 
     const server = createDialoguePreviewServer({
       episodeId: 'ep00',
@@ -1004,6 +1103,14 @@ describe('createDialoguePreviewServer HTTP simulator smoke tests', () => {
       assert.ok(htmlText.includes('pane-left'));
       assert.ok(htmlText.includes('pane-right'));
       assert.ok(htmlText.includes('/api/episode'));
+      assert.ok(htmlText.includes('50.65% 37.56%'));
+      assert.ok(htmlText.includes('Test Audio'));
+      assert.ok(htmlText.includes('cinema-overlay'));
+      assert.ok(htmlText.includes('requestFullscreen'));
+      assert.ok(htmlText.includes('Click to Enable Voice Audio'));
+      assert.ok(htmlText.includes("btn.textContent = 'Continue'"));
+      assert.equal(htmlText.includes('Continue -&gt; Cold Open'), false);
+      assert.equal(htmlText.includes('Continue -> Cold Open'), false);
       assert.equal(htmlText.includes('\u2014'), false);
 
       const apiRes = await fetch(`${baseUrl}/api/episode`);
@@ -1014,6 +1121,8 @@ describe('createDialoguePreviewServer HTTP simulator smoke tests', () => {
         gazeMap: Record<string, string>;
         defaultListenerBackdrops: Record<string, { backdropId: string }>;
         soundFiles: Record<string, string | null>;
+        fallbackOggFiles: Record<string, string | null>;
+        lineDurations: Record<string, number>;
         vaultUrls: Record<string, string>;
       };
       assert.equal(bundle.episodeId, 'ep00');
@@ -1025,6 +1134,44 @@ describe('createDialoguePreviewServer HTTP simulator smoke tests', () => {
         'backdrop_portrait_sgc_armory_a',
       );
       assert.equal(bundle.vaultUrls.intro_s01_sterling, '/vault/video/intro_s01_sterling.mp4');
+
+      const l001Key =
+        bundle.manifest.dialogueGraph.nodes.ep00_elevator_summons.lines[0].ttsCacheKey;
+      assert.equal(bundle.soundFiles.ep00_l001, `/preview-sound/${l001Key}.wav`);
+      assert.equal(bundle.fallbackOggFiles.ep00_l001, null);
+      assert.equal(bundle.lineDurations.ep00_l001, 0.15);
+
+      assert.equal(bundle.soundFiles.ep00_l002, `/preview-sound/${l002Key}.wav`);
+      assert.equal(bundle.fallbackOggFiles.ep00_l002, `/sound/${l002Key}.ogg`);
+      assert.ok(bundle.lineDurations.ep00_l002 > 0);
+
+      const oggFallbackWavRes = await fetch(`${baseUrl}/preview-sound/${l002Key}.wav`);
+      assert.equal(oggFallbackWavRes.status, 200);
+      assert.equal(oggFallbackWavRes.headers.get('content-type'), 'audio/wav');
+      const oggFallbackWavInfo = readWavFmtInfo(Buffer.from(await oggFallbackWavRes.arrayBuffer()));
+      assert.equal(oggFallbackWavInfo.channels, 2);
+      assert.equal(oggFallbackWavInfo.sampleRate, 48000);
+
+      const wavHeadRes = await fetch(`${baseUrl}/preview-sound/${l001Key}.wav`, { method: 'HEAD' });
+      assert.equal(wavHeadRes.status, 200);
+      assert.equal(wavHeadRes.headers.get('content-type'), 'audio/wav');
+
+      const wavRes = await fetch(`${baseUrl}/preview-sound/${l001Key}.wav`);
+      assert.equal(wavRes.status, 200);
+      assert.equal(wavRes.headers.get('content-type'), 'audio/wav');
+      const wavBody = Buffer.from(await wavRes.arrayBuffer());
+      const wavInfo = readWavFmtInfo(wavBody);
+      assert.equal(wavInfo.channels, 2);
+      assert.equal(wavInfo.sampleRate, 48000);
+      assert.equal(wavInfo.bitsPerSample, 16);
+
+      const wavRangeRes = await fetch(`${baseUrl}/preview-sound/${l001Key}.wav`, {
+        headers: { Range: 'bytes=0-15' },
+      });
+      assert.equal(wavRangeRes.status, 206);
+      assert.equal(wavRangeRes.headers.get('content-type'), 'audio/wav');
+      const wavRangeBody = Buffer.from(await wavRangeRes.arrayBuffer());
+      assert.equal(wavRangeBody.subarray(0, 4).toString('ascii'), 'RIFF');
 
       const rangeRes = await fetch(`${baseUrl}/vault/video/intro_s01_sterling.mp4`, {
         headers: { Range: 'bytes=0-15' },
@@ -1055,6 +1202,9 @@ describe('createDialoguePreviewServer HTTP simulator smoke tests', () => {
       assert.equal(await rawRequestStatus('/vault/%2e%2e/secret.txt'), 403);
       assert.equal(await rawRequestStatus('/vault/../../etc/passwd'), 403);
       assert.equal(await rawRequestStatus('/sound/../../secret.ogg'), 403);
+      assert.equal(await rawRequestStatus('/preview-sound/../'), 403);
+      assert.equal(await rawRequestStatus('/preview-sound/%2e%2e/secret.wav'), 403);
+      assert.equal(await rawRequestStatus('/preview-sound/invalid-key.wav'), 403);
     } finally {
       await new Promise<void>((resolve, reject) =>
         server.close((err) => (err ? reject(err) : resolve())),
