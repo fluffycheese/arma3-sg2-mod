@@ -70,6 +70,8 @@ const VALID_MEDIA_KINDS: ReadonlySet<MediaAssetKind> = new Set([
   'backdrop',
   'character_ref',
   'voice_audio',
+  'music_track',
+  'video_clip',
 ]);
 
 const ACCOUNT_ID_RE = /^[a-z0-9-]+$/i;
@@ -347,8 +349,10 @@ export async function syncEpisodeVaultAssets(
   manifest: EpisodeManifest,
   options: SyncVaultOptions = {},
 ): Promise<SyncVaultResult> {
+  const allowUpstreamVaultCopy = options.rootDir === undefined;
   const rootDir = options.rootDir ?? process.cwd();
   const vaultDir = resolveVaultDir(rootDir, options.vaultDir);
+  const storyVaultDir = path.resolve(rootDir, '../arma3-sg2-story', DEFAULT_VAULT_DIR);
   const offline = Boolean(options.offline);
   const strict = Boolean(options.strict);
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -364,6 +368,7 @@ export async function syncEpisodeVaultAssets(
 
   for (const [assetKey, entry] of assetEntries) {
     const localPath = resolveVaultPath(vaultDir, entry.r2Key);
+    let hasStaleLocalFile = false;
 
     if (fs.existsSync(localPath) && fs.statSync(localPath).isFile()) {
       const existingBuf = fs.readFileSync(localPath);
@@ -372,12 +377,29 @@ export async function syncEpisodeVaultAssets(
         localHits += 1;
         continue;
       }
-      if (offline || !r2Config) {
-        throw new Error(
-          `Vault asset "${assetKey}" at "${localPath}" failed SHA-256 integrity check ` +
-            `(expected ${entry.sha256}, got ${existingSha}) and cannot refresh in offline/credential-free mode`,
-        );
+      hasStaleLocalFile = true;
+    }
+
+    // In default repo sync (when options.rootDir is omitted), hydrate read-only from sibling
+    // ../arma3-sg2-story/.sg2-vault/<r2Key> if SHA-256 matches before hitting R2.
+    if (allowUpstreamVaultCopy && fs.existsSync(storyVaultDir)) {
+      const upstreamPath = resolveVaultPath(storyVaultDir, entry.r2Key);
+      if (fs.existsSync(upstreamPath) && fs.statSync(upstreamPath).isFile()) {
+        const upstreamBuf = fs.readFileSync(upstreamPath);
+        if (computeSha256(upstreamBuf) === entry.sha256) {
+          writeFileAtomic(localPath, upstreamBuf);
+          localHits += 1;
+          continue;
+        }
       }
+    }
+
+    if (hasStaleLocalFile && (offline || !r2Config)) {
+      const existingSha = computeSha256(fs.readFileSync(localPath));
+      throw new Error(
+        `Vault asset "${assetKey}" at "${localPath}" failed SHA-256 integrity check ` +
+          `(expected ${entry.sha256}, got ${existingSha}) and cannot refresh in offline/credential-free mode`,
+      );
     }
 
     if (!offline && r2Config) {
@@ -442,7 +464,12 @@ function inferMimeType(localFilePath: string, r2Key: string, kind: MediaAssetKin
   if (ext === '.ogg') return 'audio/ogg';
   if (ext === '.wav') return 'audio/wav';
   if (ext === '.mp3') return 'audio/mpeg';
-  return kind === 'voice_audio' ? 'audio/ogg' : 'image/jpeg';
+  if (ext === '.mp4') return 'video/mp4';
+  if (ext === '.ogv') return 'video/ogg';
+  if (kind === 'voice_audio') return 'audio/ogg';
+  if (kind === 'music_track') return 'audio/mpeg';
+  if (kind === 'video_clip') return 'video/mp4';
+  return 'image/jpeg';
 }
 
 /**
@@ -454,7 +481,7 @@ export async function pushLocalVaultAsset(
 ): Promise<PushVaultAssetResult> {
   if (!VALID_MEDIA_KINDS.has(options.kind)) {
     throw new Error(
-      `Invalid media asset kind "${String(options.kind)}": expected portrait, backdrop, character_ref, or voice_audio`,
+      `Invalid media asset kind "${String(options.kind)}": expected portrait, backdrop, character_ref, voice_audio, music_track, or video_clip`,
     );
   }
 
@@ -613,12 +640,12 @@ function parseCliArgs(argv: string[]): CliAction {
 
   if (!localFilePath || !r2Key || !kindRaw) {
     throw new Error(
-      'Usage: node src/assets/vault.ts push --file <path> --key <r2Key> --kind <portrait|backdrop|character_ref|voice_audio> [--mime <mimeType>] [--dry-run]',
+      'Usage: node src/assets/vault.ts push --file <path> --key <r2Key> --kind <portrait|backdrop|character_ref|voice_audio|music_track|video_clip> [--mime <mimeType>] [--dry-run]',
     );
   }
   if (!VALID_MEDIA_KINDS.has(kindRaw as MediaAssetKind)) {
     throw new Error(
-      `Invalid --kind "${kindRaw}": expected portrait, backdrop, character_ref, or voice_audio`,
+      `Invalid --kind "${kindRaw}": expected portrait, backdrop, character_ref, voice_audio, music_track, or video_clip`,
     );
   }
 
