@@ -43,8 +43,15 @@ describe('SGC Hub in-engine routing, walk mode, breadcrumbs & Beat 3 contracts',
     assert.ok(sgcHubSqf.includes('SG2_fnc_initSgcLighting'));
     assert.ok(sgcHubSqf.includes('sg2_stationed_in_sgc'));
 
-    // Deliberate [Space] center-screen actions with 3D DeltaZ floor check
+    // Sway-proof player-bound [Space] actions with 3D DeltaZ floor check + wide horizontal cone
     for (const requiredAction of [
+      'SG2_HUB_ACTION_SPECS',
+      'SG2_fnc_evalHubTargetScore',
+      'SG2_fnc_findBestHubActionIndex',
+      'SG2_fnc_isHubActionVisible',
+      'SG2_fnc_bindHubActionsToPlayer',
+      'SG2_fnc_initHubSpaceKeyHandler',
+      'setUserActionText',
       'Answer General Hammond (PA)',
       'Speak with Master Chief Boone',
       'Speak with Dr. Sterling',
@@ -52,12 +59,22 @@ describe('SGC Hub in-engine routing, walk mode, breadcrumbs & Beat 3 contracts',
       'Report to Dr. Fraiser',
       'Report to General Hammond',
       'sg2_obj_elevator_intercom',
+      'sg2_obj_armory_bench',
+      'sg2_obj_controlroom_console',
+      'sg2_obj_malpbay_bench',
+      'sg2_obj_infirmary_desk',
+      'sg2_obj_conference_table',
+      'findDisplay 46',
     ]) {
       assert.ok(sgcHubSqf.includes(requiredAction), `Missing action "${requiredAction}"`);
     }
-    assert.ok(sgcHubSqf.includes('_this distance2D _target'));
-    assert.ok(sgcHubSqf.includes('((getPosASL _this) select 2) - ((getPosASL _target) select 2)'));
-    assert.ok(sgcHubSqf.includes('<= 2.0'));
+    assert.ok(sgcHubSqf.includes('distance2D'));
+    assert.ok(sgcHubSqf.includes('(_callerASL select 2) - (_targetASL select 2)'));
+    assert.ok(sgcHubSqf.includes('> 2.2'));
+    assert.ok(sgcHubSqf.includes('getCameraViewDirection'));
+    assert.ok(sgcHubSqf.includes('vectorDotProduct'));
+    assert.ok(sgcHubSqf.includes('_dot < 0.34'));
+    assert.ok(sgcHubSqf.includes('_dikCode == 57'));
 
     // Zero automatic 4.2m proximity dialog pop on stationed NPCs (only elevator summons auto-opens)
     assert.equal(sgcHubSqf.includes('_stationCheckpoints'), false);

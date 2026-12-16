@@ -367,12 +367,12 @@ SG2_fnc_resolveSgcZoneTargetPos = {
 
     private _sgcBase = if (!isNil "SG2_fnc_findSgcBase") then {[] call SG2_fnc_findSgcBase} else {objNull};
     private _resolveObjPos = {
-        params ["_varNames", "_fallbackPos"];
+        params ["_varNames", "_fallbackPos", ["_zOffset", 1.15, [0]]];
         private _foundPos = _fallbackPos;
         {
             private _obj = missionNamespace getVariable [_x, objNull];
             if (!isNull _obj) exitWith {
-                _foundPos = ASLToAGL ((getPosASL _obj) vectorAdd [0, 0, 1.15]);
+                _foundPos = ASLToAGL ((getPosASL _obj) vectorAdd [0, 0, _zOffset]);
             };
         } forEach _varNames;
         _foundPos
@@ -380,7 +380,12 @@ SG2_fnc_resolveSgcZoneTargetPos = {
 
     switch (_zoneId) do {
         case "zone_sgc_elevator": {
-            [["sg2_obj_elevator_intercom", "sg2_mercer"], [1000, 984, 0]] call _resolveObjPos
+            private _intercom = missionNamespace getVariable ["sg2_obj_elevator_intercom", objNull];
+            if (!isNull _intercom) then {
+                [["sg2_obj_elevator_intercom"], [1000, 984, 0], 0.25] call _resolveObjPos
+            } else {
+                [["sg2_mercer"], [1000, 984, 0], 1.15] call _resolveObjPos
+            }
         };
         case "zone_sgc_armory": {
             [["sg2_boone", "sg2_obj_armory_bench"], [1025, 992, 0]] call _resolveObjPos
@@ -526,6 +531,10 @@ SG2_fnc_openZoneDialogueFallback = {
         ["_defaultNodeId", "ep00_briefing_seminar_open", [""]]
     ];
 
+    if (!isNull (findDisplay 5200) || {!isNull (findDisplay 5300)}) exitWith {true};
+    if ((diag_tickTime - (missionNamespace getVariable ["sg2_last_hub_interact_at", -10])) < 0.25) exitWith {true};
+    missionNamespace setVariable ["sg2_last_hub_interact_at", diag_tickTime];
+
     if (missionNamespace getVariable [format ["sg2_done_%1", _zoneId], false]) exitWith {
         hintSilent "This SGC station check-in is complete. Follow your active HUD waypoint.";
         false
@@ -554,36 +563,156 @@ SG2_fnc_openZoneDialogueFallback = {
     [_targetNodeId] call SG2_fnc_openDialogueNode
 };
 
-SG2_fnc_attachHubAction = {
+SG2_fnc_evalHubTargetScore = {
     params [
-        ["_obj", objNull, [objNull]],
+        ["_caller", objNull, [objNull]],
+        ["_spec", [], [[]]]
+    ];
+
+    if (isNull _caller || {!alive _caller} || {!isNull (findDisplay 5200)} || {!isNull (findDisplay 5300)}) exitWith {-1};
+    _spec params [
+        ["_varNames", [], [[]]],
         ["_title", "", [""]],
         ["_zoneId", "", [""]],
         ["_entryNodeId", "", [""]],
-        ["_dist", 3.2, [0]],
-        ["_extraCond", "true", [""]]
+        ["_maxDist", 4.0, [0]],
+        ["_elevatorOnly", false, [true]]
     ];
-    if (isNull _obj) exitWith {false};
-    if (_obj getVariable ["sg2_hub_action_attached", false]) exitWith {false};
-    _obj setVariable ["sg2_hub_action_attached", true];
 
-    _obj addAction [
-        _title,
-        {
-            params ["_target", "_caller", "_actionId", "_args"];
-            _args call SG2_fnc_openZoneDialogueFallback;
-        },
-        [_zoneId, _entryNodeId],
-        6,
-        true,
-        true,
-        "",
-        format [
-            "(_this distance2D _target) <= %1 && {abs (((getPosASL _this) select 2) - ((getPosASL _target) select 2)) <= 2.0} && {isNull (findDisplay 5200)} && {isNull (findDisplay 5300)} && {!(_target getVariable ['sg2_hide_hub_action', false])} && {%2}",
-            _dist,
-            _extraCond
-        ]
+    if (_elevatorOnly && {missionNamespace getVariable ["sg2_done_zone_sgc_elevator", false]}) exitWith {-1};
+
+    private _callerASL = getPosASL _caller;
+    private _hasTarget = false;
+    private _targetASL = [0, 0, 0];
+
+    {
+        private _obj = missionNamespace getVariable [_x, objNull];
+        if (!isNull _obj && {!(_obj getVariable ["sg2_hide_hub_action", false])}) exitWith {
+            _hasTarget = true;
+            _targetASL = getPosASL _obj;
+        };
+    } forEach _varNames;
+
+    if (!_hasTarget && {_zoneId == "zone_sgc_elevator"} && {(getMarkerType "zone_sgc_elevator") != ""}) then {
+        private _mPos = getMarkerPos "zone_sgc_elevator";
+        _hasTarget = true;
+        _targetASL = [_mPos select 0, _mPos select 1, _callerASL select 2];
+    };
+
+    if (!_hasTarget) exitWith {-1};
+    if (abs ((_callerASL select 2) - (_targetASL select 2)) > 2.2) exitWith {-1};
+
+    private _dist2D = _callerASL distance2D _targetASL;
+    if (_dist2D > _maxDist) exitWith {-1};
+
+    private _cam = getCameraViewDirection _caller;
+    private _cam2D = [_cam select 0, _cam select 1, 0];
+    _cam2D = if ((vectorMagnitude _cam2D) > 0.001) then {
+        vectorNormalized _cam2D
+    } else {
+        [sin (getDir _caller), cos (getDir _caller), 0]
+    };
+
+    private _delta2D = [(_targetASL select 0) - (_callerASL select 0), (_targetASL select 1) - (_callerASL select 1), 0];
+    private _dot = if ((vectorMagnitude _delta2D) > 0.05) then {
+        _cam2D vectorDotProduct (vectorNormalized _delta2D)
+    } else {
+        1
+    };
+
+    if (_dist2D > 2.2 && {_dot < 0.34}) exitWith {-1};
+
+    (10 - _dist2D) + (_dot * 2) + (if ((missionNamespace getVariable ["sg2_pending_zone_id", ""]) == _zoneId) then {5} else {0})
+};
+
+SG2_fnc_findBestHubActionIndex = {
+    params [["_caller", objNull, [objNull]]];
+    if (isNull _caller || {!alive _caller}) exitWith {-1};
+
+    private _specs = missionNamespace getVariable ["SG2_HUB_ACTION_SPECS", []];
+    private _bestIdx = -1;
+    private _bestScore = 0;
+
+    {
+        private _score = [_caller, _x] call SG2_fnc_evalHubTargetScore;
+        if (_score > _bestScore) then {
+            _bestScore = _score;
+            _bestIdx = _forEachIndex;
+        };
+    } forEach _specs;
+
+    _bestIdx
+};
+
+SG2_fnc_isHubActionVisible = {
+    params [
+        ["_caller", objNull, [objNull]],
+        ["_specIndex", -1, [0]]
     ];
+    ([_caller] call SG2_fnc_findBestHubActionIndex) == _specIndex
+};
+
+SG2_fnc_bindHubActionsToPlayer = {
+    params [["_unit", objNull, [objNull]]];
+    if (isNull _unit || {_unit getVariable ["sg2_hub_player_actions_bound", false]}) exitWith {false};
+    _unit setVariable ["sg2_hub_player_actions_bound", true];
+
+    private _specs = missionNamespace getVariable ["SG2_HUB_ACTION_SPECS", []];
+    {
+        _x params ["", "_title", "_zoneId", "_nodeId"];
+        private _actId = _unit addAction [
+            _title,
+            {
+                params ["_target", "_caller", "_actionId", "_args"];
+                _args call SG2_fnc_openZoneDialogueFallback;
+            },
+            [_zoneId, _nodeId],
+            100,
+            true,
+            true,
+            "",
+            format ["[_this, %1] call SG2_fnc_isHubActionVisible", _forEachIndex]
+        ];
+        _unit setUserActionText [
+            _actId,
+            _title,
+            "<img size='2.0' color='#8ce8a5' image='\A3\Ui_f\data\IGUI\Cfg\Actions\talk_ca.paa'/>",
+            format ["<t font='RobotoCondensedBold' size='1.05' color='#e8fff0'>%1 [Space]</t>", _title]
+        ];
+    } forEach _specs;
+
+    true
+};
+
+SG2_fnc_initHubSpaceKeyHandler = {
+    if (!hasInterface) exitWith {false};
+    private _disp = findDisplay 46;
+    if (isNull _disp) exitWith {false};
+    if (_disp getVariable ["sg2_hub_space_eh_added", false]) exitWith {true};
+    _disp setVariable ["sg2_hub_space_eh_added", true];
+
+    _disp displayAddEventHandler ["KeyDown", {
+        params ["_displayOrCtrl", "_dikCode", "_shift", "_ctrl", "_alt"];
+        if (
+            _dikCode == 57 &&
+            {!dialog} &&
+            {isNull (findDisplay 5200)} &&
+            {isNull (findDisplay 5300)} &&
+            {!isNull player}
+        ) then {
+            private _bestIdx = [player] call SG2_fnc_findBestHubActionIndex;
+            if (_bestIdx >= 0) exitWith {
+                private _specs = missionNamespace getVariable ["SG2_HUB_ACTION_SPECS", []];
+                if (_bestIdx < count _specs) then {
+                    (_specs select _bestIdx) params ["", "", "_zoneId", "_nodeId"];
+                    [_zoneId, _nodeId] call SG2_fnc_openZoneDialogueFallback;
+                };
+                true
+            };
+        };
+        false
+    }];
+
     true
 };
 
@@ -610,6 +739,18 @@ SG2_fnc_initSgcZoneTriggers = {
         };
     } forEach ["sg2_boone", "sg2_sterling", "sg2_hale"];
 
+    missionNamespace setVariable [
+        "SG2_HUB_ACTION_SPECS",
+        [
+            [["sg2_obj_elevator_intercom"], "Answer General Hammond (PA)", "zone_sgc_elevator", _entryNodeId, 4.2, true],
+            [["sg2_boone", "sg2_obj_armory_bench"], "Speak with Master Chief Boone", "zone_sgc_armory", "ep00_armory_boone", 4.0, false],
+            [["sg2_sterling", "sg2_obj_controlroom_console"], "Speak with Dr. Sterling", "zone_sgc_controlroom", "ep00_controlroom_sterling", 4.0, false],
+            [["sg2_hale", "sg2_obj_malpbay_bench"], "Speak with Capt. Hale", "zone_sgc_malpbay", "ep00_malpbay_hale", 4.0, false],
+            [["npc_fraiser", "sg2_obj_infirmary_desk"], "Report to Dr. Fraiser", "zone_sgc_infirmary", "ep00_infirmary_fraiser", 4.0, false],
+            [["npc_hammond", "sg2_obj_conference_table"], "Report to General Hammond", "zone_sgc_briefing", "ep00_briefing_seminar_open", 4.8, false]
+        ]
+    ];
+
     if ("zone_sgc_elevator" in _zones) then {
         ["zone_sgc_elevator", _entryNodeId] call SG2_fnc_setSgcObjectiveWaypoint;
     } else {
@@ -621,39 +762,33 @@ SG2_fnc_initSgcZoneTriggers = {
     [_zones, _entryNodeId] spawn {
         params ["_zones", "_entryNodeId"];
         private _sgcBase = if (!isNil "SG2_fnc_findSgcBase") then {[] call SG2_fnc_findSgcBase} else {objNull};
-        private _waitLimit = diag_tickTime + (if (!isNull _sgcBase) then {0.5} else {5.0});
+        private _waitLimit = diag_tickTime + 15.0;
         waitUntil {
             sleep 0.1;
-            (!isNull player && {(!isNull _sgcBase) || {!isNull (missionNamespace getVariable ["sg2_obj_conference_table", objNull])}}) || {diag_tickTime > _waitLimit}
+            (!isNull player && {!isNull (findDisplay 46)} && {(!isNull _sgcBase) || {!isNull (missionNamespace getVariable ["sg2_obj_conference_table", objNull])}}) || {diag_tickTime > _waitLimit}
         };
 
-        [
-            missionNamespace getVariable ["sg2_obj_elevator_intercom", objNull],
-            "Answer General Hammond (PA)",
-            "zone_sgc_elevator",
-            _entryNodeId,
-            3.2,
-            "!(missionNamespace getVariable ['sg2_done_zone_sgc_elevator', false]) && {(missionNamespace getVariable ['sg2_pending_zone_id', '']) == 'zone_sgc_elevator'}"
-        ] call SG2_fnc_attachHubAction;
+        if (!isNull player) then {
+            [player] call SG2_fnc_bindHubActionsToPlayer;
+        };
+        [] call SG2_fnc_initHubSpaceKeyHandler;
 
-        [missionNamespace getVariable ["sg2_boone", objNull], "Speak with Master Chief Boone", "zone_sgc_armory", "ep00_armory_boone", 3.2] call SG2_fnc_attachHubAction;
-        [missionNamespace getVariable ["sg2_sterling", objNull], "Speak with Dr. Sterling", "zone_sgc_controlroom", "ep00_controlroom_sterling", 3.2] call SG2_fnc_attachHubAction;
-        [missionNamespace getVariable ["sg2_hale", objNull], "Speak with Capt. Hale", "zone_sgc_malpbay", "ep00_malpbay_hale", 3.2] call SG2_fnc_attachHubAction;
-        [missionNamespace getVariable ["npc_fraiser", objNull], "Report to Dr. Fraiser", "zone_sgc_infirmary", "ep00_infirmary_fraiser", 3.2] call SG2_fnc_attachHubAction;
-        [missionNamespace getVariable ["npc_hammond", objNull], "Report to General Hammond", "zone_sgc_briefing", "ep00_briefing_seminar_open", 3.4] call SG2_fnc_attachHubAction;
-
-        // Legacy greybox bench/desk fallbacks when sga_sgc_base is absent.
-        [missionNamespace getVariable ["sg2_obj_armory_bench", objNull], "Speak with Master Chief Boone", "zone_sgc_armory", "ep00_armory_boone", 3.5] call SG2_fnc_attachHubAction;
-        [missionNamespace getVariable ["sg2_obj_controlroom_console", objNull], "Speak with Dr. Sterling", "zone_sgc_controlroom", "ep00_controlroom_sterling", 3.5] call SG2_fnc_attachHubAction;
-        [missionNamespace getVariable ["sg2_obj_malpbay_bench", objNull], "Speak with Capt. Hale", "zone_sgc_malpbay", "ep00_malpbay_hale", 3.5] call SG2_fnc_attachHubAction;
-        [missionNamespace getVariable ["sg2_obj_infirmary_desk", objNull], "Report to Dr. Fraiser", "zone_sgc_infirmary", "ep00_infirmary_fraiser", 3.5] call SG2_fnc_attachHubAction;
-        [missionNamespace getVariable ["sg2_obj_conference_table", objNull], "Report to General Hammond", "zone_sgc_briefing", "ep00_briefing_seminar_open", 3.5] call SG2_fnc_attachHubAction;
-
-        // Auto-open incoming Elevator PA summons once at spawn when ep00 starts at zone_sgc_elevator.
+        // Auto-open incoming Elevator PA summons once display 46 is ready when ep00 starts at zone_sgc_elevator.
         if ("zone_sgc_elevator" in _zones && {!(missionNamespace getVariable ["sg2_elevator_opened", false])}) then {
-            missionNamespace setVariable ["sg2_elevator_opened", true];
             sleep 0.25;
-            [_entryNodeId] call SG2_fnc_openDialogueNode;
+            private _attempts = 0;
+            while {
+                _attempts < 5 &&
+                {isNull (findDisplay 5200)} &&
+                {!(missionNamespace getVariable ["sg2_elevator_opened", false])}
+            } do {
+                [_entryNodeId] call SG2_fnc_openDialogueNode;
+                _attempts = _attempts + 1;
+                if (!isNull (findDisplay 5200)) exitWith {
+                    missionNamespace setVariable ["sg2_elevator_opened", true];
+                };
+                sleep 0.2;
+            };
         };
 
         // Pass-through HUD breadcrumb watcher for multi-floor crossings (zero click/stop, zero auto-pop on NPCs).
@@ -663,6 +798,11 @@ SG2_fnc_initSgcZoneTriggers = {
             {!(missionNamespace getVariable ["sg2_observation_finale_fired", false])}
         } do {
             sleep 0.25;
+
+            if (!isNull player) then {
+                [player] call SG2_fnc_bindHubActionsToPlayer;
+            };
+            [] call SG2_fnc_initHubSpaceKeyHandler;
 
             if (missionNamespace getVariable ["sg2_breadcrumb_active", false]) then {
                 private _bZone = missionNamespace getVariable ["sg2_breadcrumb_zone_id", ""];
