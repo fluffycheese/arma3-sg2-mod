@@ -58,42 +58,41 @@ SG2_fnc_initInteriorSettings = {
 SG2_fnc_resolveInteriorAnchor = {
     params [["_zone", createHashMap, [createHashMap]]];
 
+    // NOTE: exitWith inside a nested then-block only leaves that block, so resolve into one variable.
     private _anchorObj = _zone getOrDefault ["anchorObject", objNull];
-    if (!isNull _anchorObj) exitWith {
-        [_anchorObj, getPosASL _anchorObj, vectorDir _anchorObj, vectorUp _anchorObj]
-    };
 
-    private _anchorVar = _zone getOrDefault ["anchorVar", ""];
-    if (_anchorVar != "") then {
-        private _vObj = missionNamespace getVariable [_anchorVar, objNull];
-        if (!isNull _vObj) exitWith {
-            _zone set ["anchorObject", _vObj];
-            [_vObj, getPosASL _vObj, vectorDir _vObj, vectorUp _vObj]
+    if (isNull _anchorObj) then {
+        private _anchorVar = _zone getOrDefault ["anchorVar", ""];
+        if (_anchorVar != "") then {
+            _anchorObj = missionNamespace getVariable [_anchorVar, objNull];
         };
     };
 
-    private _anchorClass = _zone getOrDefault ["anchorClass", ""];
-    if (_anchorClass != "") then {
-        private _ents = entities _anchorClass;
-        if (count _ents > 0) then {
-            _anchorObj = _ents select 0;
-            if (!isNull _anchorObj) then {
-                _zone set ["anchorObject", _anchorObj];
+    if (isNull _anchorObj) then {
+        private _anchorClass = _zone getOrDefault ["anchorClass", ""];
+        if (_anchorClass != "") then {
+            private _ents = entities _anchorClass;
+            if (count _ents > 0) then {
+                _anchorObj = _ents select 0;
             };
         };
-        if (!isNull _anchorObj) exitWith {
-            [_anchorObj, getPosASL _anchorObj, vectorDir _anchorObj, vectorUp _anchorObj]
+    };
+
+    private _frame = [objNull, [], [0, 1, 0], [0, 0, 1]];
+    if (!isNull _anchorObj) then {
+        if (isNull (_zone getOrDefault ["anchorObject", objNull])) then {
+            _zone set ["anchorObject", _anchorObj];
+            diag_log format ["[SG2] Interior zone %1 anchor resolved (%2)", _zone getOrDefault ["id", "?"], typeOf _anchorObj];
+        };
+        _frame = [_anchorObj, getPosASL _anchorObj, vectorDir _anchorObj, vectorUp _anchorObj];
+    } else {
+        private _originASL = _zone getOrDefault ["worldOriginASL", []];
+        if (count _originASL == 3) then {
+            _frame = [objNull, _originASL, _zone getOrDefault ["worldDir", [0, 1, 0]], _zone getOrDefault ["worldUp", [0, 0, 1]]];
         };
     };
 
-    private _originASL = _zone getOrDefault ["worldOriginASL", []];
-    if (count _originASL == 3) exitWith {
-        private _dir = _zone getOrDefault ["worldDir", [0, 1, 0]];
-        private _up = _zone getOrDefault ["worldUp", [0, 0, 1]];
-        [objNull, _originASL, _dir, _up]
-    };
-
-    [objNull, [], [0, 1, 0], [0, 0, 1]]
+    _frame
 };
 
 SG2_fnc_interiorLocalToWorldASL = {
@@ -377,6 +376,10 @@ SG2_fnc_updateZoneLightingPool = {
     } forEach (keys _winnerIds);
 
     _zone set ["activeLights", _activeLights];
+    if (count _activeLights > 0 && {!(_zone getOrDefault ["loggedLights", false])}) then {
+        _zone set ["loggedLights", true];
+        diag_log format ["[SG2] Interior zone %1 lighting live: %2 active lights (cap %3)", _zone getOrDefault ["id", "?"], count _activeLights, _maxLights];
+    };
     _zone set ["lastMult", _mult];
     _zone set ["lastBaseASL", _baseASL];
     _zone set ["lastBaseDir", _baseDir];

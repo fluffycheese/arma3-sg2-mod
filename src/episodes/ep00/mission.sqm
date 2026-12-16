@@ -836,7 +836,7 @@ class Mission
 		year=1997;
 		month=8;
 		day=1;
-		hour=8;
+		hour=22;
 		minute=0;
 		startFogDecay=0.014;
 		forecastFogDecay=0.014;
