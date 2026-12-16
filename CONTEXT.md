@@ -25,7 +25,7 @@ The authoritative specification of a recurring character's personality, cultural
 _Avoid_: Bio page, character sheet, prompt note
 
 **SGC Hub**:
-The walkable Stargate Command facility containing the Briefing Room, Armory, Infirmary, and Gate Room where SG-2 receives mission orders, converses with base personnel via Portrait Dialogue, selects equipment, and debriefs after off-world deployment.
+The walkable Stargate Command facility containing the Briefing Room, Armory, Infirmary, Gate Room, Commissary, and specialist labs where SG-2 holds pre-briefing squad conversations, converses with base personnel via Portrait Dialogue, receives mission orders, selects equipment, and debriefs after off-world deployment.
 _Avoid_: Main menu, overworld, lobby
 
 **Gate Transit**:
