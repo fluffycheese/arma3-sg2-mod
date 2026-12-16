@@ -112,6 +112,19 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
       const content = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');
       assert.deepEqual(validateSqfBracketBalance(content, relPath), []);
     }
+
+    const bareErrors = validateSqfBracketBalance(
+      'if (_a) then { exitWith {true}; };',
+      'bad.sqf',
+    );
+    assert.ok(bareErrors.some((e) => e.includes('bare "exitWith"')));
+    assert.deepEqual(
+      validateSqfBracketBalance(
+        'if (_a) exitWith { hint "exitWith inside string"; true };',
+        'good.sqf',
+      ),
+      [],
+    );
   });
 });
 

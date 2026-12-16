@@ -432,7 +432,7 @@ SG2_fnc_applySgcHudDestination = {
     };
     "sg2_active_objective_marker" setMarkerPosLocal _pos;
     "sg2_active_objective_marker" setMarkerTypeLocal "mil_objective";
-    "sg2_active_objective_marker" setMarkerColorLocal "ColorCyan";
+    "sg2_active_objective_marker" setMarkerColorLocal "ColorWEST";
     "sg2_active_objective_marker" setMarkerTextLocal _title;
 
     if (!isNil "BIS_fnc_taskCreate" && {!isNil "BIS_fnc_taskExists"}) then {

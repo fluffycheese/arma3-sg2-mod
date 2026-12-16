@@ -68,6 +68,8 @@ describe('SGC Hub in-engine routing, walk mode, breadcrumbs & Beat 3 contracts',
     ]) {
       assert.ok(sgcHubSqf.includes(requiredAction), `Missing action "${requiredAction}"`);
     }
+    assert.ok(sgcHubSqf.includes('setMarkerColorLocal "ColorWEST"'));
+    assert.equal(sgcHubSqf.includes('ColorCyan'), false);
     assert.ok(sgcHubSqf.includes('distance2D'));
     assert.ok(sgcHubSqf.includes('(_callerASL select 2) - (_targetASL select 2)'));
     assert.ok(sgcHubSqf.includes('> 2.2'));
