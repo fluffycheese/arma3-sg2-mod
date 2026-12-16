@@ -403,7 +403,7 @@ export function buildEp00MissionSqm(options = {}) {
         prop('year', 1997),
         prop('month', 8),
         prop('day', 1),
-        prop('hour', 22),
+        prop('hour', 8),
         prop('minute', 0),
         prop('startFogDecay', 0.014),
         prop('forecastFogDecay', 0.014),
