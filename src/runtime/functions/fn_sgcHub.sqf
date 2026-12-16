@@ -626,8 +626,23 @@ SG2_fnc_evalHubTargetScore = {
 };
 
 SG2_fnc_findBestHubActionIndex = {
-    params [["_caller", objNull, [objNull]]];
+    params [
+        ["_caller", objNull, [objNull]],
+        ["_forceRefresh", false, [false]]
+    ];
     if (isNull _caller || {!alive _caller}) exitWith {-1};
+
+    private _cachedAt = missionNamespace getVariable ["sg2_cached_best_hub_at", -10];
+    private _cachedCaller = missionNamespace getVariable ["sg2_cached_best_hub_caller", objNull];
+    if (
+        !_forceRefresh &&
+        {_caller == _cachedCaller} &&
+        {(diag_tickTime - _cachedAt) < 0.12} &&
+        {isNull (findDisplay 5200)} &&
+        {isNull (findDisplay 5300)}
+    ) exitWith {
+        missionNamespace getVariable ["sg2_cached_best_hub_idx", -1]
+    };
 
     private _specs = missionNamespace getVariable ["SG2_HUB_ACTION_SPECS", []];
     private _bestIdx = -1;
@@ -641,6 +656,9 @@ SG2_fnc_findBestHubActionIndex = {
         };
     } forEach _specs;
 
+    missionNamespace setVariable ["sg2_cached_best_hub_caller", _caller];
+    missionNamespace setVariable ["sg2_cached_best_hub_idx", _bestIdx];
+    missionNamespace setVariable ["sg2_cached_best_hub_at", diag_tickTime];
     _bestIdx
 };
 
@@ -700,7 +718,7 @@ SG2_fnc_initHubSpaceKeyHandler = {
             {isNull (findDisplay 5300)} &&
             {!isNull player}
         ) then {
-            private _bestIdx = [player] call SG2_fnc_findBestHubActionIndex;
+            private _bestIdx = [player, true] call SG2_fnc_findBestHubActionIndex;
             if (_bestIdx >= 0) exitWith {
                 private _specs = missionNamespace getVariable ["SG2_HUB_ACTION_SPECS", []];
                 if (_bestIdx < count _specs) then {

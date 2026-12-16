@@ -83,10 +83,11 @@ This document captures deferred feature ideas, core mod polish items, and archit
   - Keep ambient NPCs lightweight (simple ambient idle animations and indoor patrols, zero heavy AI loops or extra player Workshop dependencies) inside the **SGC Hub** coordinates box, with final `ep00`/`ep01` in-game walkthrough sign-off next.
 
 ### `B-006` · Generalized Bidirectional Interior/Exterior Hibernation & Large-Interior Lighting Manager (`@SG2_Core`)
-- **Status**: Scheduled (`ep01+` Large Interiors - Abydos Mine, Goa'uld bases, Ha'tak interiors; excludes small houses/huts)
-- **Target Slice**: `@SG2_Core` Large-Interior Runtime (`ep01+`)
+- **Status**: Implemented (`src/runtime/functions/fn_interiorManager.sqf` Two-Zone `Threshold` + `Sealed Core` registry; active on `ep00.VR` & `sgc_hub_master.VR`, ready for `ep01+` large structures)
+- **Target Slice**: `@SG2_Core` Large-Interior Runtime (`ep00+`)
 - **Context & Design**:
-  - Generalize `SG2_fnc_initSgcLighting` and `SG2_fnc_initSgcHibernation` into data-driven helpers (`SG2_fnc_registerInteriorZone` / `SG2_fnc_registerInteriorLighting`) so any large self-contained Episode interior automatically (1) hibernates non-essential outdoor map AI/assets when all players are inside, (2) hibernates interior AI and tears down interior `#lightpoint`s/`ColorCorrections`/ambience when all players leave, and (3) maintains room/chamber-calibrated proximity-pooled lighting (`~6-12` active lights max) with zero FPS drag in either direction.
+  - Data-driven helper `SG2_fnc_registerInteriorZone` supports Two-Zone `Threshold` (outer doorway waking interior entrance while keeping outdoor terrain/exposure) + `Sealed Core` (inner occlusion volume enforcing save-safe `setViewDistance 200`, `setObjectViewDistance [100, 28]`, `setTerrainGrid 50`, daytime `setApertureNew` HDR lock, floor-aware top-`N` `#lightpoint` pooling capped by live CBA sliders under `"Stargate SG-2"`, one-time `allSimpleObjects` room/floor prop culling with coupled atrium volumes, and bidirectional interior/exterior AI hibernation).
+  - Exterior render distances, terrain grid, and HDR auto-exposure restore cleanly via `SG2_fnc_restoreExteriorRenderState` on exterior exit, **Gate Transit**, mission end, or when disabled via CBA Addon Options.
 
 ---
 
