@@ -111,12 +111,21 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
 
     // No unsanctioned exposure override: the SGC zone must not declare dayAperture.
     assert.equal(ambientSqf.includes('dayAperture'), false);
-    // Calibrated ep00 clock (the fixtures were tuned in this daytime context).
+    // Calibrated ep00 clock (underground night baseline: VR daytime sky floods interiors with ambient light).
     const sqm = fs.readFileSync(path.join(ROOT_DIR, 'src/episodes/ep00/mission.sqm'), 'utf8');
-    assert.ok(/hour=8;/.test(sqm));
+    assert.ok(/hour=22;/.test(sqm));
   });
 
-  it('stamps ep00.VR at calibrated hour=8 and disables simulation on static chairs while keeping doors and Stargate simulated', () => {
+  it('resolveInteriorAnchor returns a real frame (no nested exitWith that silently falls through)', () => {
+    const managerSqf = readRuntimeSqf('fn_interiorManager.sqf');
+    const body = managerSqf.match(/SG2_fnc_resolveInteriorAnchor = \{[\s\S]*?\n\};/)?.[0] ?? '';
+    assert.ok(body.length > 0);
+    assert.equal(/\bexitWith\b/.test(body.replace(/\/\/.*$/gm, '')), false);
+    assert.ok(body.includes('entities _anchorClass'));
+    assert.ok(managerSqf.includes('lighting live'));
+  });
+
+  it('stamps ep00.VR at calibrated hour=22 and disables simulation on static chairs while keeping doors and Stargate simulated', () => {
     const sqmPath = path.join(ROOT_DIR, 'src/episodes/ep00/mission.sqm');
     const sqmAst = parseSqmDocument(fs.readFileSync(sqmPath, 'utf8'), sqmPath);
 
@@ -124,7 +133,7 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
     assert.ok(missionBlock);
     const intelBlock = getClass(missionBlock, 'Intel');
     assert.ok(intelBlock);
-    assert.equal(getProp(intelBlock, 'hour'), 8);
+    assert.equal(getProp(intelBlock, 'hour'), 22);
 
     const simulatedByType = new Map<string, number>();
     function walk(container: ReturnType<typeof getClass>) {
