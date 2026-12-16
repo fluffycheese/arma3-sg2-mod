@@ -836,7 +836,7 @@ class Mission
 		year=1997;
 		month=8;
 		day=1;
-		hour=8;
+		hour=22;
 		minute=0;
 		startFogDecay=0.014;
 		forecastFogDecay=0.014;
@@ -16667,6 +16667,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=465;
 									type="Land_OfficeChair_01_F";
@@ -18941,6 +18942,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=531;
 									type="Land_FlatTV_01_F";
@@ -21050,6 +21052,7 @@ class Mission
 							flags=4;
 							class Attributes
 							{
+								disableSimulation=1;
 							};
 							id=593;
 							type="Land_OfficeChair_01_F";
@@ -27776,6 +27779,7 @@ class Mission
 							side="Empty";
 							class Attributes
 							{
+								disableSimulation=1;
 							};
 							id=788;
 							type="Land_OfficeChair_01_F";
@@ -28584,6 +28588,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=814;
 									type="Land_CampingChair_V2_F";
@@ -28617,6 +28622,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=815;
 									type="Land_CampingChair_V2_F";
@@ -28650,6 +28656,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=816;
 									type="Land_CampingChair_V2_F";
@@ -28683,6 +28690,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=817;
 									type="Land_CampingChair_V2_F";
@@ -29965,6 +29973,7 @@ class Mission
 									side="Empty";
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=857;
 									type="Land_TentLamp_01_suspended_F";
@@ -29984,7 +29993,20 @@ class Mission
 												};
 											};
 										};
-										nAttributes=1;
+										class Attribute1
+										{
+											property="allowDamage";
+											expression="_this allowdamage _value;";
+											class Value
+											{
+												class data
+												{
+													singleType="BOOL";
+													value=0;
+												};
+											};
+										};
+										nAttributes=2;
 									};
 								};
 								class Item37
@@ -32071,6 +32093,7 @@ class Mission
 													side="Empty";
 													class Attributes
 													{
+														disableSimulation=1;
 													};
 													id=924;
 													type="Land_TentLamp_01_suspended_F";
@@ -32090,7 +32113,20 @@ class Mission
 																};
 															};
 														};
-														nAttributes=1;
+														class Attribute1
+														{
+															property="allowDamage";
+															expression="_this allowdamage _value;";
+															class Value
+															{
+																class data
+																{
+																	singleType="BOOL";
+																	value=0;
+																};
+															};
+														};
+														nAttributes=2;
 													};
 												};
 												class Item8
@@ -36663,6 +36699,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1069;
 									type="Land_CampingChair_V2_F";
@@ -36696,6 +36733,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1070;
 									type="Land_CampingChair_V2_F";
@@ -36730,6 +36768,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1071;
 									type="Land_CampingChair_V2_F";
@@ -36764,6 +36803,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1072;
 									type="Land_CampingChair_V2_F";
@@ -36797,6 +36837,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1073;
 									type="Land_CampingChair_V2_F";
@@ -36830,6 +36871,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1074;
 									type="Land_CampingChair_V2_F";
@@ -36864,6 +36906,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1075;
 									type="Land_CampingChair_V2_F";
@@ -36898,6 +36941,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1076;
 									type="Land_CampingChair_V2_F";
@@ -36931,6 +36975,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1077;
 									type="Land_CampingChair_V2_F";
@@ -36964,6 +37009,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1078;
 									type="Land_CampingChair_V2_F";
@@ -36998,6 +37044,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1079;
 									type="Land_CampingChair_V2_F";
@@ -37032,6 +37079,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1080;
 									type="Land_CampingChair_V2_F";
@@ -37065,6 +37113,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1081;
 									type="Land_CampingChair_V2_F";
@@ -37098,6 +37147,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1082;
 									type="Land_CampingChair_V2_F";
@@ -37132,6 +37182,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1083;
 									type="Land_CampingChair_V2_F";
@@ -37166,6 +37217,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1084;
 									type="Land_CampingChair_V2_F";
@@ -37199,6 +37251,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1085;
 									type="Land_CampingChair_V2_F";
@@ -37232,6 +37285,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1086;
 									type="Land_CampingChair_V2_F";
@@ -37266,6 +37320,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1087;
 									type="Land_CampingChair_V2_F";
@@ -37300,6 +37355,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1088;
 									type="Land_CampingChair_V2_F";
@@ -37333,6 +37389,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1089;
 									type="Land_CampingChair_V2_F";
@@ -37366,6 +37423,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1090;
 									type="Land_CampingChair_V2_F";
@@ -37400,6 +37458,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1091;
 									type="Land_CampingChair_V2_F";
@@ -37434,6 +37493,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1092;
 									type="Land_CampingChair_V2_F";
@@ -37467,6 +37527,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1093;
 									type="Land_CampingChair_V2_F";
@@ -37500,6 +37561,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1094;
 									type="Land_CampingChair_V2_F";
@@ -37534,6 +37596,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1095;
 									type="Land_CampingChair_V2_F";
@@ -37568,6 +37631,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1096;
 									type="Land_CampingChair_V2_F";
@@ -37601,6 +37665,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1097;
 									type="Land_CampingChair_V2_F";
@@ -37634,6 +37699,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1098;
 									type="Land_CampingChair_V2_F";
@@ -37668,6 +37734,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1099;
 									type="Land_CampingChair_V2_F";
@@ -37702,6 +37769,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1100;
 									type="Land_CampingChair_V2_F";
@@ -37736,6 +37804,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1101;
 									type="Land_CampingChair_V2_F";
@@ -37770,6 +37839,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1102;
 									type="Land_CampingChair_V2_F";
@@ -37804,6 +37874,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1103;
 									type="Land_CampingChair_V2_F";
@@ -37838,6 +37909,7 @@ class Mission
 									flags=4;
 									class Attributes
 									{
+										disableSimulation=1;
 									};
 									id=1104;
 									type="Land_CampingChair_V2_F";
@@ -53549,6 +53621,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1571;
 											type="Land_CampingChair_V2_F";
@@ -53814,6 +53887,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1580;
 											type="Land_Device_disassembled_F";
@@ -53917,6 +53991,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1583;
 											type="Land_CampingChair_V2_F";
@@ -53950,6 +54025,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1584;
 											type="Land_CampingChair_V2_F";
@@ -53983,6 +54059,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1585;
 											type="Land_CampingChair_V2_F";
@@ -54017,6 +54094,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1586;
 											type="Land_CampingChair_V2_F";
@@ -54050,6 +54128,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1587;
 											type="Land_CampingChair_V2_F";
@@ -54083,6 +54162,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1588;
 											type="Land_CampingChair_V2_F";
@@ -54117,6 +54197,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1589;
 											type="Land_CampingChair_V2_F";
@@ -54151,6 +54232,7 @@ class Mission
 											flags=4;
 											class Attributes
 											{
+												disableSimulation=1;
 											};
 											id=1590;
 											type="Land_CampingChair_V2_F";

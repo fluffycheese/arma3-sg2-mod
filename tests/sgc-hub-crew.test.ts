@@ -446,6 +446,10 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
     try {
       fs.mkdirSync(path.join(tmpRoot, 'src/runtime/functions'), { recursive: true });
       fs.copyFileSync(
+        path.join(ROOT_DIR, 'src/runtime/functions/fn_interiorManager.sqf'),
+        path.join(tmpRoot, 'src/runtime/functions/fn_interiorManager.sqf'),
+      );
+      fs.copyFileSync(
         path.join(ROOT_DIR, 'src/runtime/functions/fn_sgcAmbientCrew.sqf'),
         path.join(tmpRoot, 'src/runtime/functions/fn_sgcAmbientCrew.sqf'),
       );

@@ -1,0 +1,133 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { validateSqfBracketBalance } from '../src/compiler/sqf-codegen.ts';
+import {
+  getClass,
+  getEntityItems,
+  getProp,
+  parseSqmDocument,
+} from '../scripts/sgc-hub-master/sqm-ast.mjs';
+
+const ROOT_DIR = process.cwd();
+
+function readRuntimeSqf(fileName: string): string {
+  return fs.readFileSync(path.join(ROOT_DIR, 'src/runtime/functions', fileName), 'utf8');
+}
+
+describe('B-006 Large-Interior Performance & Lighting Manager', () => {
+  it('validates fn_interiorManager.sqf syntax, zero attachTo/worldToModel, Two-Zone & CBA contracts', () => {
+    const sqfText = readRuntimeSqf('fn_interiorManager.sqf');
+
+    const codeOnly = sqfText
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('//'))
+      .join('\n');
+
+    assert.deepEqual(validateSqfBracketBalance(sqfText, 'fn_interiorManager.sqf'), []);
+    assert.equal(sqfText.includes('\u2014'), false);
+    assert.equal(new RegExp(`&${'mdash'};`, 'i').test(sqfText), false);
+    assert.equal(/\battachTo\b/.test(codeOnly), false);
+    assert.equal(/\bworldToModel\b/.test(codeOnly), false);
+
+    for (const requiredSymbol of [
+      'SG2_fnc_initInteriorSettings',
+      'SG2_fnc_registerInteriorZone',
+      'SG2_fnc_startInteriorManager',
+      'SG2_fnc_resolveInteriorAnchor',
+      'SG2_fnc_interiorLocalToWorldASL',
+      'SG2_fnc_interiorWorldASLToLocal',
+      'SG2_fnc_isLocalPointInBox',
+      'SG2_fnc_applyInteriorRenderClamp',
+      'SG2_fnc_restoreExteriorRenderState',
+      'SG2_fnc_updateZoneLightingPool',
+      'SG2_fnc_indexZoneProps',
+      'SG2_fnc_updateZonePropCulling',
+      'SG2_fnc_restoreZoneProps',
+      'SG2_fnc_updateZoneUnitHibernation',
+      'SG2_INT_perfClampEnabled',
+      'SG2_INT_maxActiveLights',
+      'SG2_INT_lightScale',
+      'sg2_int_baseline_captured',
+      'sg2_int_clamp_active',
+      'thresholdBounds',
+      'sealedBounds',
+      'coupledVolumes',
+      'vectorCrossProduct',
+      'vectorDotProduct',
+      'setViewDistance',
+      'setObjectViewDistance',
+      'setTerrainGrid',
+      'setApertureNew',
+      'allSimpleObjects',
+      'hideObject',
+    ]) {
+      assert.ok(sqfText.includes(requiredSymbol), `fn_interiorManager.sqf missing "${requiredSymbol}"`);
+    }
+  });
+
+  it('registers SGC Hub into SG2_fnc_registerInteriorZone with coupled atrium and preserves action cache & transit restore', () => {
+    const ambientSqf = readRuntimeSqf('fn_sgcAmbientCrew.sqf');
+    const hubSqf = readRuntimeSqf('fn_sgcHub.sqf');
+    const transitSqf = readRuntimeSqf('fn_gateTransit.sqf');
+
+    for (const token of [
+      'SG2_fnc_getSgcLightingFixtures',
+      'SG2_fnc_buildSgcInteriorZoneSpec',
+      'SG2_fnc_registerInteriorZone',
+      '"sgc_hub"',
+      '"coupledVolumes"',
+      '"exemptPropClasses"',
+      'Land_BackAlley_01_l_gate_F',
+      'sga_gate_orbital',
+    ]) {
+      assert.ok(ambientSqf.includes(token), `fn_sgcAmbientCrew.sqf missing ${token}`);
+    }
+
+    assert.ok(hubSqf.includes('sg2_cached_best_hub_idx'));
+    assert.ok(hubSqf.includes('sg2_cached_best_hub_at'));
+    assert.ok(hubSqf.includes('[player, true] call SG2_fnc_findBestHubActionIndex'));
+    assert.ok(transitSqf.includes('SG2_fnc_restoreExteriorRenderState'));
+  });
+
+  it('stamps ep00.VR at hour=22 and disables simulation on static chairs while keeping doors and Stargate simulated', () => {
+    const sqmPath = path.join(ROOT_DIR, 'src/episodes/ep00/mission.sqm');
+    const sqmAst = parseSqmDocument(fs.readFileSync(sqmPath, 'utf8'), sqmPath);
+
+    const missionBlock = getClass(sqmAst, 'Mission');
+    assert.ok(missionBlock);
+    const intelBlock = getClass(missionBlock, 'Intel');
+    assert.ok(intelBlock);
+    assert.equal(getProp(intelBlock, 'hour'), 22);
+
+    const simulatedByType = new Map<string, number>();
+    function walk(container: ReturnType<typeof getClass>) {
+      if (!container) return;
+      for (const item of getEntityItems(container)) {
+        const dt = getProp(item, 'dataType');
+        if (dt === 'Layer' || dt === 'Group') {
+          walk(getClass(item, 'Entities'));
+        } else if (dt === 'Object') {
+          const objType = String(getProp(item, 'type') ?? '');
+          const side = String(getProp(item, 'side') ?? '');
+          const attrs = getClass(item, 'Attributes');
+          const dis = attrs ? getProp(attrs, 'disableSimulation') : 0;
+          const simple = attrs ? getProp(attrs, 'createAsSimpleObject') : 0;
+          if (!dis && !simple && side === 'Empty') {
+            simulatedByType.set(objType, (simulatedByType.get(objType) ?? 0) + 1);
+          }
+        }
+      }
+    }
+    walk(getClass(missionBlock, 'Entities'));
+
+    assert.equal(simulatedByType.get('Land_CampingChair_V2_F') ?? 0, 0);
+    assert.equal(simulatedByType.get('Land_OfficeChair_01_F') ?? 0, 0);
+    assert.equal(simulatedByType.get('Land_TentLamp_01_suspended_F') ?? 0, 0);
+    assert.equal(simulatedByType.get('Land_FlatTV_01_F') ?? 0, 0);
+    assert.equal(simulatedByType.get('Land_Device_disassembled_F') ?? 0, 0);
+    assert.ok((simulatedByType.get('Land_BackAlley_01_l_gate_F') ?? 0) >= 12);
+    assert.equal(simulatedByType.get('sga_gate_orbital'), 1);
+  });
+});

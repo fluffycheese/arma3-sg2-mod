@@ -85,6 +85,7 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
     assert.ok(dialogueGraphSqf.includes('["isScenePlate", true]'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initStagedState;'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcHub.sqf'));
+    assert.ok(files['init.sqf'].includes('functions\\fn_interiorManager.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcAmbientCrew.sqf'));
     assert.ok(files['init.sqf'].includes('generated\\ep00_sgc_crew_tasks.sqf'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_buildSgcHubFacility;'));
@@ -107,6 +108,7 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
       'src/runtime/functions/fn_engagementPosture.sqf',
       'src/runtime/functions/fn_gateTransit.sqf',
       'src/runtime/functions/fn_sgcHub.sqf',
+      'src/runtime/functions/fn_interiorManager.sqf',
     ];
     for (const relPath of runtimeFiles) {
       const content = fs.readFileSync(path.join(ROOT_DIR, relPath), 'utf8');

@@ -434,6 +434,7 @@ function generateInitSqf(manifest: EpisodeManifest): string {
     'call compile preprocessFileLineNumbers "functions\\fn_gateTransit.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_sgcHub.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_combatFeel.sqf";',
+    'call compile preprocessFileLineNumbers "functions\\fn_interiorManager.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_sgcAmbientCrew.sqf";',
     '',
     `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_dialogue_graph.sqf`)};`,

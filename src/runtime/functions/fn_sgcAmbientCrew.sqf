@@ -547,33 +547,8 @@ SG2_fnc_findSgcBase = {
     _base
 };
 
-SG2_fnc_initSgcLighting = {
-    if (!hasInterface) exitWith {false};
-    if !(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) exitWith {false};
-    if (missionNamespace getVariable ["sg2_sgc_lighting_started", false]) exitWith {false};
-
-    missionNamespace setVariable ["sg2_sgc_lighting_started", true];
-
-    waitUntil {
-        sleep 0.1;
-        !(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) || {!isNull player && {time > 0}}
-    };
-    if !(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) exitWith {
-        missionNamespace setVariable ["sg2_sgc_lighting_started", false];
-        false
-    };
-
-    private _sgcBase = [player, 180, true] call SG2_fnc_findSgcBase;
-    while {isNull _sgcBase && {missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]}} do {
-        sleep 5.0;
-        _sgcBase = [player, 180, true] call SG2_fnc_findSgcBase;
-    };
-    if (isNull _sgcBase || {!(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true])}) exitWith {
-        missionNamespace setVariable ["sg2_sgc_lighting_started", false];
-        false
-    };
-
-    private _fixtures = [
+SG2_fnc_getSgcLightingFixtures = {
+    [
         ["briefing_west", [-14.4, 13.0, 9.3], [1.0, 0.98, 0.94], [0.44, 0.44, 0.46], 3600, [1.5, 1.0, 0.32, 0.04, 8, 14], 20],
         ["briefing_east", [-10.4, 13.0, 9.3], [1.0, 0.98, 0.94], [0.44, 0.44, 0.46], 3600, [1.5, 1.0, 0.32, 0.04, 8, 14], 20],
         ["gateroom_stargate", [-11.95, -8.29, 4.6], [0.85, 0.92, 1.0], [0.24, 0.28, 0.34], 4800, [2.0, 1.0, 0.24, 0.03, 10, 18], 28],
@@ -600,7 +575,63 @@ SG2_fnc_initSgcLighting = {
         ["corridor_l27_west", [-13.35, 5.11, 9.2], [0.80, 0.86, 0.94], [0.18, 0.20, 0.23], 1450, [1.5, 1.0, 0.42, 0.055, 7, 13], 18],
         ["corridor_l27_mid", [-4.35, 5.11, 9.2], [0.80, 0.86, 0.94], [0.18, 0.20, 0.23], 1450, [1.5, 1.0, 0.42, 0.055, 7, 13], 18],
         ["corridor_l27_east", [8.65, -2.09, 9.2], [0.80, 0.86, 0.94], [0.18, 0.20, 0.23], 1450, [1.5, 1.0, 0.42, 0.055, 7, 13], 18]
-    ];
+    ]
+};
+
+SG2_fnc_buildSgcInteriorZoneSpec = {
+    createHashMapFromArray [
+        ["id", "sgc_hub"],
+        ["anchorClass", "sga_sgc_base"],
+        ["thresholdBounds", [-30, -28, -4, 34, 95, 18]],
+        ["sealedBounds", [-26, -24, -3, 32, 95, 16]],
+        ["coupledVolumes", [[-20.0, -13.5, -1.5, -2.0, 19.5, 10.8]]],
+        ["atriumLightIds", ["gateroom_stargate", "gateroom_center", "gateroom_north", "control_room"]],
+        ["exemptPropClasses", ["sga_sgc_base", "SGC_no_rain", "sga_gate_orbital", "sga_sgc_gate_computer", "Land_BackAlley_01_l_gate_F", "Land_HelipadEmpty_F", "#lightpoint"]],
+        ["interiorUnitPrefixes", ["sgc_"]],
+        ["indexRadius", 105],
+        ["viewDistance", 200],
+        ["objectViewDistance", 100],
+        ["shadowDistance", 28],
+        ["terrainGrid", 50],
+        ["dayAperture", [1.5, 4.5, 9.0, 0.85]],
+        ["exteriorWakeRadius", 120],
+        ["fixtures", [] call SG2_fnc_getSgcLightingFixtures]
+    ]
+};
+
+SG2_fnc_initSgcLighting = {
+    if (!hasInterface) exitWith {false};
+    if !(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) exitWith {false};
+    if (missionNamespace getVariable ["sg2_sgc_lighting_started", false]) exitWith {false};
+
+    if (!isNil "SG2_fnc_registerInteriorZone") exitWith {
+        missionNamespace setVariable ["sg2_sgc_lighting_started", true];
+        [[] call SG2_fnc_buildSgcInteriorZoneSpec] call SG2_fnc_registerInteriorZone;
+        true
+    };
+
+    missionNamespace setVariable ["sg2_sgc_lighting_started", true];
+
+    waitUntil {
+        sleep 0.1;
+        !(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) || {!isNull player && {time > 0}}
+    };
+    if !(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]) exitWith {
+        missionNamespace setVariable ["sg2_sgc_lighting_started", false];
+        false
+    };
+
+    private _sgcBase = [player, 180, true] call SG2_fnc_findSgcBase;
+    while {isNull _sgcBase && {missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true]}} do {
+        sleep 5.0;
+        _sgcBase = [player, 180, true] call SG2_fnc_findSgcBase;
+    };
+    if (isNull _sgcBase || {!(missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true])}) exitWith {
+        missionNamespace setVariable ["sg2_sgc_lighting_started", false];
+        false
+    };
+
+    private _fixtures = [] call SG2_fnc_getSgcLightingFixtures;
 
     private _activeLights = createHashMap;
     private _pp = -1;
@@ -723,6 +754,12 @@ SG2_fnc_initSgcHibernation = {
     if (!isServer) exitWith {false};
     if !(missionNamespace getVariable ["SG2_SGC_HIBERNATION_ENABLED", true]) exitWith {false};
     if (missionNamespace getVariable ["sg2_sgc_hibernation_started", false]) exitWith {false};
+
+    if (!isNil "SG2_fnc_registerInteriorZone") exitWith {
+        missionNamespace setVariable ["sg2_sgc_hibernation_started", true];
+        [[] call SG2_fnc_buildSgcInteriorZoneSpec] call SG2_fnc_registerInteriorZone;
+        true
+    };
 
     missionNamespace setVariable ["sg2_sgc_hibernation_started", true];
 

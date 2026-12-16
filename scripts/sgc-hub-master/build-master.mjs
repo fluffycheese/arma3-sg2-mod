@@ -200,7 +200,12 @@ export function buildSgcHubMaster(options = {}) {
   const compHeaderText = buildCompositionHeaderSqe(dedupedAddons);
 
   const fnAmbientPath = path.join(rootDir, 'src/runtime/functions/fn_sgcAmbientCrew.sqf');
+  const fnInteriorRootPath = path.join(rootDir, 'src/runtime/functions/fn_interiorManager.sqf');
+  const fnInteriorPath = fs.existsSync(fnInteriorRootPath)
+    ? fnInteriorRootPath
+    : path.join(process.cwd(), 'src/runtime/functions/fn_interiorManager.sqf');
   const fnAmbientText = fs.readFileSync(fnAmbientPath, 'utf8');
+  const fnInteriorText = fs.readFileSync(fnInteriorPath, 'utf8');
   const crewTasksSqfText = buildSgcCrewTasksSqf();
   const initSqfText = buildMasterInitSqf();
   const descriptionExtText = buildMasterDescriptionExt();
@@ -212,6 +217,7 @@ export function buildSgcHubMaster(options = {}) {
     ['init.sqf', initSqfText],
     ['description.ext', descriptionExtText],
     ['sgc_crew_tasks.sqf', crewTasksSqfText],
+    ['functions/fn_interiorManager.sqf', fnInteriorText],
     ['functions/fn_sgcAmbientCrew.sqf', fnAmbientText],
   ];
 
@@ -236,6 +242,7 @@ export function buildSgcHubMaster(options = {}) {
   fs.writeFileSync(path.join(missionOutDir, 'init.sqf'), initSqfText, 'utf8');
   fs.writeFileSync(path.join(missionOutDir, 'description.ext'), descriptionExtText, 'utf8');
   fs.writeFileSync(path.join(missionOutDir, 'sgc_crew_tasks.sqf'), crewTasksSqfText, 'utf8');
+  fs.writeFileSync(path.join(missionOutDir, 'functions/fn_interiorManager.sqf'), fnInteriorText, 'utf8');
   fs.writeFileSync(path.join(missionOutDir, 'functions/fn_sgcAmbientCrew.sqf'), fnAmbientText, 'utf8');
 
   fs.rmSync(compOutDir, { recursive: true, force: true });

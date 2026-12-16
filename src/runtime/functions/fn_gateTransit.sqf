@@ -22,6 +22,9 @@ SG2_fnc_executeGateTransit = {
     };
     if (!_destInSgc) then {
         [] call SG2_fnc_clearSgcWalkMode;
+        if (!isNil "SG2_fnc_restoreExteriorRenderState") then {
+            [] call SG2_fnc_restoreExteriorRenderState;
+        };
     };
 
     private _squad = units (group player);
@@ -72,6 +75,10 @@ SG2_fnc_finishObservationFinalePostDialog = {
                 scriptDone _videoScript
             };
         };
+    };
+
+    if (!isNil "SG2_fnc_restoreExteriorRenderState") then {
+        [] call SG2_fnc_restoreExteriorRenderState;
     };
 
     if (!isNil "BIS_fnc_endMission") then {
@@ -189,6 +196,9 @@ SG2_fnc_onGateTransit = {
 
             cutText ["Stepping through the Event Horizon to Abydos...", "BLACK OUT", 1.2];
             sleep 1.4;
+            if (!isNil "SG2_fnc_restoreExteriorRenderState") then {
+                [] call SG2_fnc_restoreExteriorRenderState;
+            };
             if (!isNil "BIS_fnc_endMission") then {
                 ["END1", true, true] call BIS_fnc_endMission;
             };
