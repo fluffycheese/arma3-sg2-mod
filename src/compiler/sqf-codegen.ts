@@ -393,6 +393,8 @@ function generateDescriptionExt(manifest: EpisodeManifest): string {
     `onLoadName = ${escapeSqfString(manifest.title)};`,
     `briefingName = ${escapeSqfString(`${epId.toUpperCase()}: ${manifest.title}`)};`,
     `onLoadMission = ${escapeSqfString(`Destination: ${manifest.destination}`)};`,
+    'loadScreen = "portraits\\scene_splash_khnum.jpg";',
+    'overviewPicture = "portraits\\scene_splash_khnum.jpg";',
     '',
     'class Header',
     '{',

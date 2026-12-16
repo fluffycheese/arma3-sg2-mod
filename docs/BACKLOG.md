@@ -33,6 +33,17 @@ This document captures deferred feature ideas, core mod polish items, and archit
     2. Lean, disposable per-**Episode** `.pbo` missions paired with that Episode's **Episode Add-On Modpack** (containing only that Episode's **Thin Spatial Map**, compiled **Dialogue Graph**, Episode `.ogg` voice lines, and guest NPC portraits/backdrops).
   - Enforce at build/gate validation time against [`docs/mod-catalog.json`](mod-catalog.json) (`armoryMustUseSeasonCoreOnly: true`) that **SGC Research Unlocks** and recurring **SG-2** loadouts only reference vanilla Arma 3 or **Season Core Modpack** assets, never disposable **Episode Add-On Modpack** mods, so players can safely unsubscribe from past Episodes without breaking their **Season Dossier**.
 
+### `B-011` · `@SG2_Core` Startup Splash, Stargate Title Screen Loop & Dynamic Multi-Episode Spotlight
+- **Status**: Implemented in `@SG2_Core` (`sg2_main_menu.pbo` & `sg2_missions_ep00.pbo` synced to `Arma 3/@SG2_Core`; Ready for In-Game Verification)
+- **Target Slice**: `@SG2_Core` Title Screen, Startup Splash & Steam Workshop Release UX
+- **Context & Design**:
+  - **Steam Workshop Dependency Rule (`ADR-0006`)**: Publish only `@SG2_Core` and lean Episode `.pbo` missions on Steam Workshop; attach third-party mods from [`docs/mod-catalog.json`](mod-catalog.json) strictly as Steam Workshop Required Items (**Season Core Modpack** + disposable **Episode Add-On Modpack** collections / Launcher `.html` presets) and credit mod authors in the intro sequence, never re-bundling third-party `.pbo` files.
+  - **Load-Order Override (`sga_main_menu`)**: Declare `A3_Ui_F`, `sga_main`, and `sga_main_menu` in `@SG2_Core` `CfgPatches` `requiredAddons[]` so `SG-2` startup and title-screen classes deterministically override `Stargate ARMA Beta` (`sga_main_menu.pbo`) regardless of Launcher order.
+  - **Startup & Loading Screens (`RscDisplayStart` / `RscDisplayLoading`)**: Replace `Stargate ARMA Beta` splash screens with `.paa` key art of the **Lord Khnum bust** from `intro_s01_sterling.ogv` (paired with per-Episode `description.ext` `loadScreen` / `overviewPicture` artwork).
+  - **Title Screen Video & Theme Loop (`RscDisplayMain`)**: Replace `sga_main_menu` background video and audio with a seamless `.ogv` loop of the **slow camera pans across the Stargate** paired with the `SG-2` theme track (`ADR-0010`).
+  - **Dynamic Multi-Episode Spotlight Tiles (`CfgMainMenuSpotlight` / `RscDisplayMain`)**: Show multiple Episode Spotlight tiles (`Spotlight1..3` plus `SpotlightPrev` / `SpotlightNext` paging) backed by live SQF checks against `configFile` (`CfgPatches` / `CfgWorlds` vs `workshopDependencies`) and `profileNamespace` (**Season Dossier** completion badges and auto-focus on the next uncompleted Episode).
+  - **Locked Missing-Modpack UX (Option B)**: If a player has an Episode `.pbo` installed without its required **Episode Add-On Modpack** enabled in the Arma 3 Launcher, render that Episode's Spotlight tile dimmed/locked and display a prompt naming the missing **Episode Add-On Modpack** dependencies rather than hiding the tile.
+
 ### `B-003` · Cloudflare R2 Media Asset Vault Sync (`npm run assets:sync`) & Hybrid Ogg Vorbis Voice Pipeline
 - **Status**: Implemented (`ADR-0008` 3-tier `.sg2-vault/` -> Cloudflare R2 S3 SigV4 sync, offline 512x512 baseline JPEG portrait stubs, zero committed binaries in `src/`, and hybrid `curatedAudioSha256` + Ogg Vorbis `audioEffect` DSP voice pipeline)
 - **Target Slice**: Media Pipeline & Multi-PC Asset Sync
