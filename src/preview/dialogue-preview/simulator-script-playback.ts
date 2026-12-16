@@ -63,12 +63,34 @@ export const SIMULATOR_SCRIPT_PLAYBACK_JS = `      function playLineAudio(soundU
             if (seq !== state.playSeq || attempt !== attemptSeq) return;
             audioStatusEl.textContent = 'AUDIO: COMPLETE';
             audioStatusEl.className = 'pill';
-            if (!isLast && state.autoAdvance) {
+            if (!state.autoAdvance) return;
+            if (!isLast) {
               state.advanceTimer = setTimeout(() => {
                 if (seq === state.playSeq) {
                   advanceLine();
                 }
               }, 300);
+              return;
+            }
+            const curNode =
+              bundle &&
+              bundle.manifest &&
+              bundle.manifest.dialogueGraph &&
+              bundle.manifest.dialogueGraph.nodes[state.currentNodeId];
+            if (isSinglePathNode(curNode)) {
+              const nextChoice = curNode.choices && curNode.choices[0];
+              const nextNode =
+                nextChoice &&
+                bundle.manifest.dialogueGraph.nodes[nextChoice.nextNodeId];
+              const isClosingOrWalk =
+                Boolean(curNode.isTerminal || curNode.kind === 'terminal') ||
+                Boolean(nextNode && nextNode.zoneId !== curNode.zoneId);
+              const delayMs = isClosingOrWalk ? 450 : 300;
+              state.advanceTimer = setTimeout(() => {
+                if (seq === state.playSeq) {
+                  advanceSinglePathNode(curNode);
+                }
+              }, delayMs);
             }
           };
 
@@ -237,6 +259,26 @@ export const SIMULATOR_SCRIPT_PLAYBACK_JS = `      function playLineAudio(soundU
         }
       }
 
+      function advanceSinglePathNode(node) {
+        if (!node) return;
+        stopAudio();
+        if (node.kind === 'terminal' || node.isTerminal) {
+          const isColdOpen =
+            bundle &&
+            bundle.manifest &&
+            bundle.manifest.commitTrigger === 'prologue_cold_open';
+          if (isColdOpen) {
+            launchObservationFinale();
+          } else {
+            openNode(bundle.manifest.dialogueGraph.entryNodeId, { resetZone: true });
+          }
+          return;
+        }
+        if (node.choices && node.choices.length === 1) {
+          selectChoice(node, node.choices[0]);
+        }
+      }
+
       function selectChoice(currentNode, choice) {
         if (currentNode.kind === 'inquiry_hub') {
           state.visitedChoices.add(choice.id);
@@ -248,6 +290,7 @@ export const SIMULATOR_SCRIPT_PLAYBACK_JS = `      function playLineAudio(soundU
           stopAudio();
           state.awaitingContinue = false;
           state.awaitingFinaleContinue = false;
+          state.awaitingSingleChoice = false;
           state.pendingWalkNodeId = nextNode.id;
           const fromLabel = ZONE_LABELS[currentNode.zoneId] || currentNode.zoneId;
           const toLabel = ZONE_LABELS[nextNode.zoneId] || nextNode.zoneId;

@@ -163,6 +163,13 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
       'SG2_EP_DEFAULT_LISTENER_TILES',
       'sg2_visited_hubs',
       'sg2_visited_choices',
+      'sg2_auto_advance_mode',
+      '"choice0"',
+      '"[Space] Skip"',
+      '_isMultiChoiceKind',
+      '"inquiry_hub"',
+      '"player_lanes"',
+      '"specialist_bottleneck"',
       'portraits\\%1.jpg',
     ]) {
       assert.ok(dialogueSqf.includes(token), `fn_portraitDialogue.sqf missing ${token}`);

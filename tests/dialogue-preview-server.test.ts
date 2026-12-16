@@ -57,6 +57,8 @@ describe('createDialoguePreviewServer HTTP simulator smoke tests', () => {
       assert.ok(htmlText.includes('requestFullscreen'));
       assert.ok(htmlText.includes('Click to Enable Voice Audio'));
       assert.ok(htmlText.includes("btn.textContent = 'Continue'"));
+      assert.ok(htmlText.includes('isSinglePathNode'));
+      assert.ok(htmlText.includes('awaitingSingleChoice'));
       assert.equal(htmlText.includes('Continue -&gt; Cold Open'), false);
       assert.equal(htmlText.includes('Continue -> Cold Open'), false);
       assert.equal(htmlText.includes('\u2014'), false);

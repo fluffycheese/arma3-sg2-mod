@@ -67,17 +67,22 @@ SG2_fnc_setDialogueCeasefire = {
 
 SG2_fnc_onPortraitDialogueEachFrame = {
     if (isNull (findDisplay 5200)) exitWith {false};
-    if !(uiNamespace getVariable ["sg2_awaiting_line_continue", false]) exitWith {false};
 
     private _dueAt = uiNamespace getVariable ["sg2_auto_advance_at", -1];
     if (_dueAt > 0 && {diag_tickTime >= _dueAt}) exitWith {
+        private _mode = uiNamespace getVariable ["sg2_auto_advance_mode", "line"];
         uiNamespace setVariable ["sg2_auto_advance_at", -1];
+        uiNamespace setVariable ["sg2_auto_advance_mode", ""];
         if (
             (missionNamespace getVariable ["sg2_active_dialogue_node_id", ""]) == (uiNamespace getVariable ["sg2_auto_advance_node", ""]) &&
             {(uiNamespace getVariable ["sg2_active_line_index", -1]) == (uiNamespace getVariable ["sg2_auto_advance_line", -1])} &&
             {(missionNamespace getVariable ["sg2_dialogue_line_token", -1]) == (uiNamespace getVariable ["sg2_auto_advance_token", -1])}
         ) then {
-            [] call SG2_fnc_advanceDialogueLine;
+            if (_mode == "choice0") then {
+                [0] call SG2_fnc_selectDialogueChoice;
+            } else {
+                [] call SG2_fnc_advanceDialogueLine;
+            };
         };
         true
     };
@@ -135,6 +140,7 @@ SG2_fnc_onPortraitDialogueLoad = {
 
     uiNamespace setVariable ["sg2_dialogue_opened_at", diag_tickTime];
     uiNamespace setVariable ["sg2_auto_advance_at", -1];
+    uiNamespace setVariable ["sg2_auto_advance_mode", ""];
     [true] call SG2_fnc_setDialogueCeasefire;
 
     if (!isNull _display) then {
@@ -152,6 +158,7 @@ SG2_fnc_onPortraitDialogueLoad = {
 
 SG2_fnc_onPortraitDialogueUnload = {
     uiNamespace setVariable ["sg2_auto_advance_at", -1];
+    uiNamespace setVariable ["sg2_auto_advance_mode", ""];
     uiNamespace setVariable ["sg2_awaiting_line_continue", false];
 
     private _ehId = missionNamespace getVariable ["sg2_dialogue_eachframe_eh", -1];
@@ -262,6 +269,8 @@ SG2_fnc_playLineAudio = {
         ["_speakerObj", objNull, [objNull]]
     ];
     [] call SG2_fnc_stopLineAudio;
+    uiNamespace setVariable ["sg2_auto_advance_at", -1];
+    uiNamespace setVariable ["sg2_auto_advance_mode", ""];
     if (_lineId == "") exitWith {false};
 
     private _handle = playSoundUI _lineId;
@@ -449,8 +458,9 @@ SG2_fnc_renderDialogueLine = {
     private _isLastLine = (_lineIndex >= (_lineCount - 1));
     if (!_isLastLine) then {
         uiNamespace setVariable ["sg2_awaiting_line_continue", true];
+        private _skipLabel = if (!_suppressAudio && {_durationSec > 0}) then {"[Space] Skip"} else {"[Space] Continue"};
         private _continueBtn = _display displayCtrl 5210;
-        _continueBtn ctrlSetText "[Space] Continue";
+        _continueBtn ctrlSetText _skipLabel;
         _continueBtn ctrlShow true;
         _continueBtn ctrlEnable true;
 
@@ -461,17 +471,20 @@ SG2_fnc_renderDialogueLine = {
         };
 
         if (!_suppressAudio && {_durationSec > 0}) then {
+            uiNamespace setVariable ["sg2_auto_advance_mode", "line"];
             uiNamespace setVariable ["sg2_auto_advance_node", _nodeId];
             uiNamespace setVariable ["sg2_auto_advance_line", _lineIndex];
             uiNamespace setVariable ["sg2_auto_advance_token", _lineToken];
             uiNamespace setVariable ["sg2_auto_advance_at", diag_tickTime + _durationSec + 0.30];
         } else {
+            uiNamespace setVariable ["sg2_auto_advance_mode", ""];
             uiNamespace setVariable ["sg2_auto_advance_at", -1];
         };
         exitWith {true};
     };
 
     uiNamespace setVariable ["sg2_auto_advance_at", -1];
+    uiNamespace setVariable ["sg2_auto_advance_mode", ""];
     uiNamespace setVariable ["sg2_awaiting_line_continue", false];
 
     private _choices = _node getOrDefault ["choices", []];
@@ -501,6 +514,48 @@ SG2_fnc_renderDialogueLine = {
     };
 
     uiNamespace setVariable ["sg2_active_choices", _choices];
+
+    private _isMultiChoiceKind = _nodeKind in ["inquiry_hub", "player_lanes", "specialist_bottleneck"];
+    private _singleChoiceEnabled = false;
+    if (!_isMultiChoiceKind && {count _choices == 1}) then {
+        ([_choices select 0] call SG2_fnc_evalChoicePredicates) params ["_c0Enabled"];
+        _singleChoiceEnabled = _c0Enabled;
+    };
+
+    if (_singleChoiceEnabled) exitWith {
+        private _skipLabel = if (!_suppressAudio && {_durationSec > 0}) then {"[Space] Skip"} else {"[Space] Continue"};
+        private _continueBtn = _display displayCtrl 5210;
+        _continueBtn ctrlSetText _skipLabel;
+        _continueBtn ctrlShow true;
+        _continueBtn ctrlEnable true;
+
+        for "_i" from 1 to 5 do {
+            private _ctrl = _display displayCtrl (5210 + _i);
+            _ctrl ctrlShow false;
+            _ctrl ctrlEnable false;
+        };
+
+        if (!_suppressAudio && {_durationSec > 0}) then {
+            private _nextNodeId = (_choices select 0) getOrDefault ["nextNodeId", ""];
+            private _nextZone = if (_nextNodeId != "" && {_nextNodeId in _nodes}) then {
+                (_nodes get _nextNodeId) getOrDefault ["zoneId", ""]
+            } else {
+                ""
+            };
+            private _nodeZone = _node getOrDefault ["zoneId", ""];
+            private _isClosingOrWalk = (_nextNodeId == "") || {_nextZone != "" && {_nodeZone != ""} && {_nextZone != _nodeZone}};
+            private _pauseSec = if (_isClosingOrWalk) then {0.45} else {0.30};
+
+            uiNamespace setVariable ["sg2_auto_advance_mode", "choice0"];
+            uiNamespace setVariable ["sg2_auto_advance_node", _nodeId];
+            uiNamespace setVariable ["sg2_auto_advance_line", _lineIndex];
+            uiNamespace setVariable ["sg2_auto_advance_token", _lineToken];
+            uiNamespace setVariable ["sg2_auto_advance_at", diag_tickTime + _durationSec + _pauseSec];
+        };
+
+        true
+    };
+
     private _visitedChoices = missionNamespace getVariable ["sg2_visited_choices", []];
 
     for "_i" from 0 to 5 do {
@@ -540,6 +595,8 @@ SG2_fnc_advanceDialogueLine = {
     private _nextIndex = _currentIndex + 1;
 
     [] call SG2_fnc_stopLineAudio;
+    uiNamespace setVariable ["sg2_auto_advance_at", -1];
+    uiNamespace setVariable ["sg2_auto_advance_mode", ""];
 
     if (_nextIndex < count _lines) then {
         [_nextIndex, false] call SG2_fnc_renderDialogueLine
@@ -559,6 +616,8 @@ SG2_fnc_openDialogueNode = {
     };
 
     [] call SG2_fnc_stopLineAudio;
+    uiNamespace setVariable ["sg2_auto_advance_at", -1];
+    uiNamespace setVariable ["sg2_auto_advance_mode", ""];
 
     private _node = _nodes get _nodeId;
     private _prevZoneId = missionNamespace getVariable ["sg2_active_pane_zone_id", ""];
@@ -644,6 +703,8 @@ SG2_fnc_selectDialogueChoice = {
     ([_choice] call SG2_fnc_evalChoicePredicates) params ["_enabled"];
     if (!_enabled) exitWith {false};
 
+    uiNamespace setVariable ["sg2_auto_advance_at", -1];
+    uiNamespace setVariable ["sg2_auto_advance_mode", ""];
     [] call SG2_fnc_stopLineAudio;
 
     private _setFlags = _choice getOrDefault ["setFlags", createHashMap];

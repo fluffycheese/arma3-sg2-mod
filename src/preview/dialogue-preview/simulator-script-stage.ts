@@ -71,6 +71,7 @@ export const SIMULATOR_SCRIPT_STAGE_JS = `      const stageWrapper = document.ge
         controlsHideTimer: null,
         awaitingContinue: false,
         awaitingFinaleContinue: false,
+        awaitingSingleChoice: false,
         playSeq: 0,
         needsAudioUnlock: false,
         audioUnlocked: false,
@@ -231,16 +232,30 @@ export const SIMULATOR_SCRIPT_STAGE_JS = `      const stageWrapper = document.ge
         applyPane(paneRight, rightBackdrop, rightPortrait, rightTag, state.rightSlot, activeSide === 'right');
       }
 
+      function isSinglePathNode(node) {
+        if (!node) return false;
+        if (
+          node.kind === 'inquiry_hub' ||
+          node.kind === 'player_lanes' ||
+          node.kind === 'specialist_bottleneck'
+        ) {
+          return false;
+        }
+        if (node.kind === 'terminal' || node.isTerminal) return true;
+        return Array.isArray(node.choices) && node.choices.length === 1;
+      }
+
       function renderChoices(node) {
         choicesListEl.innerHTML = '';
         const isLast = state.lineIndex >= node.lines.length - 1;
         state.awaitingContinue = !isLast;
         state.awaitingFinaleContinue = false;
+        state.awaitingSingleChoice = false;
 
         if (!isLast) {
           const btn = document.createElement('button');
           btn.className = 'choice-btn';
-          btn.innerHTML = '<span class="choice-tag">SPACE</span><span>Continue</span>';
+          btn.innerHTML = '<span class="choice-tag">SPACE</span><span>Skip</span>';
           btn.addEventListener('click', () => advanceLine());
           choicesListEl.appendChild(btn);
           return;
@@ -251,6 +266,7 @@ export const SIMULATOR_SCRIPT_STAGE_JS = `      const stageWrapper = document.ge
           btn.className = 'choice-btn';
           const isColdOpen = bundle.manifest.commitTrigger === 'prologue_cold_open';
           state.awaitingFinaleContinue = isColdOpen;
+          state.awaitingSingleChoice = !isColdOpen;
           if (isColdOpen) {
             btn.textContent = 'Continue';
           } else {
@@ -263,6 +279,19 @@ export const SIMULATOR_SCRIPT_STAGE_JS = `      const stageWrapper = document.ge
             } else {
               openNode(bundle.manifest.dialogueGraph.entryNodeId, { resetZone: true });
             }
+          });
+          choicesListEl.appendChild(btn);
+          return;
+        }
+
+        if (isSinglePathNode(node)) {
+          state.awaitingSingleChoice = true;
+          const btn = document.createElement('button');
+          btn.className = 'choice-btn';
+          btn.innerHTML = '<span class="choice-tag">SPACE</span><span>Skip</span>';
+          btn.addEventListener('click', () => {
+            stopAudio();
+            selectChoice(node, node.choices[0]);
           });
           choicesListEl.appendChild(btn);
           return;

@@ -21,6 +21,7 @@ export const SIMULATOR_SCRIPT_EVENTS_JS = `      function showCinemaControlsTemp
         state.cinemaVisible = false;
         state.awaitingContinue = false;
         state.awaitingFinaleContinue = false;
+        state.awaitingSingleChoice = false;
         state.needsAudioUnlock = false;
         updateUnlockBanner();
 
@@ -279,6 +280,14 @@ export const SIMULATOR_SCRIPT_EVENTS_JS = `      function showCinemaControlsTemp
         } else if (state.awaitingFinaleContinue && !state.inFinale) {
           e.preventDefault();
           launchObservationFinale();
+        } else if (state.awaitingSingleChoice) {
+          e.preventDefault();
+          const curNode =
+            bundle &&
+            bundle.manifest &&
+            bundle.manifest.dialogueGraph &&
+            bundle.manifest.dialogueGraph.nodes[state.currentNodeId];
+          advanceSinglePathNode(curNode);
         }
       });
 
