@@ -6,6 +6,7 @@
 
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEFAULT_VAULT_DIR, computeSha256, resolveVaultPath } from '../assets/vault.ts';
@@ -14,6 +15,7 @@ import {
   resolveEpisodeAddonRequirements,
   type CatalogRawJson,
 } from './core-addon/catalog-probes.ts';
+import { buildSg2WordmarkSvg } from './core-addon/logo-svg.ts';
 import {
   generateEpisodeMissionAddonConfigCpp,
   generateMainMenuLoadSqf,
@@ -43,7 +45,53 @@ import { packPbo, type PboInputFile } from './pbo-packer.ts';
 import { compileEpisodeToFiles, validateSqfBracketBalance } from './sqf-codegen.ts';
 
 const DEFAULT_ARMA_INSTALL_DIR = '/mnt/data/games/steamapps/common/Arma 3';
-const CORE_ASSET_CACHE_VERSION = 'v1';
+const CORE_ASSET_CACHE_VERSION = 'v2';
+
+function resolveInkscapeBinary(): string {
+  const nixInkscape = '/run/current-system/sw/bin/inkscape';
+  return fs.existsSync(nixInkscape) ? nixInkscape : 'inkscape';
+}
+
+function renderWordmarkPngWithInkscape(
+  svgText: string,
+  pngDestPath: string,
+  width = 1024,
+  height = 256,
+): boolean {
+  if (fs.existsSync(pngDestPath) && fs.statSync(pngDestPath).size > 0) {
+    return true;
+  }
+  const inkscapeBin = resolveInkscapeBinary();
+  const tmpSvg = path.join(
+    os.tmpdir(),
+    `sg2-wordmark-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.svg`,
+  );
+  const tmpPng = `${tmpSvg}.png`;
+  try {
+    fs.writeFileSync(tmpSvg, svgText, 'utf8');
+    const res = spawnSync(
+      inkscapeBin,
+      [
+        '--export-type=png',
+        `--export-width=${width}`,
+        `--export-height=${height}`,
+        '--export-background-opacity=0',
+        `--export-filename=${tmpPng}`,
+        tmpSvg,
+      ],
+      { maxBuffer: 16 * 1024 * 1024 },
+    );
+    if (res.error || res.status !== 0 || !fs.existsSync(tmpPng) || fs.statSync(tmpPng).size === 0) {
+      return false;
+    }
+    fs.mkdirSync(path.dirname(pngDestPath), { recursive: true });
+    fs.copyFileSync(tmpPng, pngDestPath);
+    return true;
+  } finally {
+    if (fs.existsSync(tmpSvg)) fs.rmSync(tmpSvg, { force: true });
+    if (fs.existsSync(tmpPng)) fs.rmSync(tmpPng, { force: true });
+  }
+}
 
 const EPISODE_MAP_SUFFIXES: Readonly<Record<string, string>> = {
   ep00: 'VR',
@@ -275,15 +323,50 @@ export async function buildCoreAddon(
   fs.rmSync(modBuildDir, { recursive: true, force: true });
   fs.mkdirSync(addonsDir, { recursive: true });
 
-  // 1. Resolve shared branding textures (.paa)
-  const logoNormalPaa = readOrBuildCachedPaa(
-    path.join(coreCacheDir, `sg2_menu_logo_ca_${CORE_ASSET_CACHE_VERSION}.paa`),
-    () => encodeRgbaToPaa(renderSg2BannerLogoRgba(512, 128, false), 512, 128, 'dxt5'),
-  );
-  const logoOverPaa = readOrBuildCachedPaa(
-    path.join(coreCacheDir, `sg2_menu_logo_over_ca_${CORE_ASSET_CACHE_VERSION}.paa`),
-    () => encodeRgbaToPaa(renderSg2BannerLogoRgba(512, 128, true), 512, 128, 'dxt5'),
-  );
+  // 1. Resolve shared vector branding textures (.paa)
+  const buildWordmarkPaa = (hover: boolean, cacheTag: string): { paa: Buffer; pngPath: string | null } => {
+    const svgText = buildSg2WordmarkSvg({ hover });
+    const svgHash = computeSha256(Buffer.from(svgText, 'utf8'));
+    const pngPath = path.join(coreCacheDir, `${svgHash}_${cacheTag}_1024x256.png`);
+    const paaCachePath = path.join(coreCacheDir, `${svgHash}_${cacheTag}_1024x256.paa`);
+    if (fs.existsSync(paaCachePath) && validatePaaBuffer(fs.readFileSync(paaCachePath)).valid) {
+      return {
+        paa: fs.readFileSync(paaCachePath),
+        pngPath: fs.existsSync(pngPath) ? pngPath : null,
+      };
+    }
+
+    if (renderWordmarkPngWithInkscape(svgText, pngPath, 1024, 256)) {
+      const rawRgba = runFfmpegStdout(ffmpegBin, [
+        '-v',
+        'error',
+        '-i',
+        pngPath,
+        '-frames:v',
+        '1',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgba',
+        'pipe:1',
+      ]);
+      if (rawRgba && rawRgba.length === 1024 * 256 * 4) {
+        const paa = readOrBuildCachedPaa(paaCachePath, () =>
+          encodeRgbaToPaa(rawRgba, 1024, 256, 'dxt5'),
+        );
+        return { paa, pngPath };
+      }
+    }
+
+    const fallbackPaa = readOrBuildCachedPaa(
+      path.join(coreCacheDir, `${cacheTag}_fallback_${CORE_ASSET_CACHE_VERSION}.paa`),
+      () => encodeRgbaToPaa(renderSg2BannerLogoRgba(512, 128, hover), 512, 128, 'dxt5'),
+    );
+    return { paa: fallbackPaa, pngPath: null };
+  };
+
+  const { paa: logoNormalPaa, pngPath: logoNormalPngPath } = buildWordmarkPaa(false, 'sg2_menu_logo_ca');
+  const { paa: logoOverPaa } = buildWordmarkPaa(true, 'sg2_menu_logo_over_ca');
   const logoSmallPaa = readOrBuildCachedPaa(
     path.join(coreCacheDir, `sg2_logo_small_ca_${CORE_ASSET_CACHE_VERSION}.paa`),
     () => encodeRgbaToPaa(renderSg2SmallIconRgba(64), 64, 64, 'dxt5'),
@@ -293,36 +376,66 @@ export async function buildCoreAddon(
     () => encodeRgbaToPaa(new Uint8Array(16 * 16 * 4), 16, 16, 'dxt5'),
   );
 
-  // 2. Lord Khnum Bust Splash/Loading screen (2048x1024 DXT1, un-stretched 16:9 proportion)
+  // 2. Lord Khnum Bust Splash/Loading screen (2048x1024 DXT1, un-stretched 16:9 proportion + wordmark)
   const khnumPngPath = resolveVaultPath(vaultDir, 'backdrops/intro/intro_s01_khnum_pharaoh_bust_05.png');
   let usedVaultSplash = false;
   let splashKhnumPaa: Buffer;
   if (fs.existsSync(khnumPngPath) && fs.statSync(khnumPngPath).isFile()) {
     const srcSha = computeSha256(fs.readFileSync(khnumPngPath));
-    const splashCache = path.join(coreCacheDir, `${srcSha}_khnum_2048x1024_${CORE_ASSET_CACHE_VERSION}.paa`);
+    const logoOverlaySalt = logoNormalPngPath && fs.existsSync(logoNormalPngPath)
+      ? computeSha256(fs.readFileSync(logoNormalPngPath)).slice(0, 8)
+      : 'nologo';
+    const splashCache = path.join(
+      coreCacheDir,
+      `${srcSha}_${logoOverlaySalt}_khnum_2048x1024_${CORE_ASSET_CACHE_VERSION}.paa`,
+    );
     if (fs.existsSync(splashCache) && validatePaaBuffer(fs.readFileSync(splashCache)).valid) {
       splashKhnumPaa = fs.readFileSync(splashCache);
       usedVaultSplash = true;
     } else {
-      const rawRgba = runFfmpegStdout(ffmpegBin, [
-        '-v',
-        'error',
-        '-f',
-        'lavfi',
-        '-i',
-        'color=c=0x010508:s=2048x1024:d=1',
-        '-i',
-        khnumPngPath,
-        '-filter_complex',
-        '[1:v]scale=756:1008:flags=lanczos[fg];[0:v][fg]overlay=646:8:shortest=1',
-        '-frames:v',
-        '1',
-        '-f',
-        'rawvideo',
-        '-pix_fmt',
-        'rgba',
-        'pipe:1',
-      ]);
+      const ffmpegArgs =
+        logoNormalPngPath && fs.existsSync(logoNormalPngPath)
+          ? [
+              '-v',
+              'error',
+              '-f',
+              'lavfi',
+              '-i',
+              'color=c=0x010508:s=2048x1024:d=1',
+              '-i',
+              khnumPngPath,
+              '-i',
+              logoNormalPngPath,
+              '-filter_complex',
+              '[1:v]scale=756:1008:flags=lanczos[bust];[0:v][bust]overlay=646:8:shortest=1,drawbox=x=0:y=800:w=2048:h=224:color=0x010508@0.58:t=fill[base];[2:v]scale=600:150:flags=lanczos[logo];[base][logo]overlay=724:842:shortest=1',
+              '-frames:v',
+              '1',
+              '-f',
+              'rawvideo',
+              '-pix_fmt',
+              'rgba',
+              'pipe:1',
+            ]
+          : [
+              '-v',
+              'error',
+              '-f',
+              'lavfi',
+              '-i',
+              'color=c=0x010508:s=2048x1024:d=1',
+              '-i',
+              khnumPngPath,
+              '-filter_complex',
+              '[1:v]scale=756:1008:flags=lanczos[fg];[0:v][fg]overlay=646:8:shortest=1',
+              '-frames:v',
+              '1',
+              '-f',
+              'rawvideo',
+              '-pix_fmt',
+              'rgba',
+              'pipe:1',
+            ];
+      const rawRgba = runFfmpegStdout(ffmpegBin, ffmpegArgs);
       if (rawRgba && rawRgba.length === 2048 * 1024 * 4) {
         splashKhnumPaa = readOrBuildCachedPaa(splashCache, () =>
           encodeRgbaToPaa(rawRgba, 2048, 1024, 'dxt1'),
@@ -342,13 +455,56 @@ export async function buildCoreAddon(
     );
   }
 
-  // 3. Stargate slow-pan loop video (0..35s of intro_s01_sterling.mp4, silent Theora 1280x720)
+  // 2b. Title Screen Stargate Fallback Backdrop (2048x1024 DXT1 from Gate Chevron intro art)
+  const gateBgCandidates = [
+    resolveVaultPath(vaultDir, 'backdrops/intro/intro_s01_gate_chevron_04.png'),
+    resolveVaultPath(vaultDir, 'backdrops/intro/intro_s01_gate_glyphs_01.png'),
+  ];
+  let menuStargateBgPaa: Buffer | null = null;
+  for (const bgPng of gateBgCandidates) {
+    if (!fs.existsSync(bgPng) || !fs.statSync(bgPng).isFile()) continue;
+    const bgSha = computeSha256(fs.readFileSync(bgPng));
+    const bgCache = path.join(coreCacheDir, `${bgSha}_menu_bg_2048x1024_${CORE_ASSET_CACHE_VERSION}.paa`);
+    if (fs.existsSync(bgCache) && validatePaaBuffer(fs.readFileSync(bgCache)).valid) {
+      menuStargateBgPaa = fs.readFileSync(bgCache);
+      break;
+    }
+    const rawBg = runFfmpegStdout(ffmpegBin, [
+      '-v',
+      'error',
+      '-i',
+      bgPng,
+      '-vf',
+      'scale=2048:1024:flags=lanczos,drawbox=x=0:y=0:w=2048:h=1024:color=0x010508@0.25:t=fill',
+      '-frames:v',
+      '1',
+      '-f',
+      'rawvideo',
+      '-pix_fmt',
+      'rgba',
+      'pipe:1',
+    ]);
+    if (rawBg && rawBg.length === 2048 * 1024 * 4) {
+      menuStargateBgPaa = readOrBuildCachedPaa(bgCache, () =>
+        encodeRgbaToPaa(rawBg, 2048, 1024, 'dxt1'),
+      );
+      break;
+    }
+  }
+  if (!menuStargateBgPaa) {
+    menuStargateBgPaa = readOrBuildCachedPaa(
+      path.join(coreCacheDir, `offline_menu_bg_256x128_${CORE_ASSET_CACHE_VERSION}.paa`),
+      () => encodeRgbaToPaa(renderOfflineSplashRgba(256, 128), 256, 128, 'dxt1'),
+    );
+  }
+
+  // 3. Stargate slow-pan loop video (0..35s + silent 48kHz stereo Vorbis clock stream)
   const introMp4Path = resolveVaultPath(vaultDir, 'video/intro_s01_sterling.mp4');
   let usedVaultVideo = false;
   let menuVideoBuf: Buffer;
   if (fs.existsSync(introMp4Path) && fs.statSync(introMp4Path).isFile()) {
     const mp4Sha = computeSha256(fs.readFileSync(introMp4Path));
-    const cachedMenuOgv = path.join(videoCacheDir, `${mp4Sha}_menu_stargate_pans_35s.ogv`);
+    const cachedMenuOgv = path.join(videoCacheDir, `${mp4Sha}_menu_stargate_pans_35s_v2.ogv`);
     if (
       runFfmpegToFile(
         ffmpegBin,
@@ -362,13 +518,27 @@ export async function buildCoreAddon(
           '35.0',
           '-i',
           introMp4Path,
-          '-an',
+          '-f',
+          'lavfi',
+          '-t',
+          '35.0',
+          '-i',
+          'anullsrc=channel_layout=stereo:sample_rate=48000',
+          '-map',
+          '0:v:0',
+          '-map',
+          '1:a:0',
+          '-shortest',
           '-vf',
-          'scale=1280:720,fade=t=in:st=0:d=0.8,fade=t=out:st=34.2:d=0.8',
+          'scale=1280:720,fps=30,format=yuv420p,fade=t=in:st=0:d=0.8,fade=t=out:st=34.2:d=0.8',
           '-c:v',
           'libtheora',
           '-q:v',
           '6',
+          '-c:a',
+          'libvorbis',
+          '-q:a',
+          '3',
         ],
         cachedMenuOgv,
       )
@@ -439,6 +609,7 @@ export async function buildCoreAddon(
       { relativePath: 'scenes\\sg2_menuscene.VR\\mission.sqm', content: menuSceneSqm },
       { relativePath: 'scenes\\sg2_menuscene.VR\\initIntro.sqf', content: menuSceneInitSqf },
       { relativePath: 'data\\splash_khnum_co.paa', content: splashKhnumPaa },
+      { relativePath: 'data\\menu_stargate_bg_co.paa', content: menuStargateBgPaa },
       { relativePath: 'data\\sg2_menu_logo_ca.paa', content: logoNormalPaa },
       { relativePath: 'data\\empty_ca.paa', content: emptyCaPaa },
       { relativePath: 'video\\menu_stargate_pans.ogv', content: menuVideoBuf },
@@ -471,7 +642,7 @@ export async function buildCoreAddon(
     );
     assertCleanSqfOrConfig(missionConfigCpp, `sg2_missions_${manifest.episodeId}/config.cpp`);
 
-    // Resolve 512x512 DXT1 Spotlight thumbnail for this Episode
+    // Resolve widescreen 1024x512 DXT1 Spotlight thumbnail for this Episode
     const heroCandidates = [
       resolveVaultPath(vaultDir, 'backdrops/scenes/sgc_gate_hero_sterling.png'),
       khnumPngPath,
@@ -482,7 +653,7 @@ export async function buildCoreAddon(
       const thumbSha = computeSha256(fs.readFileSync(candidatePng));
       const thumbCache = path.join(
         coreCacheDir,
-        `${thumbSha}_spotlight_512_${CORE_ASSET_CACHE_VERSION}.paa`,
+        `${thumbSha}_spotlight_1024x512_${CORE_ASSET_CACHE_VERSION}.paa`,
       );
       if (fs.existsSync(thumbCache) && validatePaaBuffer(fs.readFileSync(thumbCache)).valid) {
         spotlightThumbPaa = fs.readFileSync(thumbCache);
@@ -494,7 +665,7 @@ export async function buildCoreAddon(
         '-i',
         candidatePng,
         '-vf',
-        'scale=512:512:force_original_aspect_ratio=increase,crop=512:512',
+        'scale=1024:512:flags=lanczos',
         '-frames:v',
         '1',
         '-f',
@@ -503,9 +674,9 @@ export async function buildCoreAddon(
         'rgba',
         'pipe:1',
       ]);
-      if (rawThumb && rawThumb.length === 512 * 512 * 4) {
+      if (rawThumb && rawThumb.length === 1024 * 512 * 4) {
         spotlightThumbPaa = readOrBuildCachedPaa(thumbCache, () =>
-          encodeRgbaToPaa(rawThumb, 512, 512, 'dxt1'),
+          encodeRgbaToPaa(rawThumb, 1024, 512, 'dxt1'),
         );
         break;
       }

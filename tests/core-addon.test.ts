@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { buildCoreAddon } from '../src/compiler/build-core-addon.ts';
+import { buildSg2WordmarkSvg } from '../src/compiler/core-addon/logo-svg.ts';
 import {
   encodeRgbaToPaa,
   lzo1xCompress,
@@ -79,6 +80,15 @@ describe('@SG2_Core PAA Encoder, PBO Packer & Main Menu Addon Build', () => {
     assert.throws(() => unpackPbo(tampered), /SHA-1 checksum verification failed/);
   });
 
+  it('renders a valid vector SVG STARGATE SG-2 wordmark with Point-of-Origin sun glyph', () => {
+    const svgNormal = buildSg2WordmarkSvg({ hover: false });
+    const svgHover = buildSg2WordmarkSvg({ hover: true });
+    assert.ok(svgNormal.includes('<svg') && svgNormal.includes('viewBox="0 0 1024 256"'));
+    assert.ok(svgNormal.includes('Earth Point-of-Origin'));
+    assert.ok(!svgNormal.includes('\u2014') && !svgHover.includes('\u2014'));
+    assert.notEqual(svgNormal, svgHover);
+  });
+
   it('builds @SG2_Core offline with Khnum splash, Stargate video loop, SGA cutscene redirects, and Option B modal', async () => {
     const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'sg2-core-test-'));
     try {
@@ -113,16 +123,26 @@ describe('@SG2_Core PAA Encoder, PBO Packer & Main Menu Addon Build', () => {
       const fnLoadSqf =
         mainMenuUnpacked.files.get('scripts\\fn_mainMenuLoad.sqf')?.toString('utf8') ?? '';
 
+      const initIntroSqf =
+        mainMenuUnpacked.files.get('scenes\\sg2_menuscene.VR\\initIntro.sqf')?.toString('utf8') ?? '';
+
       assert.deepEqual(validateSqfBracketBalance(configCpp, 'sg2_main_menu/config.cpp'), []);
       assert.deepEqual(validateSqfBracketBalance(fnLoadSqf, 'sg2_main_menu/fn_mainMenuLoad.sqf'), []);
+      assert.deepEqual(validateSqfBracketBalance(initIntroSqf, 'sg2_main_menu/initIntro.sqf'), []);
       assert.ok(!configCpp.includes('\u2014') && !fnLoadSqf.includes('\u2014'));
+      assert.ok(!configCpp.includes('execVM'), 'RscDisplayMain onLoad must run synchronously, not execVM');
 
       for (const requiredToken of [
+        '"cba_settings"',
         '"sga_main"',
         '"SGA_SCENES"',
+        'Extended_DisplayLoad_EventHandlers',
+        'call compile preprocessFileLineNumbers',
         'splash_khnum_co.paa',
+        'menu_stargate_bg_co.paa',
         'SG2_Theme_Opening',
         'sg2_menuscene.VR',
+        '0.33 * safezoneH',
         'class sga_Altis',
         'class sga_Stratis',
         'class sga_VR',
@@ -138,8 +158,11 @@ describe('@SG2_Core PAA Encoder, PBO Packer & Main Menu Addon Build', () => {
       }
 
       assert.ok(fnLoadSqf.includes('menu_stargate_pans.ogv'));
+      assert.ok(mainMenuUnpacked.files.has('data\\menu_stargate_bg_co.paa'));
       assert.ok(mainMenuUnpacked.files.has('video\\menu_stargate_pans.ogv'));
       assert.ok(mainMenuUnpacked.files.has('music\\theme_sg2_opening.ogg'));
+      assert.ok(initIntroSqf.includes('playMusic "SG2_Theme_Opening"'));
+      assert.ok(initIntroSqf.includes('MusicStop'));
       assert.ok(fnLoadSqf.includes('CfgSG2Episodes'));
       assert.ok(fnLoadSqf.includes('LOCKED - ADD-ON MODPACK REQUIRED'));
       assert.ok(fnLoadSqf.includes('Workshop ID'));
