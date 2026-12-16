@@ -5,7 +5,7 @@
 
 SG2_fnc_initInteriorSettings = {
     if (isNil "SG2_INT_perfClampEnabled") then {SG2_INT_perfClampEnabled = true;};
-    if (isNil "SG2_INT_maxActiveLights") then {SG2_INT_maxActiveLights = 10;};
+    if (isNil "SG2_INT_maxActiveLights") then {SG2_INT_maxActiveLights = 14;};
     if (isNil "SG2_INT_lightScale") then {SG2_INT_lightScale = 1.00;};
 
     if (!isNil "CBA_fnc_addSetting" && {!(missionNamespace getVariable ["sg2_int_settings_registered", false])}) then {
@@ -36,7 +36,7 @@ SG2_fnc_initInteriorSettings = {
             "SLIDER",
             ["Max Active Interior Lights", "Maximum simultaneous local dynamic lights active near the player (engine cap is 16)"],
             "Stargate SG-2",
-            [4, 14, 10, 0],
+            [4, 16, 14, 0],
             1,
             {}
         ] call CBA_fnc_addSetting;
@@ -201,11 +201,12 @@ SG2_fnc_applyInteriorRenderClamp = {
     };
 
     private _lightingEnabled = missionNamespace getVariable ["SG2_SGC_LIGHTING_ENABLED", true];
-    private _wantDayAperture = _lightingEnabled && {(sunOrMoon > 0.25)};
+    // Opt-in only: a zone must declare a calibrated "dayAperture" [min, std, max, lum]; no default look change.
+    private _dayAperture = _zone getOrDefault ["dayAperture", []];
+    private _wantDayAperture = _lightingEnabled && {(count _dayAperture) == 4} && {(sunOrMoon > 0.25)};
     private _apertureLocked = missionNamespace getVariable ["sg2_int_aperture_locked", false];
     if (_wantDayAperture) then {
         if (!_apertureLocked) then {
-            private _dayAperture = _zone getOrDefault ["dayAperture", [1.5, 4.5, 9.0, 0.85]];
             setApertureNew _dayAperture;
             missionNamespace setVariable ["sg2_int_aperture_locked", true];
         };

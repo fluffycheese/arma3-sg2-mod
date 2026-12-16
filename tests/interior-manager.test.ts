@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
@@ -91,7 +92,31 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
     assert.ok(transitSqf.includes('SG2_fnc_restoreExteriorRenderState'));
   });
 
-  it('stamps ep00.VR at hour=22 and disables simulation on static chairs while keeping doors and Stargate simulated', () => {
+  it('LOOK LOCK: pins the user-approved SGC lighting calibration (change only after in-game sign-off)', () => {
+    const ambientSqf = readRuntimeSqf('fn_sgcAmbientCrew.sqf');
+    const managerSqf = readRuntimeSqf('fn_interiorManager.sqf');
+
+    const fixturesBody = ambientSqf.match(/SG2_fnc_getSgcLightingFixtures = \{[\s\S]*?\n\};/)?.[0] ?? '';
+    const digest = crypto.createHash('sha256').update(fixturesBody).digest('hex');
+    assert.equal(
+      digest,
+      'a606af7840818ec58340eb7d9e5d5b9418f7f24c4d4d3624a0cacc2d984cde68',
+      'SGC fixture colors/intensities/attenuation/ranges changed. Requires explicit user in-game sign-off, then update this hash.',
+    );
+
+    // Day/night intensity multiplier and ColorCorrections presets the fixtures were tuned against.
+    assert.ok(managerSqf.includes('(if (_isDay) then {1.8} else {1.0}) * _scale'));
+    assert.ok(managerSqf.includes('[0.72, 1.08, -0.02, [0, 0.01, 0.02, 0.06], [0.90, 0.94, 1.0, 0.94], [0.299, 0.587, 0.114, 0]]'));
+    assert.ok(managerSqf.includes('[1.0, 1.02, 0.0, [0, 0, 0, 0], [0.98, 0.99, 1.02, 0.99], [0.299, 0.587, 0.114, 0]]'));
+
+    // No unsanctioned exposure override: the SGC zone must not declare dayAperture.
+    assert.equal(ambientSqf.includes('dayAperture'), false);
+    // Calibrated ep00 clock (the fixtures were tuned in this daytime context).
+    const sqm = fs.readFileSync(path.join(ROOT_DIR, 'src/episodes/ep00/mission.sqm'), 'utf8');
+    assert.ok(/hour=8;/.test(sqm));
+  });
+
+  it('stamps ep00.VR at calibrated hour=8 and disables simulation on static chairs while keeping doors and Stargate simulated', () => {
     const sqmPath = path.join(ROOT_DIR, 'src/episodes/ep00/mission.sqm');
     const sqmAst = parseSqmDocument(fs.readFileSync(sqmPath, 'utf8'), sqmPath);
 
@@ -99,7 +124,7 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
     assert.ok(missionBlock);
     const intelBlock = getClass(missionBlock, 'Intel');
     assert.ok(intelBlock);
-    assert.equal(getProp(intelBlock, 'hour'), 22);
+    assert.equal(getProp(intelBlock, 'hour'), 8);
 
     const simulatedByType = new Map<string, number>();
     function walk(container: ReturnType<typeof getClass>) {

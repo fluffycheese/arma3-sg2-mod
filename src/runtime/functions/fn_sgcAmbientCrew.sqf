@@ -593,7 +593,6 @@ SG2_fnc_buildSgcInteriorZoneSpec = {
         ["objectViewDistance", 100],
         ["shadowDistance", 28],
         ["terrainGrid", 50],
-        ["dayAperture", [1.5, 4.5, 9.0, 0.85]],
         ["exteriorWakeRadius", 120],
         ["fixtures", [] call SG2_fnc_getSgcLightingFixtures]
     ]
