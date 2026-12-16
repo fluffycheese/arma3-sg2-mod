@@ -35,6 +35,7 @@ import {
   compileEpisodeToFiles,
   validateSqfBracketBalance,
 } from './sqf-codegen.ts';
+import { buildCoreAddon } from './build-core-addon.ts';
 
 export const EPISODE_BUILD_TARGETS: Record<string, { mapSuffix: string }> = {
   ep00: { mapSuffix: 'VR' },
@@ -310,6 +311,48 @@ function buildScenePlateJpeg1024x576(
   return out;
 }
 
+function buildKhnumSplashScenePlate1024x576(
+  ffmpegBin: string,
+  khnumPngPath: string,
+  cachePath: string,
+): Buffer | null {
+  if (fs.existsSync(cachePath) && fs.statSync(cachePath).isFile()) {
+    const cached = fs.readFileSync(cachePath);
+    if (validateBaselineJpegDimensions(cached, 1024, 576, cachePath).length === 0) {
+      return cached;
+    }
+  }
+
+  const out = runFfmpegToBuffer(ffmpegBin, [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=0x010508:s=1024x576:d=1',
+    '-i',
+    khnumPngPath,
+    '-filter_complex',
+    '[1:v]scale=-1:552:flags=lanczos[fg];[0:v][fg]overlay=(W-w)/2:(H-h)/2:shortest=1',
+    '-frames:v',
+    '1',
+    '-q:v',
+    '3',
+    '-pix_fmt',
+    'yuvj420p',
+    '-f',
+    'image2pipe',
+    '-vcodec',
+    'mjpeg',
+    'pipe:1',
+  ]);
+  if (!out) return null;
+
+  fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+  fs.writeFileSync(cachePath, out);
+  return out;
+}
+
 function transcodeColdOpenVideoOgv(
   ffmpegBin: string,
   mp4Path: string,
@@ -387,208 +430,248 @@ export async function buildEpisode(
   const target = EPISODE_BUILD_TARGETS[manifest.episodeId] ?? { mapSuffix: 'VR' };
   const missionDirName = `${manifest.episodeId}.${target.mapSuffix}`;
   const missionBuildDir = path.join(rootDir, 'build', 'missions', missionDirName);
+  const stagingDir = `${missionBuildDir}.tmp-${process.pid}-${Date.now()}`;
 
-  cleanDirContents(missionBuildDir);
+  cleanDirContents(stagingDir);
 
-  // Sync TTS assets BEFORE compiling SQF so probeOggDurationSec sees real Ogg Vorbis durations.
-  const ttsResult = await syncEpisodeTtsAssets(manifest, missionBuildDir, {
-    textOnly: options.textOnly ?? true,
-    cacheDir: ttsCacheDir,
-    vaultDir,
-    rootDir,
-  });
-
-  const generatedMap = compileEpisodeToFiles(manifest, { cacheDir: ttsCacheDir });
+  let ttsResult: Awaited<ReturnType<typeof syncEpisodeTtsAssets>>;
   const generatedFiles: string[] = [];
-
-  for (const [relPath, content] of Object.entries(generatedMap)) {
-    const bracketErrors = validateSqfBracketBalance(content, relPath);
-    if (bracketErrors.length > 0) {
-      throw new Error(
-        `Compiled output failed syntax validation:\n${bracketErrors.map((e) => `  - ${e}`).join('\n')}`,
-      );
-    }
-    const absOut = path.join(missionBuildDir, relPath);
-    fs.mkdirSync(path.dirname(absOut), { recursive: true });
-    fs.writeFileSync(absOut, content, 'utf8');
-    generatedFiles.push(relPath);
-  }
-
-  const runtimeUiDir = path.join(rootDir, 'src', 'runtime', 'ui');
-  const runtimeFunctionsDir = path.join(rootDir, 'src', 'runtime', 'functions');
-
-  const copiedUi = copyMatchingFiles(runtimeUiDir, path.join(missionBuildDir, 'ui'), '.hpp').map(
-    (name) => `ui/${name}`,
-  );
-  const copiedFunctions = copyMatchingFiles(
-    runtimeFunctionsDir,
-    path.join(missionBuildDir, 'functions'),
-    '.sqf',
-  ).map((name) => `functions/${name}`);
-
-  for (const relRuntimeFile of [...copiedUi, ...copiedFunctions]) {
-    const absRuntimeFile = path.join(missionBuildDir, relRuntimeFile);
-    const content = fs.readFileSync(absRuntimeFile, 'utf8');
-    const bracketErrors = validateSqfBracketBalance(content, relRuntimeFile);
-    if (bracketErrors.length > 0) {
-      throw new Error(
-        `Runtime file failed syntax validation:\n${bracketErrors.map((e) => `  - ${e}`).join('\n')}`,
-      );
-    }
-  }
-
-  // 3-tier portrait resolution + PNG-to-JPEG conversion over #0e171f
-  const portraitsOutDir = path.join(missionBuildDir, 'portraits');
-  fs.mkdirSync(portraitsOutDir, { recursive: true });
-
-  const requiredPortraits = collectRequiredPortraitIds(manifest);
+  let copiedUi: string[] = [];
+  let copiedFunctions: string[] = [];
   const copiedPortraits: string[] = [];
-  const resolvedPortraitAssets = new Map<string, { filePath: string; buf: Buffer; sha256: string }>();
   let portraitsFromVault = 0;
   let portraitsStubbed = 0;
-
-  for (const portraitId of requiredPortraits) {
-    const relPortrait = `portraits/${portraitId}.jpg`;
-    const destPortrait = path.join(missionBuildDir, relPortrait);
-    const vaultAsset = resolveVerifiedVaultAsset(vaultDir, manifest, portraitId, 'portrait');
-
-    if (vaultAsset) {
-      resolvedPortraitAssets.set(portraitId, vaultAsset);
-      if (validateBaselineJpeg512(vaultAsset.buf, relPortrait).length === 0) {
-        fs.writeFileSync(destPortrait, vaultAsset.buf);
-        portraitsFromVault += 1;
-      } else {
-        const cachePath = path.join(portraitCacheDir, `${vaultAsset.sha256}_512.jpg`);
-        const converted = convertPortraitPngOverDarkBg(ffmpegBin, vaultAsset.filePath, cachePath);
-        if (converted) {
-          fs.writeFileSync(destPortrait, converted);
-          portraitsFromVault += 1;
-        } else {
-          fs.writeFileSync(destPortrait, createPortraitStubJpeg512(portraitId));
-          portraitsStubbed += 1;
-        }
-      }
-    } else {
-      fs.writeFileSync(destPortrait, createPortraitStubJpeg512(portraitId));
-      portraitsStubbed += 1;
-    }
-
-    const jpegErrors = validateBaselineJpeg512(fs.readFileSync(destPortrait), relPortrait);
-    if (jpegErrors.length > 0) {
-      throw new Error(
-        `Portrait asset failed baseline JPEG validation:\n${jpegErrors.map((e) => `  - ${e}`).join('\n')}`,
-      );
-    }
-    copiedPortraits.push(relPortrait);
-  }
-
-  // Pre-composite unique 1:1 (portraitId, backdropId, backdropFlip) tiles & 16:9 scene plates
-  const { composites, sceneBackdropIds } = collectEpisodeTileSpecs(manifest);
   const compositesCopied: string[] = [];
   const scenePlatesCopied: string[] = [];
-  const resolvedBackdropAssets = new Map<string, { filePath: string; buf: Buffer; sha256: string } | null>();
-
-  const getBackdropAsset = (backdropId: string) => {
-    if (!resolvedBackdropAssets.has(backdropId)) {
-      resolvedBackdropAssets.set(
-        backdropId,
-        resolveVerifiedVaultAsset(vaultDir, manifest, backdropId, 'backdrop'),
-      );
-    }
-    return resolvedBackdropAssets.get(backdropId) ?? null;
-  };
-
-  for (const spec of composites) {
-    const relTile = `portraits/${spec.compId}.jpg`;
-    const destTile = path.join(missionBuildDir, relTile);
-    const portraitAsset =
-      resolvedPortraitAssets.get(spec.portraitId) ??
-      resolveVerifiedVaultAsset(vaultDir, manifest, spec.portraitId, 'portrait');
-    const backdropAsset = getBackdropAsset(spec.backdropId);
-
-    let tileBuf: Buffer | null = null;
-    if (portraitAsset && backdropAsset) {
-      const compCacheKey = computeSha256(
-        Buffer.from(
-          `${portraitAsset.sha256}|${backdropAsset.sha256}|${spec.backdropFlip}`,
-          'utf8',
-        ),
-      );
-      const cachePath = path.join(portraitCacheDir, `${compCacheKey}_comp_512.jpg`);
-      tileBuf = buildCompositeTileJpeg512(
-        ffmpegBin,
-        backdropAsset.filePath,
-        portraitAsset.filePath,
-        spec.backdropFlip,
-        cachePath,
-      );
-    }
-    if (!tileBuf) {
-      tileBuf = createPortraitStubJpeg512(spec.compId);
-    }
-
-    fs.writeFileSync(destTile, tileBuf);
-    const jpegErrors = validateBaselineJpeg512(tileBuf, relTile);
-    if (jpegErrors.length > 0) {
-      throw new Error(
-        `Composite tile failed baseline JPEG validation:\n${jpegErrors.map((e) => `  - ${e}`).join('\n')}`,
-      );
-    }
-    compositesCopied.push(relTile);
-  }
-
-  for (const backdropId of sceneBackdropIds) {
-    const relScene = `portraits/scene_${backdropId}.jpg`;
-    const destScene = path.join(missionBuildDir, relScene);
-    const backdropAsset = getBackdropAsset(backdropId);
-
-    let sceneBuf: Buffer | null = null;
-    if (backdropAsset) {
-      const cachePath = path.join(portraitCacheDir, `${backdropAsset.sha256}_scene_1024x576.jpg`);
-      sceneBuf = buildScenePlateJpeg1024x576(ffmpegBin, backdropAsset.filePath, cachePath);
-    }
-    if (!sceneBuf) {
-      sceneBuf = createSceneStubJpeg1024x576(backdropId);
-    }
-
-    fs.writeFileSync(destScene, sceneBuf);
-    const sceneErrors = validateBaselineJpegDimensions(sceneBuf, 1024, 576, relScene);
-    if (sceneErrors.length > 0) {
-      throw new Error(
-        `Scene plate failed baseline 1024x576 JPEG validation:\n${sceneErrors.map((e) => `  - ${e}`).join('\n')}`,
-      );
-    }
-    scenePlatesCopied.push(relScene);
-  }
-
-  // Transcode prologue_cold_open .mp4 -> .ogv when present in vault and ffmpeg is available
   const videoFilesCopied: string[] = [];
-  if (manifest.commitTrigger === 'prologue_cold_open') {
-    const videoAsset = resolveVerifiedVaultAsset(
+  let missionSqmCopied = false;
+
+  try {
+    // Sync TTS assets BEFORE compiling SQF so probeOggDurationSec sees real Ogg Vorbis durations.
+    ttsResult = await syncEpisodeTtsAssets(manifest, stagingDir, {
+      textOnly: options.textOnly ?? true,
+      cacheDir: ttsCacheDir,
       vaultDir,
-      manifest,
-      'intro_s01_sterling',
-      'video_clip',
+      rootDir,
+    });
+
+    const generatedMap = compileEpisodeToFiles(manifest, { cacheDir: ttsCacheDir });
+
+    for (const [relPath, content] of Object.entries(generatedMap)) {
+      const bracketErrors = validateSqfBracketBalance(content, relPath);
+      if (bracketErrors.length > 0) {
+        throw new Error(
+          `Compiled output failed syntax validation:\n${bracketErrors.map((e) => `  - ${e}`).join('\n')}`,
+        );
+      }
+      const absOut = path.join(stagingDir, relPath);
+      fs.mkdirSync(path.dirname(absOut), { recursive: true });
+      fs.writeFileSync(absOut, content, 'utf8');
+      generatedFiles.push(relPath);
+    }
+
+    const runtimeUiDir = path.join(rootDir, 'src', 'runtime', 'ui');
+    const runtimeFunctionsDir = path.join(rootDir, 'src', 'runtime', 'functions');
+
+    copiedUi = copyMatchingFiles(runtimeUiDir, path.join(stagingDir, 'ui'), '.hpp').map(
+      (name) => `ui/${name}`,
     );
-    const rawMp4Path = videoAsset?.filePath ?? resolveVaultPath(vaultDir, 'video/intro_s01_sterling.mp4');
-    if (fs.existsSync(rawMp4Path) && fs.statSync(rawMp4Path).isFile()) {
-      const mp4Sha = videoAsset?.sha256 ?? computeSha256(fs.readFileSync(rawMp4Path));
-      const cachedOgvPath = path.join(videoCacheDir, `${mp4Sha}.ogv`);
-      if (transcodeColdOpenVideoOgv(ffmpegBin, rawMp4Path, cachedOgvPath)) {
-        const destVideoRel = 'video/intro_s01_sterling.ogv';
-        const destVideoAbs = path.join(missionBuildDir, destVideoRel);
-        fs.mkdirSync(path.dirname(destVideoAbs), { recursive: true });
-        fs.copyFileSync(cachedOgvPath, destVideoAbs);
-        videoFilesCopied.push(destVideoRel);
+    copiedFunctions = copyMatchingFiles(
+      runtimeFunctionsDir,
+      path.join(stagingDir, 'functions'),
+      '.sqf',
+    ).map((name) => `functions/${name}`);
+
+    for (const relRuntimeFile of [...copiedUi, ...copiedFunctions]) {
+      const absRuntimeFile = path.join(stagingDir, relRuntimeFile);
+      const content = fs.readFileSync(absRuntimeFile, 'utf8');
+      const bracketErrors = validateSqfBracketBalance(content, relRuntimeFile);
+      if (bracketErrors.length > 0) {
+        throw new Error(
+          `Runtime file failed syntax validation:\n${bracketErrors.map((e) => `  - ${e}`).join('\n')}`,
+        );
       }
     }
-  }
 
-  const sqmSrcPath = path.join(rootDir, 'src', 'episodes', manifest.episodeId, 'mission.sqm');
-  let missionSqmCopied = false;
-  if (fs.existsSync(sqmSrcPath)) {
-    fs.copyFileSync(sqmSrcPath, path.join(missionBuildDir, 'mission.sqm'));
-    missionSqmCopied = true;
+    // 3-tier portrait resolution + PNG-to-JPEG conversion over #0e171f
+    const portraitsOutDir = path.join(stagingDir, 'portraits');
+    fs.mkdirSync(portraitsOutDir, { recursive: true });
+
+    const requiredPortraits = collectRequiredPortraitIds(manifest);
+    const resolvedPortraitAssets = new Map<string, { filePath: string; buf: Buffer; sha256: string }>();
+
+    for (const portraitId of requiredPortraits) {
+      const relPortrait = `portraits/${portraitId}.jpg`;
+      const destPortrait = path.join(stagingDir, relPortrait);
+      const vaultAsset = resolveVerifiedVaultAsset(vaultDir, manifest, portraitId, 'portrait');
+
+      if (vaultAsset) {
+        resolvedPortraitAssets.set(portraitId, vaultAsset);
+        if (validateBaselineJpeg512(vaultAsset.buf, relPortrait).length === 0) {
+          fs.writeFileSync(destPortrait, vaultAsset.buf);
+          portraitsFromVault += 1;
+        } else {
+          const cachePath = path.join(portraitCacheDir, `${vaultAsset.sha256}_512.jpg`);
+          const converted = convertPortraitPngOverDarkBg(ffmpegBin, vaultAsset.filePath, cachePath);
+          if (converted) {
+            fs.writeFileSync(destPortrait, converted);
+            portraitsFromVault += 1;
+          } else {
+            fs.writeFileSync(destPortrait, createPortraitStubJpeg512(portraitId));
+            portraitsStubbed += 1;
+          }
+        }
+      } else {
+        fs.writeFileSync(destPortrait, createPortraitStubJpeg512(portraitId));
+        portraitsStubbed += 1;
+      }
+
+      const jpegErrors = validateBaselineJpeg512(fs.readFileSync(destPortrait), relPortrait);
+      if (jpegErrors.length > 0) {
+        throw new Error(
+          `Portrait asset failed baseline JPEG validation:\n${jpegErrors.map((e) => `  - ${e}`).join('\n')}`,
+        );
+      }
+      copiedPortraits.push(relPortrait);
+    }
+
+    // Pre-composite unique 1:1 (portraitId, backdropId, backdropFlip) tiles & 16:9 scene plates
+    const { composites, sceneBackdropIds } = collectEpisodeTileSpecs(manifest);
+    const resolvedBackdropAssets = new Map<string, { filePath: string; buf: Buffer; sha256: string } | null>();
+
+    const getBackdropAsset = (backdropId: string) => {
+      if (!resolvedBackdropAssets.has(backdropId)) {
+        resolvedBackdropAssets.set(
+          backdropId,
+          resolveVerifiedVaultAsset(vaultDir, manifest, backdropId, 'backdrop'),
+        );
+      }
+      return resolvedBackdropAssets.get(backdropId) ?? null;
+    };
+
+    for (const spec of composites) {
+      const relTile = `portraits/${spec.compId}.jpg`;
+      const destTile = path.join(stagingDir, relTile);
+      const portraitAsset =
+        resolvedPortraitAssets.get(spec.portraitId) ??
+        resolveVerifiedVaultAsset(vaultDir, manifest, spec.portraitId, 'portrait');
+      const backdropAsset = getBackdropAsset(spec.backdropId);
+
+      let tileBuf: Buffer | null = null;
+      if (portraitAsset && backdropAsset) {
+        const compCacheKey = computeSha256(
+          Buffer.from(
+            `${portraitAsset.sha256}|${backdropAsset.sha256}|${spec.backdropFlip}`,
+            'utf8',
+          ),
+        );
+        const cachePath = path.join(portraitCacheDir, `${compCacheKey}_comp_512.jpg`);
+        tileBuf = buildCompositeTileJpeg512(
+          ffmpegBin,
+          backdropAsset.filePath,
+          portraitAsset.filePath,
+          spec.backdropFlip,
+          cachePath,
+        );
+      }
+      if (!tileBuf) {
+        tileBuf = createPortraitStubJpeg512(spec.compId);
+      }
+
+      fs.writeFileSync(destTile, tileBuf);
+      const jpegErrors = validateBaselineJpeg512(tileBuf, relTile);
+      if (jpegErrors.length > 0) {
+        throw new Error(
+          `Composite tile failed baseline JPEG validation:\n${jpegErrors.map((e) => `  - ${e}`).join('\n')}`,
+        );
+      }
+      compositesCopied.push(relTile);
+    }
+
+    for (const backdropId of sceneBackdropIds) {
+      const relScene = `portraits/scene_${backdropId}.jpg`;
+      const destScene = path.join(stagingDir, relScene);
+      const backdropAsset = getBackdropAsset(backdropId);
+
+      let sceneBuf: Buffer | null = null;
+      if (backdropAsset) {
+        const cachePath = path.join(portraitCacheDir, `${backdropAsset.sha256}_scene_1024x576.jpg`);
+        sceneBuf = buildScenePlateJpeg1024x576(ffmpegBin, backdropAsset.filePath, cachePath);
+      }
+      if (!sceneBuf) {
+        sceneBuf = createSceneStubJpeg1024x576(backdropId);
+      }
+
+      fs.writeFileSync(destScene, sceneBuf);
+      const sceneErrors = validateBaselineJpegDimensions(sceneBuf, 1024, 576, relScene);
+      if (sceneErrors.length > 0) {
+        throw new Error(
+          `Scene plate failed baseline 1024x576 JPEG validation:\n${sceneErrors.map((e) => `  - ${e}`).join('\n')}`,
+        );
+      }
+      scenePlatesCopied.push(relScene);
+    }
+
+    // Mission loadScreen & overviewPicture (Lord Khnum bust over #010508 16:9 canvas)
+    {
+      const relSplash = 'portraits/scene_splash_khnum.jpg';
+      const destSplash = path.join(stagingDir, relSplash);
+      const khnumPngPath = resolveVaultPath(
+        vaultDir,
+        'backdrops/intro/intro_s01_khnum_pharaoh_bust_05.png',
+      );
+      let splashBuf: Buffer | null = null;
+      if (fs.existsSync(khnumPngPath) && fs.statSync(khnumPngPath).isFile()) {
+        const khnumSha = computeSha256(fs.readFileSync(khnumPngPath));
+        const splashCache = path.join(portraitCacheDir, `${khnumSha}_splash_khnum_1024x576.jpg`);
+        splashBuf = buildKhnumSplashScenePlate1024x576(ffmpegBin, khnumPngPath, splashCache);
+      }
+      if (!splashBuf) {
+        splashBuf = createSceneStubJpeg1024x576('splash_khnum');
+      }
+      fs.writeFileSync(destSplash, splashBuf);
+      const splashErrors = validateBaselineJpegDimensions(splashBuf, 1024, 576, relSplash);
+      if (splashErrors.length > 0) {
+        throw new Error(
+          `Khnum loadScreen JPEG failed baseline 1024x576 validation:\n${splashErrors.map((e) => `  - ${e}`).join('\n')}`,
+        );
+      }
+      scenePlatesCopied.push(relSplash);
+    }
+
+    // Transcode prologue_cold_open .mp4 -> .ogv when present in vault and ffmpeg is available
+    if (manifest.commitTrigger === 'prologue_cold_open') {
+      const videoAsset = resolveVerifiedVaultAsset(
+        vaultDir,
+        manifest,
+        'intro_s01_sterling',
+        'video_clip',
+      );
+      const rawMp4Path = videoAsset?.filePath ?? resolveVaultPath(vaultDir, 'video/intro_s01_sterling.mp4');
+      if (fs.existsSync(rawMp4Path) && fs.statSync(rawMp4Path).isFile()) {
+        const mp4Sha = videoAsset?.sha256 ?? computeSha256(fs.readFileSync(rawMp4Path));
+        const cachedOgvPath = path.join(videoCacheDir, `${mp4Sha}.ogv`);
+        if (transcodeColdOpenVideoOgv(ffmpegBin, rawMp4Path, cachedOgvPath)) {
+          const destVideoRel = 'video/intro_s01_sterling.ogv';
+          const destVideoAbs = path.join(stagingDir, destVideoRel);
+          fs.mkdirSync(path.dirname(destVideoAbs), { recursive: true });
+          fs.copyFileSync(cachedOgvPath, destVideoAbs);
+          videoFilesCopied.push(destVideoRel);
+        }
+      }
+    }
+
+    const sqmSrcPath = path.join(rootDir, 'src', 'episodes', manifest.episodeId, 'mission.sqm');
+    if (fs.existsSync(sqmSrcPath)) {
+      fs.copyFileSync(sqmSrcPath, path.join(stagingDir, 'mission.sqm'));
+      missionSqmCopied = true;
+    }
+
+    fs.rmSync(missionBuildDir, { recursive: true, force: true });
+    fs.mkdirSync(path.dirname(missionBuildDir), { recursive: true });
+    fs.renameSync(stagingDir, missionBuildDir);
+  } finally {
+    fs.rmSync(stagingDir, { recursive: true, force: true });
   }
 
   let syncedToArmaDocs = false;
@@ -643,6 +726,15 @@ if (isMainEntry) {
         `${summary.compositesCopied.length} composites, ${summary.scenePlatesCopied.length} scenes, ` +
         `${summary.videoFilesCopied.length} video, ${summary.lineCount} TTS assets, mission.sqm=${summary.missionSqmCopied}, ` +
         `docsSync=${summary.syncedToArmaDocs})`,
+    );
+    const coreSummary = await buildCoreAddon({
+      rootDir: process.cwd(),
+      episodeIds: [epArg],
+      syncArmaMod: true,
+    });
+    console.log(
+      `[build:core] Built ${path.relative(process.cwd(), coreSummary.modBuildDir)} ` +
+        `(${coreSummary.pbosBuilt.join(', ')}; armaSync=${coreSummary.syncedToArmaMod})`,
     );
   })().catch((err) => {
     const message = err instanceof Error ? err.message : String(err);
