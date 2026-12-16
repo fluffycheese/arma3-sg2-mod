@@ -599,7 +599,91 @@ export function validateSqfBracketBalance(
     );
   }
 
+  if (/\.sqf$/i.test(fileLabel)) {
+    const masked = maskSqfCommentsAndStrings(sourceText);
+    const exitWithRe = /\bexitWith\b/g;
+    let ewMatch: RegExpExecArray | null;
+    while ((ewMatch = exitWithRe.exec(masked)) !== null) {
+      let prevIdx = ewMatch.index - 1;
+      while (prevIdx >= 0 && /\s/.test(masked[prevIdx])) {
+        prevIdx -= 1;
+      }
+      if (prevIdx < 0 || masked[prevIdx] !== ')') {
+        const matchLine = masked.slice(0, ewMatch.index).split('\n').length;
+        errors.push(
+          `${fileLabel}:${matchLine}: bare "exitWith" statement is invalid SQF; use "if (cond) exitWith { ... }"`,
+        );
+      }
+    }
+  }
+
   return errors;
+}
+
+function maskSqfCommentsAndStrings(text: string): string {
+  let out = '';
+  let inLineComment = false;
+  let inBlockComment = false;
+  let activeQuote: '"' | "'" | null = null;
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    const next = i + 1 < text.length ? text[i + 1] : '';
+
+    if (ch === '\n') {
+      inLineComment = false;
+      out += '\n';
+      continue;
+    }
+    if (inLineComment) {
+      out += ' ';
+      continue;
+    }
+    if (inBlockComment) {
+      if (ch === '*' && next === '/') {
+        inBlockComment = false;
+        out += '  ';
+        i += 1;
+      } else {
+        out += ' ';
+      }
+      continue;
+    }
+    if (activeQuote !== null) {
+      if (ch === activeQuote) {
+        if (next === activeQuote) {
+          out += '  ';
+          i += 1;
+        } else {
+          activeQuote = null;
+          out += ch;
+        }
+      } else {
+        out += ' ';
+      }
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      inLineComment = true;
+      out += '  ';
+      i += 1;
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      inBlockComment = true;
+      out += '  ';
+      i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      activeQuote = ch;
+      out += ch;
+      continue;
+    }
+    out += ch;
+  }
+
+  return out;
 }
 
 function stripSqfComments(text: string): string {

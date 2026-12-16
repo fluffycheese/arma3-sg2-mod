@@ -273,7 +273,7 @@ SG2_fnc_playLineAudio = {
     uiNamespace setVariable ["sg2_auto_advance_mode", ""];
     if (_lineId == "") exitWith {false};
 
-    private _handle = playSoundUI _lineId;
+    private _handle = playSoundUI [_lineId];
     if (!isNil "_handle" && {_handle isEqualType 0}) then {
         missionNamespace setVariable ["sg2_active_sound_handle", _handle];
     };
@@ -456,7 +456,7 @@ SG2_fnc_renderDialogueLine = {
     };
 
     private _isLastLine = (_lineIndex >= (_lineCount - 1));
-    if (!_isLastLine) then {
+    if (!_isLastLine) exitWith {
         uiNamespace setVariable ["sg2_awaiting_line_continue", true];
         private _skipLabel = if (!_suppressAudio && {_durationSec > 0}) then {"[Space] Skip"} else {"[Space] Continue"};
         private _continueBtn = _display displayCtrl 5210;
@@ -480,7 +480,7 @@ SG2_fnc_renderDialogueLine = {
             uiNamespace setVariable ["sg2_auto_advance_mode", ""];
             uiNamespace setVariable ["sg2_auto_advance_at", -1];
         };
-        exitWith {true};
+        true
     };
 
     uiNamespace setVariable ["sg2_auto_advance_at", -1];

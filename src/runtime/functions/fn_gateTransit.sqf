@@ -58,8 +58,14 @@ SG2_fnc_finishObservationFinalePostDialog = {
         [_commitTrigger] call SG2_fnc_commitSeasonDossier;
     };
 
-    if (hasInterface && {fileExists "video\intro_s01_sterling.ogv"} && {!isNil "BIS_fnc_playVideo"}) then {
-        private _videoScript = ["video\intro_s01_sterling.ogv"] call BIS_fnc_playVideo;
+    private _relVideo = "video\intro_s01_sterling.ogv";
+    private _resolvedVideo = if (!isNil {getMissionPath _relVideo} && {fileExists (getMissionPath _relVideo)}) then {
+        getMissionPath _relVideo
+    } else {
+        _relVideo
+    };
+    if (hasInterface && {fileExists _resolvedVideo || {fileExists _relVideo}} && {!isNil "BIS_fnc_playVideo"}) then {
+        private _videoScript = [_resolvedVideo] spawn BIS_fnc_playVideo;
         if (!isNil "_videoScript" && {_videoScript isEqualType scriptNull}) then {
             waitUntil {
                 sleep 0.2;

@@ -145,7 +145,7 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
       'utf8',
     );
     for (const token of [
-      'playSoundUI',
+      'playSoundUI [_lineId]',
       'stopSound',
       'SG2_fnc_renderDialogueLine',
       'SG2_fnc_advanceDialogueLine',
@@ -174,6 +174,7 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
     ]) {
       assert.ok(dialogueSqf.includes(token), `fn_portraitDialogue.sqf missing ${token}`);
     }
+    assert.equal(dialogueSqf.includes('playSoundUI _lineId'), false);
     assert.equal(dialogueSqf.includes('[Continue] Observation Window Cold Open'), false);
     assert.equal(dialogueSqf.includes('sleep (_dur'), false);
 
