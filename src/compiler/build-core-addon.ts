@@ -24,6 +24,7 @@ import {
   generateMinimalMenuSceneSqm,
   generateModCpp,
   generateSg2MainMenuConfigCpp,
+  type UpcomingEpisodePreview,
 } from './core-addon/main-menu-templates.ts';
 import { loadEpisodeManifest, type EpisodeManifest } from './manifest-loader.ts';
 import {
@@ -45,7 +46,30 @@ import { packPbo, type PboInputFile } from './pbo-packer.ts';
 import { compileEpisodeToFiles, validateSqfBracketBalance } from './sqf-codegen.ts';
 
 const DEFAULT_ARMA_INSTALL_DIR = '/mnt/data/games/steamapps/common/Arma 3';
-const CORE_ASSET_CACHE_VERSION = 'v2';
+const CORE_ASSET_CACHE_VERSION = 'v3';
+
+const EPISODE_SPOTLIGHT_BACKDROPS: Readonly<Record<string, string>> = {
+  ep00: 'backdrops/scenes/sgc_gate_hero_sterling.png',
+  ep01: 'backdrops/scenes/ep01_abydos_pyramid.png',
+};
+
+const DEFAULT_UPCOMING_PREVIEWS: ReadonlyArray<{
+  episodeId: string;
+  order: number;
+  headerLabel: string;
+  title: string;
+  subtitle: string;
+  vaultRelPath: string;
+}> = [
+  {
+    episodeId: 'ep01',
+    order: 1,
+    headerLabel: 'EPISODE 1',
+    title: 'The Cartouche Quarry',
+    subtitle: 'Abydos',
+    vaultRelPath: 'backdrops/scenes/ep01_abydos_pyramid.png',
+  },
+];
 
 function resolveInkscapeBinary(): string {
   const nixInkscape = '/run/current-system/sw/bin/inkscape';
@@ -590,8 +614,72 @@ export async function buildCoreAddon(
     menuMusicBuf = createMinimalOggStub('theme_sg2_opening');
   }
 
-  // 5. Pack sg2_main_menu.pbo
-  const mainMenuConfigCpp = generateSg2MainMenuConfigCpp();
+  // 5. Prepare Upcoming Preview Cards & Pack sg2_main_menu.pbo
+  const episodeIds = options.episodeIds ?? ['ep00'];
+  const buildSpotlightPaa = (
+    candidates: string[],
+    vfFilter: string,
+    cacheSuffix: string,
+  ): Buffer => {
+    for (const candidatePng of candidates) {
+      if (!fs.existsSync(candidatePng) || !fs.statSync(candidatePng).isFile()) continue;
+      const thumbSha = computeSha256(fs.readFileSync(candidatePng));
+      const thumbCache = path.join(
+        coreCacheDir,
+        `${thumbSha}_${cacheSuffix}_${CORE_ASSET_CACHE_VERSION}.paa`,
+      );
+      if (fs.existsSync(thumbCache) && validatePaaBuffer(fs.readFileSync(thumbCache)).valid) {
+        return fs.readFileSync(thumbCache);
+      }
+      const rawThumb = runFfmpegStdout(ffmpegBin, [
+        '-v',
+        'error',
+        '-i',
+        candidatePng,
+        '-vf',
+        vfFilter,
+        '-frames:v',
+        '1',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgba',
+        'pipe:1',
+      ]);
+      if (rawThumb && rawThumb.length === 1024 * 512 * 4) {
+        return readOrBuildCachedPaa(thumbCache, () =>
+          encodeRgbaToPaa(rawThumb, 1024, 512, 'dxt1'),
+        );
+      }
+    }
+    return readOrBuildCachedPaa(
+      path.join(coreCacheDir, `offline_${cacheSuffix}_256x128_${CORE_ASSET_CACHE_VERSION}.paa`),
+      () => encodeRgbaToPaa(renderOfflineSplashRgba(256, 128), 256, 128, 'dxt1'),
+    );
+  };
+
+  const upcomingPreviews: UpcomingEpisodePreview[] = [];
+  const previewPboFiles: PboInputFile[] = [];
+  for (const preview of DEFAULT_UPCOMING_PREVIEWS) {
+    if (episodeIds.includes(preview.episodeId)) continue;
+    const relTex = `data\\spotlight_${preview.episodeId}_preview_co.paa`;
+    const previewPaa = buildSpotlightPaa(
+      [resolveVaultPath(vaultDir, preview.vaultRelPath), khnumPngPath],
+      'scale=1024:512:flags=lanczos,hue=s=0.14,eq=brightness=-0.06:contrast=0.92',
+      `spotlight_${preview.episodeId}_preview_1024x512`,
+    );
+    previewPboFiles.push({ relativePath: relTex, content: previewPaa });
+    upcomingPreviews.push({
+      episodeId: preview.episodeId,
+      order: preview.order,
+      headerLabel: preview.headerLabel,
+      title: preview.title,
+      subtitle: preview.subtitle,
+      picture: `\\sg2_main_menu\\${relTex}`,
+    });
+  }
+
+  const mainMenuConfigCpp = generateSg2MainMenuConfigCpp(upcomingPreviews);
   const mainMenuLoadSqf = generateMainMenuLoadSqf();
   const menuSceneSqm = generateMinimalMenuSceneSqm();
   const menuSceneInitSqf = generateMinimalMenuSceneInitSqf();
@@ -614,6 +702,7 @@ export async function buildCoreAddon(
       { relativePath: 'data\\empty_ca.paa', content: emptyCaPaa },
       { relativePath: 'video\\menu_stargate_pans.ogv', content: menuVideoBuf },
       { relativePath: 'music\\theme_sg2_opening.ogg', content: menuMusicBuf },
+      ...previewPboFiles,
     ],
   });
   fs.writeFileSync(path.join(addonsDir, 'sg2_main_menu.pbo'), sg2MainMenuPbo);
@@ -624,7 +713,6 @@ export async function buildCoreAddon(
     ? (JSON.parse(fs.readFileSync(modCatalogPath, 'utf8')) as CatalogRawJson)
     : { mods: [] };
 
-  const episodeIds = options.episodeIds ?? ['ep00'];
   const pbosBuilt = ['addons/sg2_main_menu.pbo'];
   const episodesRegistered: string[] = [];
 
@@ -643,50 +731,17 @@ export async function buildCoreAddon(
     assertCleanSqfOrConfig(missionConfigCpp, `sg2_missions_${manifest.episodeId}/config.cpp`);
 
     // Resolve widescreen 1024x512 DXT1 Spotlight thumbnail for this Episode
+    const mappedBackdropRel = EPISODE_SPOTLIGHT_BACKDROPS[manifest.episodeId];
     const heroCandidates = [
+      ...(mappedBackdropRel ? [resolveVaultPath(vaultDir, mappedBackdropRel)] : []),
       resolveVaultPath(vaultDir, 'backdrops/scenes/sgc_gate_hero_sterling.png'),
       khnumPngPath,
     ];
-    let spotlightThumbPaa: Buffer | null = null;
-    for (const candidatePng of heroCandidates) {
-      if (!fs.existsSync(candidatePng) || !fs.statSync(candidatePng).isFile()) continue;
-      const thumbSha = computeSha256(fs.readFileSync(candidatePng));
-      const thumbCache = path.join(
-        coreCacheDir,
-        `${thumbSha}_spotlight_1024x512_${CORE_ASSET_CACHE_VERSION}.paa`,
-      );
-      if (fs.existsSync(thumbCache) && validatePaaBuffer(fs.readFileSync(thumbCache)).valid) {
-        spotlightThumbPaa = fs.readFileSync(thumbCache);
-        break;
-      }
-      const rawThumb = runFfmpegStdout(ffmpegBin, [
-        '-v',
-        'error',
-        '-i',
-        candidatePng,
-        '-vf',
-        'scale=1024:512:flags=lanczos',
-        '-frames:v',
-        '1',
-        '-f',
-        'rawvideo',
-        '-pix_fmt',
-        'rgba',
-        'pipe:1',
-      ]);
-      if (rawThumb && rawThumb.length === 1024 * 512 * 4) {
-        spotlightThumbPaa = readOrBuildCachedPaa(thumbCache, () =>
-          encodeRgbaToPaa(rawThumb, 1024, 512, 'dxt1'),
-        );
-        break;
-      }
-    }
-    if (!spotlightThumbPaa) {
-      spotlightThumbPaa = readOrBuildCachedPaa(
-        path.join(coreCacheDir, `offline_spotlight_256_${CORE_ASSET_CACHE_VERSION}.paa`),
-        () => encodeRgbaToPaa(renderOfflineSplashRgba(256, 256), 256, 256, 'dxt1'),
-      );
-    }
+    const spotlightThumbPaa = buildSpotlightPaa(
+      heroCandidates,
+      'scale=1024:512:flags=lanczos',
+      `spotlight_${manifest.episodeId}_1024x512`,
+    );
 
     const compiledMissionDir = path.join(
       rootDir,
