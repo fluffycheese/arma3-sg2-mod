@@ -136,13 +136,22 @@ describe('@SG2_Core PAA Encoder, PBO Packer & Main Menu Addon Build', () => {
         '"cba_settings"',
         '"sga_main"',
         '"SGA_SCENES"',
+        'class CfgWeapons',
+        'class ItemInfo',
+        'scope = 0;',
+        'pixelW / pixelH',
         'Extended_DisplayLoad_EventHandlers',
         'call compile preprocessFileLineNumbers',
         'splash_khnum_co.paa',
         'menu_stargate_bg_co.paa',
         'SG2_Theme_Opening',
         'sg2_menuscene.VR',
-        '0.33 * safezoneH',
+        '0.31 * safezoneH',
+        'class ep01',
+        'The Cartouche Quarry',
+        'Abydos',
+        'comingSoon = 1;',
+        'spotlight_ep01_preview_co.paa',
         'class sga_Altis',
         'class sga_Stratis',
         'class sga_VR',
@@ -156,20 +165,28 @@ describe('@SG2_Core PAA Encoder, PBO Packer & Main Menu Addon Build', () => {
           `Expected sg2_main_menu/config.cpp to include ${requiredToken}`,
         );
       }
+      const reqMatch = configCpp.match(/requiredAddons\[\]\s*=\s*\{[\s\S]*?\};/);
+      assert.ok(reqMatch && !reqMatch[0].includes('FISH_TRYKfix'), 'TRYK should not be required in CfgPatches requiredAddons');
 
       assert.ok(fnLoadSqf.includes('menu_stargate_pans.ogv'));
       assert.ok(mainMenuUnpacked.files.has('data\\menu_stargate_bg_co.paa'));
+      assert.ok(mainMenuUnpacked.files.has('data\\spotlight_ep01_preview_co.paa'));
       assert.ok(mainMenuUnpacked.files.has('video\\menu_stargate_pans.ogv'));
       assert.ok(mainMenuUnpacked.files.has('music\\theme_sg2_opening.ogg'));
       assert.ok(initIntroSqf.includes('playMusic "SG2_Theme_Opening"'));
       assert.ok(initIntroSqf.includes('MusicStop'));
       assert.ok(fnLoadSqf.includes('CfgSG2Episodes'));
+      assert.ok(fnLoadSqf.includes('comingSoon'));
+      assert.ok(fnLoadSqf.includes('COMING SOON'));
+      assert.ok(fnLoadSqf.includes('9 / 16'));
       assert.ok(fnLoadSqf.includes('LOCKED - ADD-ON MODPACK REQUIRED'));
       assert.ok(fnLoadSqf.includes('Workshop ID'));
       assert.ok(fnLoadSqf.includes('playMission ["", _missionDir]'));
 
       const splashPaa = mainMenuUnpacked.files.get('data\\splash_khnum_co.paa');
       assert.ok(splashPaa && validatePaaBuffer(splashPaa).valid);
+      const ep01PreviewPaa = mainMenuUnpacked.files.get('data\\spotlight_ep01_preview_co.paa');
+      assert.ok(ep01PreviewPaa && validatePaaBuffer(ep01PreviewPaa).valid);
 
       const ep00Unpacked = unpackPbo(
         fs.readFileSync(path.join(summary.modBuildDir, 'addons', 'sg2_missions_ep00.pbo')),
@@ -178,6 +195,7 @@ describe('@SG2_Core PAA Encoder, PBO Packer & Main Menu Addon Build', () => {
       const ep00Config = ep00Unpacked.files.get('config.cpp')?.toString('utf8') ?? '';
       assert.deepEqual(validateSqfBracketBalance(ep00Config, 'sg2_missions_ep00/config.cpp'), []);
       assert.ok(ep00Config.includes('class ep00'));
+      assert.ok(ep00Config.includes('comingSoon = 0;'));
       assert.ok(ep00Config.includes('class stargate_workshop_core'));
       assert.ok(ep00Config.includes('\\sg2_missions_ep00\\scenarios\\ep00.VR'));
       assert.ok(ep00Unpacked.files.has('scenarios\\ep00.VR\\description.ext'));
