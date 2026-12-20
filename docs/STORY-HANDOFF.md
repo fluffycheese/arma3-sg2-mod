@@ -1,0 +1,66 @@
+# Upstream Story Repo Handoff (`arma3-sg2-story`, Pre-`ep01` Sync)
+
+> [!WARNING]
+> **Temporary Throwaway Delta File (`dev` Only):** This file is an ephemeral handoff delta on `dev`. It MUST NEVER be referenced in permanent docs (`README.md`, `AGENTS.md`, `CONTEXT.md`, ADRs, agent guides, or wiring specs) and MUST be deleted once `arma3-sg2-story` absorbs the updates below and `ep01` Workshop verification completes.
+
+> **Strictly Read-Only Boundary:** Per [`ADR-0005`](adr/0005-three-repo-architecture-story-mod-and-portal.md), agents inside `arma3-sg2-mod` NEVER write, edit, or commit inside `../arma3-sg2-story` or `../arma3-sg2-portal`. Upstream repos read this handoff from `../arma3-sg2-mod/docs/STORY-HANDOFF.md`.
+
+---
+
+## 1. Status Against `../arma3-sg2-story/docs/DOWNSTREAM-HANDOFF.md`
+
+### 1.1 `B-011` Manifest Schema & Consequence Sync (Done)
+- Synced `DialogueNodeSpec.povUnitId?: string` and `FieldBanterSpec` / `EpisodeManifest.fieldBanter?: FieldBanterSpec[]` into `src/compiler/manifest-loader/` (`schema.ts`, `validate.ts`, `load.ts`), `src/compiler/sqf-codegen.ts`, `src/tts/synthesize-tts.ts`, `src/preview/`, and tests.
+- `collectManifestLines()` now includes `fieldBanter[]` lines (sharing `seenLineIds` with dialogue nodes so `CfgSounds` IDs never collide), reusing `computeTtsCacheKey`, `audioEffect`, and `curatedAudioSha256`.
+- `src/compiler/sqf-codegen.ts` emits `povUnitId` per node and `SG2_EP_FIELD_BANTER = createHashMapFromArray [...]` with `portraitId`, `durationSec`, and `audioEffect`.
+- Map suffix `ep01 -> jsp_dunes` added across `build-episodes.ts`, `build-core-addon.ts`, and `synthesize-tts.ts`.
+- Also pulled upstream `CONTEXT.md` (**Opening Credits**) and `ADR-0013` byte-for-byte.
+
+### 1.2 `ep01` Workshop Mods & On-Disk Footprints (Audited; Pending Eden Sign-Off)
+All entries below are updated in `docs/mod-catalog.json` with exact on-disk footprints:
+
+| Catalog ID | Workshop ID | True Size (MB) | Status | Key Finding |
+|---|---|---|---|---|
+| `sgc_weapons_core` | `497660133` (**CUP Weapons**) | `6771` | `scouted` | Kept (full canon 1997-2000 MP5/MP5SD6/M9/M4A1/M16A2/G36/M249/C4 palette). Updated from earlier `~2300 MB` estimate. |
+| `sg2_gameplay_hatg` | `3346427969` (**HATG**) | `3` | `scouted` | Uses `hatg_mirror` occlusion; confirmed does **not** overwrite `setUnitTrait ["camouflageCoef", ...]`. |
+| `sg2_movement_em` | `333310405` (**EM**) | `1` | `scouted` | Asset base for `EMR`. |
+| `sg2_movement_emr` | `2034363662` (**EMR**) | `1` | `scouted` | Vaulting/climbing Quarry **Hidden Stealth Fissure** and ruins. |
+| `sg2_ai_lambs_suppression` | `1808238502` (**LAMBS_Suppression**) | `1` | `scouted` | Pure `CfgBrains` config mod (zero scripts, zero FSM/waypoint hijack). |
+| `sg2_ui_dui_squad_radar` | `1638341685` (**Diwako DUI**) | `2` | `scouted` | Standardized on Diwako original (`1638341685`). |
+| `ep01_terrain_abydos_great_dunes` | `2649072767` (**Great Dunes**) | `116` | `verified` | Already verified on Arma 3 2.18+. |
+| `ep01_abydos_ruins_props` | `520618345` (**JBAD**) | `3045` | `scouted` | Standalone (no CUP Terrains Core needed); supplies Nagada mudbrick houses and desert boulders. |
+| ~~`ep01_abydonian_civilians`~~ | ~~`931560748`~~ | retired | retired | **Removed:** *Iraqi/Syrian Style Civilians* only re-uses vanilla + `RDS`, whereas already-verified `TRYK` (`684872545` in **Season Core Modpack**) natively ships actual desert tunics/robes (`TRYK_U_taki_*`, `TRYK_ZARATAKI*`, `TRYK_Shemagh*`, `TRYK_H_pakol*`). Disposable `ep01` **Episode Add-On Modpack** is now a lean 2-mod pack (`Great Dunes` + `JBAD`). |
+
+### 1.3 `Stargate ARMA Beta` (`1100647027`) Asset Audit (Done)
+- **Crimson-Red `Ram-Guard` & First Prime Bak'en:** Native crimson-red Jaffa exist inside `sga_jaffa.pbo` (`sga_jaffa_red` for troopers, caped `sga_jaffa_red_leader` for patrol leaders and Bak'en). **Zero `< 2 MB` `@SG2_Core` armor retexture is required.** Keep Ram-Guard bare-headed (do not use `sga_jaffa_red_serpent_guard_*` helmets) so 3D IFF stays unmistakable against Apophis's steel-grey Serpent Guards. (Optional `< 1 MB` Ram-horn forehead emblem facewear polish is parked in `docs/BACKLOG.md`, non-blocking for `ep01`.)
+- **Abydos Pyramid & DHD:** Verified `Land_KN7_Abydos_Pyramid` (`kn7.pbo`) and `sga_dhd_static` (`sga_dhd.pbo`).
+- **Death Gliders:** Verified `SG_DeathGlider_heli` (`sg_deathglider.pbo`) for both scripted circling flight and parked prop.
+- **Nagada Walls, POI #1 Canopies, Well & Quarry Vault:** Verified `sga_egypt_ruin_wall_sand` / `sga_egypt_ruins_gate_sand` / `sga_temple_large_ruin_sand` (`sga_egypt_structure_sand.pbo`), `WL_BigTent_Brown` / `wl_lowTent_Brown` / `Tent_carpet1` (`sg_map_props.pbo`), `Medieval_well` (`medieval_props.pbo`), and `Single_block_nq_wl` / `Naquida_Crate_wl` (`stargate_props.pbo`).
+
+### 1.4 All 7 `ep01` Runtime Capabilities (Implemented & Unit-Tested)
+1. **Same-Terrain `Gate Transit` + `B-004` Armory Selector (`IDD 5500`):** Priority 1 kits (`kit_01_onbase`, `kit_02_temperate`, `kit_03_desert`), biome `camouflageCoef`, ramp mismatch banter, curated **Season Core Modpack** weapon presets (with suppressed toggles and safe `isClass` fallbacks), dynamic `sga_sgc_base` return anchor, dial/kawoosh FX, and 5-8s `"Dial Earth & Transmit GDO"` return holdout (`ep00` `prologue_cold_open` intact).
+2. **Sandstorm Modifier (`fn_ep01WorldFx.sqf`):** Layered `setFog`, warm `ColorCorrections`, low-budget local dust emitter, guarded wind audio hook, and temporary enemy `spotDistance` clamp (`0.14`, restored on clear).
+3. **Quarry Rockfall Barrier (`fn_ep01WorldFx.sqf`):** Pre-placed hidden boulder cluster revealed via `hideObjectGlobal false` with dust burst and `addCamShake`.
+4. **`Yielded State` + Patrol Leader Command Disruption (`fn_engagementPosture.sqf`, `fn_combatFeel.sqf`):** Dual-trigger `HandleDamage` clamp (`>= 0.70`) + escort-down surrender + walk-up `addAction` (`<= 4m`) + `spare`/`execute` resolution; dropping or yielding any caped `sga_jaffa_red_leader` triggers **Command Disruption** (suppression spike, accuracy/courage drop, brief hesitation/fallback across surviving escorts).
+5. **Non-Blocking `Field Banter` (`field_banter.hpp`, `fn_fieldBanter.sqf`):** Compact `RscTitles` comms strip (`cutRsc`, small speaker portrait + subtitle above DUI radar), `playSoundUI`, honors `playOnce`, `cooldownSeconds`, `requiresConscious`, `fallbackBanterId`, `requiresFlags`, `forbiddenFlags`, max queue 1, always preempted by `IDD 5200` **Portrait Dialogue**.
+6. **Camera-Anchored `povUnitId` `Portrait Dialogue` (`fn_portraitDialogue.sqf`):** Live `camCreate` establishing/exit beats, protagonist-pane swap, `IDC 5204` POV context label, off-world hostile AI freeze, `DIK_ESCAPE` lock until mandatory choice resolves, zero `selectPlayer` swap.
+7. **Dynamic Slot-4 Swap (`sg2_sterling` -> `sg2_talia`, `fn_ep01WorldFx.sqf`):** Detaches Sterling to DHD anchor, attaches Talia with borrowed M9 sidearm (`CUP_hgun_M9` / `hgun_P07_F` fallback + 4 mags), defensive stay-close posture, `@SG2_Core` `Incapacitated` protection, and updates `SG2_EP_SQUAD_ROSTER`.
+
+### 1.5 Remaining Gate Before `status: "verified"`
+- `abydos_sandbox.jsp_dunes` initially failed to load in Eden due to a `CfgWeapons` uniform (`TRYK_ZARATAKI`) placed directly as a unit `type` (fixed alongside `special="FLY"` on an empty glider and `RECTANGLE`/`mil_dot` marker syntax; rebuilt and re-synced to Proton Eden).
+- Keep the 6 **Season Core Modpack** additions and `JBAD` at `status: "scouted"` in `docs/mod-catalog.json` until the live Eden walkthrough on `abydos_sandbox.jsp_dunes` passes with zero RPT errors. Once confirmed, `arma3-sg2-mod` will flip them to `status: "verified"` so `arma3-sg2-story` can delete `DOWNSTREAM-HANDOFF.md` and lock `docs/episodes/ep01-the-cartouche-quarry.md`.
+
+---
+
+## 2. Storyboarding & Design Decisions for `ep01` (`arma3-sg2-story` Action Items)
+
+1. **Briefing & Armory Tactical Advisory Beat:** In the `ep01` SGC Briefing / Armory sequence, surface the mission's terrain type (large open dunes vs confined quarry/city CQB), expected combat profile, and **Boone's** curated weapon recommendations (e.g., `P90` / `MP5A5` for CQB, `M4A1` / `M16A2` for mid-range, suppressed variants `MP5SD6` / suppressed `P90`, `M4A1`, `M16A2`, `M9` for `Covert` ops).
+2. **Caped Patrol Leaders & Command Disruption Beat:** Have **Boone** note from his Teal'c debrief that larger Jaffa patrols are led by **caped leaders** (`sga_jaffa_red_leader`). Taking down the caped leader disrupts the squad's morale and accuracy; story-tagged leaders (Optional POI #3) can be forced into **`Yielded State`** and interrogated via walk-up **Portrait Dialogue**.
+3. **Retire `ep01_abydonian_civilians` Upstream:** Remove references to `ep01_abydonian_civilians` (`931560748`) and note native `TRYK` desert robes (`TRYK_U_taki_*`, `TRYK_ZARATAKI*`, `TRYK_Shemagh*`) in **Season Core Modpack**.
+4. **No Custom Ram-Guard Armor Retexture Needed:** Update any `ep01` planning note assuming a `< 2 MB` `@SG2_Core` armor retexture; native bare-headed `sga_jaffa_red` and caped `sga_jaffa_red_leader` cover `ep01` IFF cleanly.
+5. **Talia's `ep01` Escape Loadout:** Talia begins unarmed as a hostage and receives a **borrowed M9 sidearm** at the Quarry rockfall with defensive stay-close posture (full SGC Armory weapons/training begin in `ep02`).
+6. **Abydos Visual & Level-Design Locks:**
+   - **Nagada:** Enclosed by high Egyptian sandstone perimeter walls (`sga_egypt_ruin_wall_sand` + `sga_egypt_ruins_gate_sand`) surrounding `JBAD` mudbrick houses.
+   - **Major POI #1 Mine Camp:** Multiple large Arabian canopies (`WL_BigTent_Brown`, `wl_lowTent_Brown`, `Tent_carpet1`), stone well (`Medieval_well`), and Naquadah blocks/crates (`Single_block_nq_wl`, `Naquida_Crate_wl`).
+   - **Inter-POI Dune Cover:** Sporadic desert rock outcroppings (`Land_Jbad_Boulder_*`, `Land_jbad_stone_05`, `sga_egypt_ruin_column_sand`) between POIs for hard cover against roaming patrols and `EMR` vaulting.
+   - **Return `Gate Transit`:** 5-8s `"Dial Earth & Transmit GDO"` holdout under fire at `sga_dhd_static` before stepping through atomically to the SGC Gate Room ramp.
