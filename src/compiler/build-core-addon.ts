@@ -127,6 +127,7 @@ function renderWordmarkPngWithInkscape(
 
 const EPISODE_MAP_SUFFIXES: Readonly<Record<string, string>> = {
   ep00: 'VR',
+  ep01: 'jsp_dunes',
 };
 
 export interface BuildCoreAddonOptions {

@@ -45,13 +45,18 @@ export function loadEpisodeManifest(
 }
 
 /**
- * Collects all dialogue lines across an EpisodeManifest in deterministic node order.
+ * Collects all dialogue lines across an EpisodeManifest in deterministic node and fieldBanter order.
  */
 export function collectManifestLines(manifest: EpisodeManifest): IndexedDialogueLine[] {
   const result: IndexedDialogueLine[] = [];
   for (const node of Object.values(manifest.dialogueGraph.nodes)) {
     for (const line of node.lines) {
       result.push({ nodeId: node.id, line });
+    }
+  }
+  for (const banter of manifest.fieldBanter ?? []) {
+    for (const line of banter.lines) {
+      result.push({ nodeId: banter.id, line });
     }
   }
   return result;

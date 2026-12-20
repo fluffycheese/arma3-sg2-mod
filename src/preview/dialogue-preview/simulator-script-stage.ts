@@ -14,6 +14,7 @@ export const SIMULATOR_SCRIPT_STAGE_JS = `      const stageWrapper = document.ge
       const btnAutoSkip = document.getElementById('btn-autoskip');
       const btnRestart = document.getElementById('btn-restart');
       const audioStatusEl = document.getElementById('audio-status');
+      const banterBadgeEl = document.getElementById('banter-badge');
       const nodeInspectorEl = document.getElementById('node-inspector');
 
       const paneLeft = document.getElementById('pane-left');
@@ -44,6 +45,7 @@ export const SIMULATOR_SCRIPT_STAGE_JS = `      const stageWrapper = document.ge
       const speakerNameEl = document.getElementById('speaker-name');
       const lineCounterEl = document.getElementById('line-counter');
       const pacingBadgeEl = document.getElementById('pacing-badge');
+      const povBadgeEl = document.getElementById('pov-badge');
       const effectBadgeEl = document.getElementById('effect-badge');
       const lineTextEl = document.getElementById('line-text');
       const toneNoteEl = document.getElementById('tone-note');

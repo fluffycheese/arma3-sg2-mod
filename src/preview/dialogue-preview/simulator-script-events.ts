@@ -296,6 +296,15 @@ export const SIMULATOR_SCRIPT_EVENTS_JS = `      function showCinemaControlsTemp
         .then((data) => {
           bundle = data;
           epTitleEl.textContent = bundle.episodeId.toUpperCase() + ': ' + bundle.manifest.title;
+          const banterCount = Array.isArray(bundle.manifest.fieldBanter)
+            ? bundle.manifest.fieldBanter.length
+            : 0;
+          if (banterCount > 0) {
+            banterBadgeEl.style.display = 'inline-block';
+            banterBadgeEl.textContent = 'Banter: ' + banterCount;
+          } else {
+            banterBadgeEl.style.display = 'none';
+          }
           beatSelect.innerHTML = '';
           for (const node of Object.values(bundle.manifest.dialogueGraph.nodes)) {
             const opt = document.createElement('option');

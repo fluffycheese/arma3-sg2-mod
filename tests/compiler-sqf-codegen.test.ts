@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
+import { EPISODE_BUILD_TARGETS } from '../src/compiler/build-episodes.ts';
 import {
   collectManifestLines,
+  computeTtsCacheKey,
   loadEpisodeManifest,
 } from '../src/compiler/manifest-loader.ts';
 import {
@@ -11,7 +13,11 @@ import {
   validateMissionSqmThinContract,
   validateSqfBracketBalance,
 } from '../src/compiler/sqf-codegen.ts';
-import { ROOT_DIR, STORY_REPO_DIR } from './helpers/manifest-fixtures.ts';
+import {
+  ROOT_DIR,
+  STORY_REPO_DIR,
+  createGuestDetachmentManifest,
+} from './helpers/manifest-fixtures.ts';
 
 describe('validateSqfBracketBalance', () => {
   it('accepts balanced SQF/HPP with comments and Arma doubled quotes', () => {
@@ -84,11 +90,16 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
     assert.ok(dialogueGraphSqf.includes('["durationSec", '));
     assert.ok(dialogueGraphSqf.includes('["compositeTexId", "comp_'));
     assert.ok(dialogueGraphSqf.includes('["isScenePlate", true]'));
+    assert.ok(dialogueGraphSqf.includes('["povUnitId", ""]'));
+    assert.ok(dialogueGraphSqf.includes('SG2_EP_FIELD_BANTER = createHashMapFromArray [];'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initStagedState;'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcHub.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_interiorManager.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcAmbientCrew.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_openingCredits.sqf'));
+    assert.ok(files['init.sqf'].includes('functions\\fn_armory.sqf'));
+    assert.ok(files['init.sqf'].includes('functions\\fn_fieldBanter.sqf'));
+    assert.ok(files['init.sqf'].includes('functions\\fn_ep01WorldFx.sqf'));
     assert.ok(files['init.sqf'].includes('generated\\ep00_sgc_crew_tasks.sqf'));
     assert.ok(files['init.sqf'].includes('generated\\ep00_opening_credits.sqf'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_buildSgcHubFacility;'));
@@ -99,10 +110,94 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
     assert.ok(files['description.ext'].includes('#include "ui\\portrait_dialogue.hpp"'));
     assert.ok(files['description.ext'].includes('#include "ui\\recap_selector.hpp"'));
     assert.ok(files['description.ext'].includes('#include "ui\\opening_credits.hpp"'));
+    assert.ok(files['description.ext'].includes('#include "ui\\armory_selector.hpp"'));
+    assert.ok(files['description.ext'].includes('class RscTitles'));
+    assert.ok(files['description.ext'].includes('#include "ui\\field_banter.hpp"'));
     assert.ok(files['description.ext'].includes('#include "generated\\ep00_cfg_sounds.hpp"'));
+    assert.equal(EPISODE_BUILD_TARGETS.ep01.mapSuffix, 'jsp_dunes');
     assert.ok(files['generated/ep00_opening_credits.sqf'].includes('SG2_EP_OPENING_CREDITS = createHashMapFromArray'));
     assert.ok(files['generated/ep00_sgc_crew_tasks.sqf'].includes('SG2_SGC_CREW_TASKS = createHashMapFromArray'));
     assert.ok(files['generated/ep00_sgc_crew_tasks.sqf'].includes('sgc_ep00_leader_7'));
+  });
+
+  it('emits povUnitId, SG2_EP_FIELD_BANTER, and CfgSounds entries for fieldBanter[]', () => {
+    const manifest = createGuestDetachmentManifest();
+    manifest.dialogueGraph.nodes.ep07_seal_bottleneck.povUnitId = 'sg2_talia';
+
+    const banterText = 'Hold fire until the chevrons settle.';
+    const banterTone = 'Clipped field radio warning.';
+    const banterKey = computeTtsCacheKey('vp_talia', banterText, banterTone, 'radio_comms');
+    manifest.fieldBanter = [
+      {
+        id: 'banter_gate_hold',
+        triggerId: 'trig_temple_debrief',
+        playOnce: true,
+        cooldownSeconds: 20,
+        requiresConscious: ['gd_carter'],
+        fallbackBanterId: 'banter_gate_solo',
+        requiresFlags: { flag_ep7_gate_bypass: true },
+        forbiddenFlags: { flag_ep7_gate_bypass: false },
+        lines: [
+          {
+            id: 'ep07_b001',
+            voiceProfile: 'vp_talia',
+            speakerName: 'Talia',
+            text: banterText,
+            toneInstruction: banterTone,
+            audioEffect: 'radio_comms',
+            ttsCacheKey: banterKey,
+          },
+        ],
+      },
+      {
+        id: 'banter_gate_solo',
+        triggerId: 'trig_temple_debrief',
+        lines: [
+          {
+            id: 'ep07_b002',
+            voiceProfile: 'vp_hathor',
+            speakerName: 'Hathor',
+            text: 'Silence beneath the seal.',
+            toneInstruction: 'Low imperious echo.',
+            ttsCacheKey: computeTtsCacheKey(
+              'vp_hathor',
+              'Silence beneath the seal.',
+              'Low imperious echo.',
+            ),
+          },
+        ],
+      },
+    ];
+
+    const files = compileEpisodeToFiles(manifest);
+    for (const [relPath, content] of Object.entries(files)) {
+      assert.deepEqual(validateSqfBracketBalance(content, relPath), []);
+      assert.equal(content.includes('\u2014'), false);
+    }
+
+    const graphSqf = files['generated/ep07_dialogue_graph.sqf'];
+    assert.ok(graphSqf.includes('["povUnitId", "sg2_talia"]'));
+    assert.ok(graphSqf.includes('["povUnitId", ""]'));
+    assert.ok(graphSqf.includes('SG2_EP_FIELD_BANTER = createHashMapFromArray ['));
+    assert.ok(graphSqf.includes('["id", "banter_gate_hold"]'));
+    assert.ok(graphSqf.includes('["triggerId", "trig_temple_debrief"]'));
+    assert.ok(graphSqf.includes('["playOnce", true]'));
+    assert.ok(graphSqf.includes('["cooldownSeconds", 20]'));
+    assert.ok(graphSqf.includes('["requiresConscious", ["gd_carter"]]'));
+    assert.ok(graphSqf.includes('["fallbackBanterId", "banter_gate_solo"]'));
+    assert.ok(graphSqf.includes('["requiresFlags", createHashMapFromArray ['));
+    assert.ok(graphSqf.includes('["forbiddenFlags", createHashMapFromArray ['));
+    assert.ok(graphSqf.includes('["portraitId", "portrait_talia"]'));
+    assert.ok(graphSqf.includes('["audioEffect", "radio_comms"]'));
+    assert.ok(graphSqf.includes('["durationSec", 0]'));
+    assert.ok(graphSqf.includes('["playOnce", false]'));
+    assert.ok(graphSqf.includes('["cooldownSeconds", 0]'));
+    assert.ok(graphSqf.includes('["fallbackBanterId", ""]'));
+
+    const cfgSounds = files['generated/ep07_cfg_sounds.hpp'];
+    assert.ok(cfgSounds.includes('class ep07_b001'));
+    assert.ok(cfgSounds.includes('class ep07_b002'));
+    assert.ok(cfgSounds.includes(`sound\\${banterKey}.ogg`));
   });
 
   it('validates all src/runtime SQF and HPP files for bracket balance', () => {

@@ -75,6 +75,7 @@ export interface SyncTtsResult {
 const DEFAULT_MISSION_ROOT = path.resolve(process.cwd(), 'build/missions');
 const EPISODE_MAP_SUFFIX: Record<string, string> = {
   ep00: 'VR',
+  ep01: 'jsp_dunes',
 };
 
 function oggCrc32(data: Buffer): number {

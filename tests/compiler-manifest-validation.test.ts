@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import {
+  collectManifestLines,
   computeTtsCacheKey,
   loadEpisodeManifest,
   validateEpisodeManifest,
@@ -328,5 +329,144 @@ describe('ADR-0006 workshopDependencies & ADR-0008 assetLock / curatedAudioSha25
         `Expected unsafe r2Key "${unsafeKey}" to be rejected`,
       );
     }
+  });
+});
+
+describe('B-011 povUnitId and fieldBanter[] manifest validation', () => {
+  it('accepts valid povUnitId and fieldBanter[] with flags, fallback, and curated audio', () => {
+    const manifest = createGuestDetachmentManifest();
+    const voiceHash = 'e'.repeat(64);
+    manifest.assetLock = {
+      ep07_b001_curated: {
+        sha256: voiceHash,
+        kind: 'voice_audio',
+        r2Key: 'ep07/audio/ep07_b001_curated.ogg',
+        mimeType: 'audio/ogg',
+      },
+    };
+    manifest.dialogueGraph.nodes.ep07_seal_bottleneck.povUnitId = 'sg2_talia';
+
+    const line1Text = 'Watch your sectors near the outer pylon.';
+    const line1Tone = 'Low tactical radio callout.';
+    const line2Text = 'Proceeding without specialist backup.';
+    const line2Tone = 'Measured solo confirmation.';
+
+    manifest.fieldBanter = [
+      {
+        id: 'banter_seal_carter',
+        triggerId: 'trig_temple_debrief',
+        playOnce: true,
+        cooldownSeconds: 15,
+        requiresConscious: ['gd_carter'],
+        fallbackBanterId: 'banter_seal_fallback',
+        requiresFlags: { flag_ep7_gate_bypass: true },
+        forbiddenFlags: { flag_ep7_gate_bypass: false },
+        lines: [
+          {
+            id: 'ep07_b001',
+            voiceProfile: 'vp_carter',
+            speakerName: 'Capt. Sam Carter',
+            text: line1Text,
+            toneInstruction: line1Tone,
+            audioEffect: 'radio_comms',
+            ttsCacheKey: computeTtsCacheKey('vp_carter', line1Text, line1Tone, 'radio_comms'),
+            curatedAudioSha256: voiceHash,
+          },
+        ],
+      },
+      {
+        id: 'banter_seal_fallback',
+        triggerId: 'trig_temple_debrief',
+        playOnce: false,
+        cooldownSeconds: 0,
+        lines: [
+          {
+            id: 'ep07_b002',
+            voiceProfile: 'vp_talia',
+            speakerName: 'Talia',
+            text: line2Text,
+            toneInstruction: line2Tone,
+            ttsCacheKey: computeTtsCacheKey('vp_talia', line2Text, line2Tone),
+          },
+        ],
+      },
+    ];
+
+    assert.deepEqual(validateEpisodeManifest(manifest), []);
+    const collected = collectManifestLines(manifest);
+    assert.equal(collected.length, 4);
+    assert.deepEqual(
+      collected.slice(2).map((entry) => ({ nodeId: entry.nodeId, id: entry.line.id })),
+      [
+        { nodeId: 'banter_seal_carter', id: 'ep07_b001' },
+        { nodeId: 'banter_seal_fallback', id: 'ep07_b002' },
+      ],
+    );
+  });
+
+  it('rejects invalid povUnitId values and malformed fieldBanter[] contracts', () => {
+    const manifest = createGuestDetachmentManifest();
+    manifest.dialogueGraph.nodes.ep07_seal_bottleneck.povUnitId = '   ';
+    manifest.dialogueGraph.nodes.ep07_confront_hathor.povUnitId = 'sg2_unknown';
+    manifest.assetLock = {};
+
+    const badText = 'Duplicate line ID check.';
+    const badTone = 'Sounds like an actor impersonate test.';
+
+    manifest.fieldBanter = [
+      {
+        id: 'banter_alpha',
+        triggerId: 'trig_missing',
+        playOnce: 'yes' as unknown as boolean,
+        cooldownSeconds: -5,
+        requiresConscious: ['unit_ghost'],
+        fallbackBanterId: 'banter_alpha',
+        requiresFlags: { undeclared_req_flag: true },
+        forbiddenFlags: { flag_ep7_gate_bypass: 'not_bool' },
+        lines: [
+          {
+            id: 'ep07_l001',
+            voiceProfile: 'vp_carter',
+            speakerName: 'Capt. Sam Carter',
+            text: badText,
+            toneInstruction: badTone,
+            ttsCacheKey: 'deadbeef',
+            curatedAudioSha256: 'f'.repeat(64),
+          },
+        ],
+      },
+      {
+        id: 'banter_alpha',
+        triggerId: 'trig_temple_debrief',
+        fallbackBanterId: 'banter_missing',
+        lines: [],
+      },
+    ];
+
+    const errors = validateEpisodeManifest(manifest);
+    assert.ok(errors.some((e) => e.includes('povUnitId must be a non-empty string')));
+    assert.ok(errors.some((e) => e.includes('povUnitId "sg2_unknown"')));
+    assert.ok(errors.some((e) => e.includes('duplicate fieldBanter id "banter_alpha"')));
+    assert.ok(errors.some((e) => e.includes('triggerId "trig_missing"')));
+    assert.ok(errors.some((e) => e.includes('playOnce must be a boolean')));
+    assert.ok(errors.some((e) => e.includes('cooldownSeconds must be a non-negative finite number')));
+    assert.ok(errors.some((e) => e.includes('requiresConscious unit "unit_ghost"')));
+    assert.ok(errors.some((e) => e.includes('cannot reference itself')));
+    assert.ok(errors.some((e) => e.includes('fallbackBanterId "banter_missing"')));
+    assert.ok(errors.some((e) => e.includes('undeclared World State Flag "undeclared_req_flag"')));
+    assert.ok(errors.some((e) => e.includes('flag "flag_ep7_gate_bypass" expects boolean value')));
+    assert.ok(errors.some((e) => e.includes('duplicate dialogue line id "ep07_l001"')));
+    assert.ok(errors.some((e) => e.includes('forbidden actor name or likeness-impersonation')));
+    assert.ok(errors.some((e) => e.includes('invalid ttsCacheKey "deadbeef"')));
+    assert.ok(errors.some((e) => e.includes('curatedAudioSha256') && e.includes('voice_audio')));
+    assert.ok(errors.some((e) => e.includes('must contain at least one dialogue line')));
+
+    const nonArray = createGuestDetachmentManifest();
+    nonArray.fieldBanter = {} as unknown as EpisodeManifest['fieldBanter'];
+    assert.ok(
+      validateEpisodeManifest(nonArray).some((e) =>
+        e.includes('fieldBanter: must be an array of FieldBanterSpec objects'),
+      ),
+    );
   });
 });

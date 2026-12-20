@@ -44,6 +44,7 @@ import { buildCoreAddon } from './build-core-addon.ts';
 
 export const EPISODE_BUILD_TARGETS: Record<string, { mapSuffix: string }> = {
   ep00: { mapSuffix: 'VR' },
+  ep01: { mapSuffix: 'jsp_dunes' },
 };
 
 const DEFAULT_ARMA_DOCS_DIR =

@@ -156,6 +156,7 @@ export interface DialogueNodeSpec {
   triggerId?: string;
   kind: NodeKind;
   speaker: string;
+  povUnitId?: string;
   portraitId: string;
   backdropId?: string;
   backdropFlip?: boolean;
@@ -164,6 +165,18 @@ export interface DialogueNodeSpec {
   commitsSeasonDossier?: boolean;
   lines: DialogueLineSpec[];
   choices: DialogueChoiceSpec[];
+}
+
+export interface FieldBanterSpec {
+  id: string;
+  triggerId: string;
+  playOnce?: boolean;
+  cooldownSeconds?: number;
+  requiresConscious?: string[];
+  fallbackBanterId?: string;
+  requiresFlags?: Record<string, FlagValue>;
+  forbiddenFlags?: Record<string, FlagValue>;
+  lines: DialogueLineSpec[];
 }
 
 export interface DialogueGraphSpec {
@@ -187,6 +200,7 @@ export interface EpisodeManifest {
   worldStateFlags: Record<string, WorldStateFlagSpec>;
   recapSelector: RecapSelectorSpec;
   dialogueGraph: DialogueGraphSpec;
+  fieldBanter?: FieldBanterSpec[];
   assetLock?: Record<string, AssetLockEntry>;
 }
 

@@ -38,6 +38,7 @@ ${SIMULATOR_STYLES_CSS}
       </div>
       <div class="topbar-group">
         <span class="pill" id="audio-status">AUDIO: READY</span>
+        <span class="pill" id="banter-badge" style="display:none;"></span>
         <span class="pill" id="node-inspector">zone / node</span>
       </div>
     </div>
@@ -82,6 +83,7 @@ ${SIMULATOR_STYLES_CSS}
         <div class="line-badges">
           <span class="pill" id="line-counter">Line 1/1</span>
           <span class="pill" id="pacing-badge">standard_banter</span>
+          <span class="pill" id="pov-badge" style="display:none;"></span>
           <span class="pill" id="effect-badge" style="display:none;"></span>
         </div>
       </div>

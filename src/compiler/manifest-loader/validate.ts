@@ -3,7 +3,7 @@
  * Compatible with Node.js v26 native TypeScript type-stripping.
  */
 
-import type { EpisodeManifest } from './schema.ts';
+import type { DialogueLineSpec, EpisodeManifest, VoiceProfileSpec } from './schema.ts';
 import {
   CANONICAL_LANES, EM_DASH, EM_DASH_ENTITY, SHA256_HEX_RE,
   VALID_AUDIO_EFFECTS, VALID_CASTING_TIERS, VALID_MEDIA_ASSET_KINDS,
@@ -18,6 +18,79 @@ import {
   validateFlagAssignment,
   validateSafeRelativeR2Key,
 } from './validate-helpers.ts';
+
+function validateDialogueLine(
+  line: DialogueLineSpec,
+  containerCtx: string,
+  voiceProfiles: Record<string, VoiceProfileSpec>,
+  seenLineIds: Set<string>,
+  voiceAudioAssetHashes: ReadonlySet<string>,
+  hasAssetLock: boolean,
+  backdropAssetKeys: ReadonlySet<string>,
+  errors: string[],
+): void {
+  const lineCtx = `${containerCtx}.lines["${line.id}"]`;
+  if (!line.id || line.id.trim().length === 0) {
+    errors.push(`${containerCtx}: dialogue line is missing an id`);
+  } else if (seenLineIds.has(line.id)) {
+    errors.push(`${lineCtx}: duplicate dialogue line id "${line.id}"`);
+  } else {
+    seenLineIds.add(line.id);
+  }
+  if (!voiceProfiles[line.voiceProfile]) {
+    errors.push(
+      `${lineCtx}: voiceProfile "${line.voiceProfile}" does not exist in manifest.voiceProfiles`,
+    );
+  }
+  if (!line.text || line.text.trim().length === 0) {
+    errors.push(`${lineCtx}: line text must be non-empty`);
+  }
+  if (!line.toneInstruction || line.toneInstruction.trim().length === 0) {
+    errors.push(`${lineCtx}: toneInstruction must be non-empty`);
+  }
+  checkLikenessHygiene(line.toneInstruction, `${lineCtx}.toneInstruction`, errors);
+  if (line.audioEffect !== undefined && !VALID_AUDIO_EFFECTS.includes(line.audioEffect)) {
+    errors.push(`${lineCtx}: invalid audioEffect "${String(line.audioEffect)}"`);
+  }
+  if (line.pacingMode !== undefined && !VALID_PACING_MODES.includes(line.pacingMode)) {
+    errors.push(
+      `${lineCtx}: invalid pacingMode "${String(line.pacingMode)}" (expected one of ${VALID_PACING_MODES.join(', ')})`,
+    );
+  }
+  const expectedHash = computeTtsCacheKey(
+    line.voiceProfile,
+    line.text,
+    line.toneInstruction,
+    line.audioEffect,
+  );
+  if (!SHA256_HEX_RE.test(line.ttsCacheKey) || line.ttsCacheKey !== expectedHash) {
+    errors.push(
+      `${lineCtx}: invalid ttsCacheKey "${line.ttsCacheKey}" (expected "${expectedHash}")`,
+    );
+  }
+  if (line.curatedAudioSha256 !== undefined) {
+    if (
+      typeof line.curatedAudioSha256 !== 'string' ||
+      !SHA256_HEX_RE.test(line.curatedAudioSha256)
+    ) {
+      errors.push(
+        `${lineCtx}: curatedAudioSha256 "${String(line.curatedAudioSha256)}" must be a 64-character lowercase hex string`,
+      );
+    } else if (!voiceAudioAssetHashes.has(line.curatedAudioSha256)) {
+      errors.push(
+        `${lineCtx}: curatedAudioSha256 "${line.curatedAudioSha256}" has no matching voice_audio entry in manifest.assetLock`,
+      );
+    }
+  }
+  validateBackdropOverrides(
+    line.backdropId,
+    line.backdropFlip,
+    hasAssetLock,
+    backdropAssetKeys,
+    lineCtx,
+    errors,
+  );
+}
 
 /**
  * Validates structural integrity, TTS cache hashes, 3-lane nodes, specialist fallbacks,
@@ -237,6 +310,15 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
     if (!voiceProfiles[node.speaker]) {
       errors.push(`${nodeCtx}: speaker "${node.speaker}" does not exist in manifest.voiceProfiles`);
     }
+    if (node.povUnitId !== undefined) {
+      if (typeof node.povUnitId !== 'string' || node.povUnitId.trim().length === 0) {
+        errors.push(`${nodeCtx}: povUnitId must be a non-empty string`);
+      } else if (!units.has(node.povUnitId)) {
+        errors.push(
+          `${nodeCtx}: povUnitId "${node.povUnitId}" does not exist in spatialEntities.units`,
+        );
+      }
+    }
     if (!zones.has(node.zoneId)) {
       errors.push(`${nodeCtx}: zoneId "${node.zoneId}" does not exist in spatialEntities.zones`);
     }
@@ -258,65 +340,14 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
       errors.push(`${nodeCtx}: must contain at least one dialogue line`);
     } else {
       for (const line of node.lines) {
-        const lineCtx = `${nodeCtx}.lines["${line.id}"]`;
-        if (!line.id || line.id.trim().length === 0) {
-          errors.push(`${nodeCtx}: dialogue line is missing an id`);
-        } else if (seenLineIds.has(line.id)) {
-          errors.push(`${lineCtx}: duplicate dialogue line id "${line.id}"`);
-        } else {
-          seenLineIds.add(line.id);
-        }
-        if (!voiceProfiles[line.voiceProfile]) {
-          errors.push(
-            `${lineCtx}: voiceProfile "${line.voiceProfile}" does not exist in manifest.voiceProfiles`,
-          );
-        }
-        if (!line.text || line.text.trim().length === 0) {
-          errors.push(`${lineCtx}: line text must be non-empty`);
-        }
-        if (!line.toneInstruction || line.toneInstruction.trim().length === 0) {
-          errors.push(`${lineCtx}: toneInstruction must be non-empty`);
-        }
-        checkLikenessHygiene(line.toneInstruction, `${lineCtx}.toneInstruction`, errors);
-        if (line.audioEffect !== undefined && !VALID_AUDIO_EFFECTS.includes(line.audioEffect)) {
-          errors.push(`${lineCtx}: invalid audioEffect "${String(line.audioEffect)}"`);
-        }
-        if (line.pacingMode !== undefined && !VALID_PACING_MODES.includes(line.pacingMode)) {
-          errors.push(
-            `${lineCtx}: invalid pacingMode "${String(line.pacingMode)}" (expected one of ${VALID_PACING_MODES.join(', ')})`,
-          );
-        }
-        const expectedHash = computeTtsCacheKey(
-          line.voiceProfile,
-          line.text,
-          line.toneInstruction,
-          line.audioEffect,
-        );
-        if (!SHA256_HEX_RE.test(line.ttsCacheKey) || line.ttsCacheKey !== expectedHash) {
-          errors.push(
-            `${lineCtx}: invalid ttsCacheKey "${line.ttsCacheKey}" (expected "${expectedHash}")`,
-          );
-        }
-        if (line.curatedAudioSha256 !== undefined) {
-          if (
-            typeof line.curatedAudioSha256 !== 'string' ||
-            !SHA256_HEX_RE.test(line.curatedAudioSha256)
-          ) {
-            errors.push(
-              `${lineCtx}: curatedAudioSha256 "${String(line.curatedAudioSha256)}" must be a 64-character lowercase hex string`,
-            );
-          } else if (!voiceAudioAssetHashes.has(line.curatedAudioSha256)) {
-            errors.push(
-              `${lineCtx}: curatedAudioSha256 "${line.curatedAudioSha256}" has no matching voice_audio entry in manifest.assetLock`,
-            );
-          }
-        }
-        validateBackdropOverrides(
-          line.backdropId,
-          line.backdropFlip,
+        validateDialogueLine(
+          line,
+          nodeCtx,
+          voiceProfiles,
+          seenLineIds,
+          voiceAudioAssetHashes,
           manifest.assetLock !== undefined,
           backdropAssetKeys,
-          lineCtx,
           errors,
         );
       }
@@ -432,6 +463,111 @@ export function validateEpisodeManifest(manifest: EpisodeManifest): string[] {
         errors.push(
           `dialogueGraph: node "${nodeId}" is unreachable from entryNodeId "${graph.entryNodeId}"`,
         );
+      }
+    }
+  }
+
+  if (manifest.fieldBanter !== undefined) {
+    if (!Array.isArray(manifest.fieldBanter)) {
+      errors.push('fieldBanter: must be an array of FieldBanterSpec objects');
+    } else {
+      const allBanterIds = new Set<string>();
+      for (const banter of manifest.fieldBanter) {
+        if (
+          banter &&
+          typeof banter === 'object' &&
+          !Array.isArray(banter) &&
+          typeof banter.id === 'string' &&
+          banter.id.trim().length > 0
+        ) {
+          allBanterIds.add(banter.id);
+        }
+      }
+
+      const seenBanterIds = new Set<string>();
+      for (const [idx, banter] of manifest.fieldBanter.entries()) {
+        const banterLabel =
+          banter && typeof banter === 'object' && typeof banter.id === 'string' && banter.id.trim().length > 0
+            ? banter.id
+            : String(idx);
+        const banterCtx = `fieldBanter["${banterLabel}"]`;
+        if (typeof banter !== 'object' || banter === null || Array.isArray(banter)) {
+          errors.push(`${banterCtx}: must be a FieldBanterSpec object`);
+          continue;
+        }
+        if (typeof banter.id !== 'string' || banter.id.trim().length === 0) {
+          errors.push(`${banterCtx}: id must be a non-empty string`);
+        } else if (seenBanterIds.has(banter.id)) {
+          errors.push(`${banterCtx}: duplicate fieldBanter id "${banter.id}"`);
+        } else {
+          seenBanterIds.add(banter.id);
+        }
+        if (typeof banter.triggerId !== 'string' || banter.triggerId.trim().length === 0) {
+          errors.push(`${banterCtx}: triggerId must be a non-empty string`);
+        } else if (!triggers.has(banter.triggerId)) {
+          errors.push(
+            `${banterCtx}: triggerId "${banter.triggerId}" does not exist in spatialEntities.triggers`,
+          );
+        }
+        if (banter.playOnce !== undefined && typeof banter.playOnce !== 'boolean') {
+          errors.push(`${banterCtx}: playOnce must be a boolean`);
+        }
+        if (
+          banter.cooldownSeconds !== undefined &&
+          (typeof banter.cooldownSeconds !== 'number' ||
+            !Number.isFinite(banter.cooldownSeconds) ||
+            banter.cooldownSeconds < 0)
+        ) {
+          errors.push(`${banterCtx}: cooldownSeconds must be a non-negative finite number`);
+        }
+        if (banter.requiresConscious !== undefined) {
+          if (!Array.isArray(banter.requiresConscious)) {
+            errors.push(`${banterCtx}: requiresConscious must be an array of unit IDs`);
+          } else {
+            for (const unitId of banter.requiresConscious) {
+              if (!units.has(unitId)) {
+                errors.push(
+                  `${banterCtx}: requiresConscious unit "${unitId}" not in spatialEntities.units`,
+                );
+              }
+            }
+          }
+        }
+        if (banter.fallbackBanterId !== undefined) {
+          if (typeof banter.fallbackBanterId !== 'string' || banter.fallbackBanterId.trim().length === 0) {
+            errors.push(`${banterCtx}: fallbackBanterId must be a non-empty string`);
+          } else if (banter.fallbackBanterId === banter.id) {
+            errors.push(
+              `${banterCtx}: fallbackBanterId "${banter.fallbackBanterId}" cannot reference itself`,
+            );
+          } else if (!allBanterIds.has(banter.fallbackBanterId)) {
+            errors.push(
+              `${banterCtx}: fallbackBanterId "${banter.fallbackBanterId}" does not exist in fieldBanter`,
+            );
+          }
+        }
+        for (const [flagId, flagValue] of Object.entries(banter.requiresFlags ?? {})) {
+          validateFlagAssignment(flags, flagId, flagValue, `${banterCtx}.requiresFlags`, errors);
+        }
+        for (const [flagId, flagValue] of Object.entries(banter.forbiddenFlags ?? {})) {
+          validateFlagAssignment(flags, flagId, flagValue, `${banterCtx}.forbiddenFlags`, errors);
+        }
+        if (!Array.isArray(banter.lines) || banter.lines.length === 0) {
+          errors.push(`${banterCtx}: must contain at least one dialogue line`);
+        } else {
+          for (const line of banter.lines) {
+            validateDialogueLine(
+              line,
+              banterCtx,
+              voiceProfiles,
+              seenLineIds,
+              voiceAudioAssetHashes,
+              manifest.assetLock !== undefined,
+              backdropAssetKeys,
+              errors,
+            );
+          }
+        }
       }
     }
   }

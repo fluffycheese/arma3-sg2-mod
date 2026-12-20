@@ -144,6 +144,12 @@ export const SIMULATOR_SCRIPT_PLAYBACK_JS = `      function playLineAudio(soundU
         speakerNameEl.textContent = line.speakerName + ' [' + line.voiceProfile + ']';
         lineCounterEl.textContent = 'Line ' + (state.lineIndex + 1) + '/' + lines.length;
         pacingBadgeEl.textContent = line.pacingMode || 'standard_banter';
+        if (node.povUnitId) {
+          povBadgeEl.style.display = 'inline-block';
+          povBadgeEl.textContent = 'POV: ' + node.povUnitId;
+        } else {
+          povBadgeEl.style.display = 'none';
+        }
         if (line.audioEffect && line.audioEffect !== 'none') {
           effectBadgeEl.style.display = 'inline-block';
           effectBadgeEl.textContent = line.audioEffect;

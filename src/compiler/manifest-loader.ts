@@ -15,6 +15,7 @@ export type {
   DialogueNodeSpec,
   EngagementPosture,
   EpisodeManifest,
+  FieldBanterSpec,
   FlagKind,
   FlagValue,
   IndexedDialogueLine,
