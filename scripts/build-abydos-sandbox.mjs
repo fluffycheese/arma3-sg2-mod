@@ -19,6 +19,11 @@ import {
   serializeSqmDocument,
 } from './build-sgc-hub-master.mjs';
 import { validateSqfBracketBalance } from '../src/compiler/sqf-codegen.ts';
+import {
+  createFlatFallbackHeightmap,
+  loadWrpHeightmapFromPbo,
+  resolveGreatDunesPboPath,
+} from './wrp-heightmap.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -53,9 +58,11 @@ export const SANDBOX_REQUIRED_ADDONS = [
   'CUP_Weapons_M249',
 ];
 
-// Coordinates in Arma 3 SQM format: [X_east, Y_alt, Z_north]
-const SGC_BASE_POS = [250, 0, 250];
-const SGC_GATE_POS = [238.09, 0.01, 238.91];
+// Coordinates in Arma 3 SQM format: [X_east, localY_atl, Z_north]
+// Build step stamps exact jsp_dunes.wrp ASL elevations + atlOffsets onto every entity.
+const SGC_BASE_POS = [390, 0, 170];
+const SGC_GATE_POS = [SGC_BASE_POS[0] - 11.91, 0.01, SGC_BASE_POS[2] - 11.09];
+const SGC_CONSOLE_POS = [SGC_BASE_POS[0] - 9.5, 0.05, SGC_BASE_POS[2] - 3.5];
 
 const PYRAMID_POS = [3800, 0, 3800];
 const OFFWORLD_GATE_POS = [3800, 0, 3835];
@@ -64,6 +71,58 @@ const ABYDOS_DHD_POS = [3804, 0, 3844];
 const CAMP_CENTER = [3980, 0, 3980];
 const NAGADA_CENTER = [3620, 0, 4320];
 const QUARRY_CENTER = [4580, 0, 4140];
+
+function round4(n) {
+  return Number(n.toFixed(4));
+}
+
+function getBlockProp(block, key) {
+  return block.entries.find((e) => e.kind === 'prop' && e.key === key) ?? null;
+}
+
+function getBlockClass(block, name) {
+  return block.entries.find((e) => e.kind === 'class' && e.name === name)?.block ?? null;
+}
+
+function stampTerrainHeightsOnBlock(block, getTargetAsl, getGroundAsl) {
+  if (!block || !Array.isArray(block.entries)) return;
+
+  const dataTypeProp = getBlockProp(block, 'dataType');
+  const dataType = dataTypeProp ? dataTypeProp.value : null;
+
+  if (dataType === 'Object') {
+    const posInfo = getBlockClass(block, 'PositionInfo');
+    const posProp = posInfo ? getBlockProp(posInfo, 'position') : null;
+    if (posProp && Array.isArray(posProp.value) && posProp.value.length === 3) {
+      const [x, localY, z] = posProp.value;
+      const aslY = round4(getTargetAsl(x, localY, z));
+      const atlY = round4(aslY - getGroundAsl(x, z));
+      posProp.value = [x, aslY, z];
+      const atlProp = getBlockProp(block, 'atlOffset');
+      if (atlProp) atlProp.value = atlY;
+    }
+    return;
+  }
+
+  if (dataType === 'Trigger' || dataType === 'Waypoint' || dataType === 'Marker') {
+    const posProp = getBlockProp(block, 'position');
+    if (posProp && Array.isArray(posProp.value) && posProp.value.length === 3) {
+      const [x, localY, z] = posProp.value;
+      const aslY = round4(getTargetAsl(x, localY, z));
+      const atlY = round4(aslY - getGroundAsl(x, z));
+      posProp.value = [x, aslY, z];
+      const atlProp = getBlockProp(block, 'atlOffset');
+      if (atlProp) atlProp.value = atlY;
+    }
+    return;
+  }
+
+  for (const entry of block.entries) {
+    if (entry.kind === 'class') {
+      stampTerrainHeightsOnBlock(entry.block, getTargetAsl, getGroundAsl);
+    }
+  }
+}
 
 function buildWeaponClass(slotName, spec) {
   return cls(slotName, [
@@ -382,7 +441,7 @@ const SG2_SANDBOX_SQUAD = [
     flags: 7,
     isPlayer: true,
     rank: 'MAJOR',
-    position: [238.09, 0.05, 246.5],
+    position: [SGC_BASE_POS[0] - 11.91, 0.05, SGC_BASE_POS[2] - 3.5],
     angles: [0, 3.141593, 0],
     description: 'Major Callum Mercer (SG-2 Leader)',
     init: "this setName ['Maj. Callum Mercer','Callum','Mercer'];",
@@ -423,7 +482,7 @@ const SG2_SANDBOX_SQUAD = [
     flags: 5,
     isPlayable: true,
     rank: 'SERGEANT',
-    position: [236.5, 0.05, 248.0],
+    position: [SGC_BASE_POS[0] - 13.5, 0.05, SGC_BASE_POS[2] - 2.0],
     angles: [0, 3.141593, 0],
     description: 'Master Chief Marcus Boone (SG-2 Heavy Recon)',
     init: "this setName ['MCPO Marcus Boone','Marcus','Boone'];",
@@ -466,7 +525,7 @@ const SG2_SANDBOX_SQUAD = [
     flags: 5,
     isPlayable: true,
     rank: 'CAPTAIN',
-    position: [239.7, 0.05, 248.0],
+    position: [SGC_BASE_POS[0] - 10.3, 0.05, SGC_BASE_POS[2] - 2.0],
     angles: [0, 3.141593, 0],
     description: 'Captain Simon Hale (SG-2 Combat Engineer)',
     init: "this setName ['Capt. Simon Hale','Simon','Hale'];",
@@ -509,7 +568,7 @@ const SG2_SANDBOX_SQUAD = [
     flags: 5,
     isPlayable: true,
     rank: 'PRIVATE',
-    position: [238.09, 0.05, 249.5],
+    position: [SGC_BASE_POS[0] - 11.91, 0.05, SGC_BASE_POS[2] - 0.5],
     angles: [0, 3.141593, 0],
     description: 'Dr. Julian Sterling (SG-2 Slot 4 Linguist)',
     init: "this setName ['Dr. Julian Sterling','Julian','Sterling'];",
@@ -558,7 +617,7 @@ export function buildAbydosSandboxMissionSqm() {
     buildPropBlock({
       name: 'sg2_sgc_armory_console',
       type: 'Land_Laptop_unfolded_F',
-      position: [240.5, 0.05, 246.5],
+      position: SGC_CONSOLE_POS,
       angles: [0, 0.78, 0],
       flags: 5,
       disableSimulation: true,
@@ -597,7 +656,7 @@ export function buildAbydosSandboxMissionSqm() {
     }),
     buildPropBlock({
       name: 'sg2_abydos_dhd',
-      type: 'sga_dhd_static',
+      type: 'sga_dhd_simple',
       position: ABYDOS_DHD_POS,
       angles: [0, 3.6, 0],
       flags: 5,
@@ -950,6 +1009,32 @@ export function buildAbydosSandboxMissionSqm() {
   ];
   const markerBlocks = markersSpec.map((m, idx) => buildMarkerBlock(m, idx + 1));
 
+  const greatDunesPbo = resolveGreatDunesPboPath();
+  const heightmap = greatDunesPbo
+    ? loadWrpHeightmapFromPbo(greatDunesPbo)
+    : createFlatFallbackHeightmap(100);
+  const sgcFloorAsl = Number(
+    (heightmap.getMaxHeightInRect(SGC_BASE_POS[0], SGC_BASE_POS[2], 45, 5) + 1.0).toFixed(3),
+  );
+  const getGroundAsl = (x, z) => heightmap.getHeight(x, z);
+
+  stampTerrainHeightsOnBlock(sgcHubLayer, (_x, localY, _z) => sgcFloorAsl + localY, getGroundAsl);
+  for (const abydosBlock of [
+    pyramidLayer,
+    campLayer,
+    corridorLayer,
+    nagadaLayer,
+    quarryLayer,
+    combatFxLayer,
+    ...markerBlocks,
+  ]) {
+    stampTerrainHeightsOnBlock(
+      abydosBlock,
+      (x, localY, z) => heightmap.getHeight(x, z) + localY,
+      getGroundAsl,
+    );
+  }
+
   const allTopEntities = [
     sgcHubLayer,
     pyramidLayer,
@@ -966,6 +1051,7 @@ export function buildAbydosSandboxMissionSqm() {
   ]);
 
   const maxId = reindexEntitiesAndIds(missionEntities, { nextId: 1 });
+  const cameraAslY = Number((heightmap.getHeight(3800, 3875) + 45).toFixed(3));
 
   const missionSqmAst = makeBlock([
     prop('version', 54),
@@ -978,7 +1064,7 @@ export function buildAbydosSandboxMissionSqm() {
       cls('ItemIDProvider', [prop('nextID', maxId + 1)]),
       cls('MarkerIDProvider', [prop('nextID', markerBlocks.length + 1)]),
       cls('Camera', [
-        prop('pos', [3800, 38, 3875], true),
+        prop('pos', [3800, cameraAslY, 3875], true),
         prop('dir', [0, -0.447214, -0.894427], true),
         prop('up', [0, 0.894427, -0.447214], true),
         prop('aside', [-1, 0, 0], true),

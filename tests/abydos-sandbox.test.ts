@@ -4,6 +4,10 @@ import {
   buildAbydosSandboxDescriptionExt,
   buildAbydosSandboxMissionSqm,
 } from '../scripts/build-abydos-sandbox.mjs';
+import {
+  loadWrpHeightmapFromPbo,
+  resolveGreatDunesPboPath,
+} from '../scripts/wrp-heightmap.mjs';
 
 function extractBlocksByDataType(sqm: string, dataType: string): string[] {
   const lines = sqm.split(/\r?\n/);
@@ -119,4 +123,34 @@ test('abydos sandbox SQM and description.ext have clean hygiene, balanced braces
 
   const ids = [...sqm.matchAll(/\bid=(\d+);/g)].map((m) => Number(m[1]));
   assert.equal(new Set(ids).size, ids.length, 'duplicate entity IDs in mission.sqm');
+});
+
+test('abydos sandbox uses sga_dhd_simple and stamps above-terrain ASL elevations', () => {
+  const sqm = buildAbydosSandboxMissionSqm();
+
+  assert.match(sqm, /type="sga_dhd_simple";/);
+  assert.doesNotMatch(sqm, /type="sga_dhd_static";/);
+
+  const positions = [...sqm.matchAll(/position\[\]=\{([^,]+),([^,]+),([^}]+)\};/g)];
+  assert.ok(positions.length >= 100, `expected >= 100 position[] entries, got ${positions.length}`);
+  for (const [, xRaw, yRaw, zRaw] of positions) {
+    const y = Number(yRaw);
+    assert.ok(y >= 60, `entity buried below Great Dunes terrain: [${xRaw}, ${yRaw}, ${zRaw}]`);
+  }
+
+  const camMatch = sqm.match(/class Camera[\s\S]*?pos\[\]=\{[^,]+,([^,]+),[^}]+\};/);
+  assert.ok(camMatch, 'missing EditorData Camera pos[]');
+  assert.ok(Number(camMatch[1]) >= 100, `camera too low: Y=${camMatch[1]}`);
+});
+
+test('wrp heightmap decoder matches Great Dunes peaks when Workshop PBO is present', () => {
+  const pboPath = resolveGreatDunesPboPath();
+  if (!pboPath) {
+    return;
+  }
+  const hm = loadWrpHeightmapFromPbo(pboPath);
+  assert.ok(hm.minElev >= 60, `unexpected minElev ${hm.minElev}`);
+  assert.ok(hm.maxElev <= 420, `unexpected maxElev ${hm.maxElev}`);
+  const peak0 = hm.getHeight(6210, 7623.75);
+  assert.ok(Math.abs(peak0 - 410.68) <= 0.1, `expected peak0 ~410.68m, got ${peak0}`);
 });
