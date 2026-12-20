@@ -50,10 +50,12 @@ function extractMissionObjects(sqmText) {
   for (let i = 1; i < parts.length; i += 1) {
     const chunk = parts[i].slice(0, 1400);
     const posMatch = chunk.match(/position\[\]=\{([^}]+)\};/);
+    const angMatch = chunk.match(/angles\[\]=\{([^}]+)\};/);
     const typeMatch = chunk.match(/type="([^"]+)";/);
     if (!posMatch || !typeMatch) continue;
     const coords = posMatch[1].split(',').map((n) => Number.parseFloat(n.trim()));
     if (coords.length !== 3 || coords.some((n) => !Number.isFinite(n))) continue;
+    const yaw = angMatch ? Number.parseFloat((angMatch[1].split(',')[1] ?? '0').trim()) || 0 : 0;
     const nameMatch = chunk.match(/name="([^"]+)";/);
     objects.push({
       type: typeMatch[1],
@@ -61,6 +63,7 @@ function extractMissionObjects(sqmText) {
       x: coords[0],
       y: coords[1],
       z: coords[2],
+      yaw,
     });
   }
   return objects;
@@ -234,6 +237,34 @@ export function runPlacementAndQuarantineSafeguards() {
             'Outdoor Prop Placement',
             sandboxRel,
             `${obj.type}${obj.name ? ` (${obj.name})` : ''} originAsl=${originAsl.toFixed(2)}m vs terrain=${groundAsl.toFixed(2)}m (delta=${delta.toFixed(2)}m outside [-2.0, +1.75])`,
+          );
+        }
+
+        // 4-corner floating-gap check against padded terrain
+        const hx = bounds.footprintX / 2;
+        const hz = bounds.footprintZ / 2;
+        const cosY = Math.cos(obj.yaw);
+        const sinY = Math.sin(obj.yaw);
+        const corners = [
+          [-hx, -hz],
+          [hx, -hz],
+          [hx, hz],
+          [-hx, hz],
+        ];
+        let maxCornerGap = -Infinity;
+        for (const [lx, lz] of corners) {
+          const cx = obj.x + lx * cosY + lz * sinY;
+          const cz = obj.z - lx * sinY + lz * cosY;
+          const gap = originAsl - paddedHm.getHeight(cx, cz);
+          if (gap > maxCornerGap) maxCornerGap = gap;
+        }
+        const maxAllowedGap = bounds.skirtDepth + 0.25;
+        if (maxCornerGap > maxAllowedGap) {
+          addViolation(
+            'Gate 4',
+            'Corner Floating Gap',
+            sandboxRel,
+            `${obj.type}${obj.name ? ` (${obj.name})` : ''} maxCornerGap=${maxCornerGap.toFixed(2)}m exceeds skirtDepth+0.25m (${maxAllowedGap.toFixed(2)}m)`,
           );
         }
       }

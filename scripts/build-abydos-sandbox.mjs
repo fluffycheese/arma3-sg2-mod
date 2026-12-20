@@ -87,7 +87,7 @@ export const ABYDOS_SANDBOX_TERRAIN_PADS = [
   { id: 'pad_pyramid_gate', center: [7040, 475], flatRadius: 112, blendRadius: 28, targetAsl: 167.5 },
   { id: 'pad_camp', center: [7100, 710], flatRadius: 34, blendRadius: 18, targetAsl: 170.35 },
   { id: 'pad_nagada', center: [7220, 1070], flatRadius: 56, blendRadius: 24, targetAsl: 177.7 },
-  { id: 'pad_quarry_vault', center: [6740, 530], flatRadius: 32, blendRadius: 22, targetAsl: 169.2 },
+  { id: 'pad_quarry_vault', center: [6755, 530], flatRadius: 42, blendRadius: 22, targetAsl: 169.2 },
 ];
 
 // Per-classname footprint seating and terrain-normal alignment profiles.
@@ -970,11 +970,11 @@ export function buildAbydosSandboxMissionSqm() {
     buildPropBlock({ type: 'Land_jbad_Boulder_01', position: [qx - 12, 0, qz - 46], angles: [0, 1.4, 0], disableSimulation: true }),
     buildPropBlock({ type: 'Land_jbad_Boulder_01B', position: [qx - 38, 0, qz - 28], angles: [0, 0.8, 0], disableSimulation: true }),
     buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [qx - 38, 0, qz + 28], angles: [0, 2.2, 0], disableSimulation: true }),
-    // EMR-climbable Stealth Fissure stepped ledge along South-West rim
+    // EMR-climbable Stealth Fissure stepped ledge along South-West rim (seated within skirtDepth)
     buildPropBlock({ type: 'Land_jbad_stone_05', position: [qx - 44, 0, qz - 16], angles: [0, 0.5, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_stone_05', position: [qx - 38, 0.7, qz - 18], angles: [0, 0.9, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [qx - 32, 1.4, qz - 20], angles: [0, 1.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_stone_05', position: [qx - 26, 0.7, qz - 20], angles: [0, 2.0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_stone_05', position: [qx - 38, 0.35, qz - 18], angles: [0, 0.9, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [qx - 32, 0.55, qz - 20], angles: [0, 1.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_stone_05', position: [qx - 26, 0.35, qz - 20], angles: [0, 2.0, 0], disableSimulation: true }),
     // Pre-placed hidden rockfall boulders (revealed by SG2_fnc_triggerQuarryRockfall)
     buildPropBlock({
       name: 'sg2_rockfall_1',

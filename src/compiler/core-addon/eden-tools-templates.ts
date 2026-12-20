@@ -1,8 +1,11 @@
 /**
  * @SG2_Core Eden 3DEN Tools Addon Config Templates (sg2_eden_tools.pbo).
- * Registers Cfg3DEN OnMissionLoad auto-application of terrain_pads.sqf and
- * display3DEN Tools menu commands for WYSIWYG Terrain Pads & Placement Auditing.
+ * Registers Cfg3DEN Init, OnMissionLoad, and OnMissionPreviewEnd auto-application
+ * of terrain_pads.sqf plus self-bootstrapping display3DEN Tools menu commands.
  */
+
+const LOAD_FN =
+  "call compile preprocessFileLineNumbers '\\sg2_eden_tools\\functions\\fn_terrainPads.sqf';";
 
 export function generateEdenToolsConfigCpp(): string {
   return [
@@ -43,7 +46,9 @@ export function generateEdenToolsConfigCpp(): string {
     '    {',
     '        class SG2_TerrainPads',
     '        {',
-    '            OnMissionLoad = "[] call SG2_fnc_edenOnMissionLoad;";',
+    `            Init = "${LOAD_FN}";`,
+    `            OnMissionLoad = "[] spawn { uiSleep 0.1; ${LOAD_FN} [] call SG2_fnc_edenOnMissionLoad; };";`,
+    `            OnMissionPreviewEnd = "[] spawn { uiSleep 0.15; ${LOAD_FN} [] call SG2_fnc_edenOnMissionLoad; };";`,
     '        };',
     '    };',
     '};',
@@ -63,23 +68,29 @@ export function generateEdenToolsConfigCpp(): string {
     '                    {',
     '                        "SG2_Tool_ApplyTerrainPads",',
     '                        "SG2_Tool_ResetTerrainPads",',
+    '                        "SG2_Tool_LevelUnderSelected",',
     '                        "SG2_Tool_AuditPlacement"',
     '                    };',
     '                };',
     '                class SG2_Tool_ApplyTerrainPads',
     '                {',
     '                    text = "SG-2: Apply Terrain Pads";',
-    '                    action = "[] call SG2_fnc_edenOnMissionLoad;";',
+    `                    action = "${LOAD_FN} [] call SG2_fnc_edenOnMissionLoad;";`,
     '                };',
     '                class SG2_Tool_ResetTerrainPads',
     '                {',
     '                    text = "SG-2: Restore Raw Terrain";',
-    '                    action = "[] call SG2_fnc_resetTerrainPads;";',
+    `                    action = "${LOAD_FN} [] call SG2_fnc_resetTerrainPads;";`,
+    '                };',
+    '                class SG2_Tool_LevelUnderSelected',
+    '                {',
+    '                    text = "SG-2: Level Terrain Under Selected";',
+    `                    action = "${LOAD_FN} [] call SG2_fnc_edenLevelUnderSelected;";`,
     '                };',
     '                class SG2_Tool_AuditPlacement',
     '                {',
     '                    text = "SG-2: Audit Prop Placement";',
-    '                    action = "[] call SG2_fnc_auditPlacement;";',
+    `                    action = "${LOAD_FN} [] call SG2_fnc_auditPlacement;";`,
     '                };',
     '            };',
     '        };',

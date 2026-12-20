@@ -145,6 +145,7 @@ test('fn_terrainPads.sqf, terrain_pads.sqf, init.sqf, and sg2_eden_tools templat
   assert.match(fnText, /SG2_fnc_auditPlacement\s*=/);
   assert.match(fnText, /\[SG2_AUDIT\] OVERLAP/);
   assert.match(fnText, /SG2_fnc_edenOnMissionLoad\s*=/);
+  assert.match(fnText, /SG2_fnc_edenLevelUnderSelected\s*=/);
 
   const padsSqf = buildAbydosSandboxTerrainPadsSqf();
   assert.deepEqual(validateSqfBracketBalance(padsSqf, 'terrain_pads.sqf'), []);
@@ -162,9 +163,12 @@ test('fn_terrainPads.sqf, terrain_pads.sqf, init.sqf, and sg2_eden_tools templat
   assert.equal(edenInit.includes('\u2014'), false);
   assert.deepEqual(validateSqfBracketBalance(edenCfg, 'sg2_eden_tools/config.cpp'), []);
   assert.deepEqual(validateSqfBracketBalance(edenInit, 'fn_initEdenTools.sqf'), []);
-  assert.match(edenCfg, /OnMissionLoad\s*=\s*"\[\] call SG2_fnc_edenOnMissionLoad;"/);
+  assert.match(edenCfg, /Init\s*=\s*"call compile preprocessFileLineNumbers/);
+  assert.match(edenCfg, /OnMissionLoad\s*=\s*"\[\] spawn \{ uiSleep 0\.1;/);
+  assert.match(edenCfg, /OnMissionPreviewEnd\s*=\s*"\[\] spawn \{ uiSleep 0\.15;/);
   assert.match(edenCfg, /SG2_Tool_ApplyTerrainPads/);
   assert.match(edenCfg, /SG2_Tool_ResetTerrainPads/);
+  assert.match(edenCfg, /SG2_Tool_LevelUnderSelected/);
   assert.match(edenCfg, /SG2_Tool_AuditPlacement/);
 });
 

@@ -335,7 +335,9 @@ SG2_fnc_auditPlacement = {
 
 SG2_fnc_edenOnMissionLoad = {
     private _padsFile = getMissionPath "terrain_pads.sqf";
-    if (_padsFile != "" && {fileExists _padsFile}) then {
+    private _exists = (_padsFile != "") && {fileExists _padsFile};
+    diag_log format ["[SG2_TERRAIN] Eden OnMissionLoad: padsFile=%1 exists=%2", _padsFile, _exists];
+    if (_exists) then {
         missionNamespace setVariable ["sg2_terrain_pads_raw_backup", createHashMap];
         call compile preprocessFileLineNumbers _padsFile;
         if (!isNil "SG2_TERRAIN_PADS") then {
@@ -347,5 +349,60 @@ SG2_fnc_edenOnMissionLoad = {
             ];
         };
     };
+    true
+};
+
+SG2_fnc_edenLevelUnderSelected = {
+    private _selected = get3DENSelected "object";
+    if (count _selected == 0) exitWith {
+        systemChat "[SG-2] Select one or more objects in Eden first.";
+        false
+    };
+
+    private _sumX = 0;
+    private _sumZ = 0;
+    private _sumOriginAsl = 0;
+    {
+        private _posW = getPosWorld _x;
+        private _originAsl = ((getPosASL _x) select 2) - ((boundingCenter _x) select 2);
+        _sumX = _sumX + (_posW select 0);
+        _sumZ = _sumZ + (_posW select 1);
+        _sumOriginAsl = _sumOriginAsl + _originAsl;
+    } forEach _selected;
+
+    private _n = count _selected;
+    private _cx = round (_sumX / _n);
+    private _cz = round (_sumZ / _n);
+    private _targetAsl = (round ((_sumOriginAsl / _n) * 100)) / 100;
+
+    private _maxDist = 6;
+    {
+        private _posW = getPosWorld _x;
+        private _bb = boundingBoxReal _x;
+        private _bmin = _bb select 0;
+        private _bmax = _bb select 1;
+        private _halfDiag = 0.5 * sqrt (
+            (((_bmax select 0) - (_bmin select 0)) ^ 2) +
+            (((_bmax select 1) - (_bmin select 1)) ^ 2)
+        );
+        private _d = ([_cx, _cz] distance2D [_posW select 0, _posW select 1]) + _halfDiag;
+        if (_d > _maxDist) then { _maxDist = _d; };
+    } forEach _selected;
+
+    private _flatR = ceil (_maxDist + 4);
+    private _blendR = 16 max (round (_flatR * 0.4));
+
+    private _verts = [["pad_selected", [_cx, _cz], _flatR, _blendR, _targetAsl]] call SG2_fnc_applyTerrainPads;
+    private _snippet = format [
+        '["pad_custom", [%1, %2], %3, %4, %5]',
+        _cx,
+        _cz,
+        _flatR,
+        _blendR,
+        _targetAsl
+    ];
+    copyToClipboard _snippet;
+    diag_log format ["[SG2_TERRAIN] LevelUnderSelected applied (%1 verts): %2", _verts, _snippet];
+    systemChat format ["[SG-2] Leveled %1 verts; pad copied to clipboard: %2", _verts, _snippet];
     true
 };

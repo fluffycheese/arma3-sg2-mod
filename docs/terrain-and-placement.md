@@ -35,9 +35,10 @@ where `bounds` comes from [`docs/p3d-bounds-cache.json`](p3d-bounds-cache.json) 
 
 - **Procedural drafts & sandboxes** (e.g., `abydos_sandbox.jsp_dunes`): Node generators apply the same `applyTerrainPads` heightmap math and exact `bcY` offset so objects load accurately on first launch.
 - **Shipped Episode Thin Spatial Maps (`src/episodes/epXX/mission.sqm`)**: Use Node scripts only for initial scaffolding. Open the mission in **Eden Editor**, visually verify and dress the layout, and save back from Eden so Arma 3's own engine writes the authoritative `PositionInfo` and `atlOffset`.
-- **Eden WYSIWYG via `@SG2_Core`**: `addons/sg2_eden_tools.pbo` registers a `Cfg3DEN` `OnMissionLoad` handler that auto-applies `terrain_pads.sqf` inside Eden and exposes three Tools menu actions:
+- **Eden WYSIWYG via `@SG2_Core`**: `addons/sg2_eden_tools.pbo` registers `Cfg3DEN` `Init`, `OnMissionLoad`, and `OnMissionPreviewEnd` handlers that auto-apply `terrain_pads.sqf` inside Eden (self-bootstrapping because `CfgFunctions` `preInit` does not run in 3DEN) and exposes four Tools menu actions:
   - *SG-2: Apply Terrain Pads* (`SG2_fnc_edenOnMissionLoad`)
   - *SG-2: Restore Raw Terrain* (`SG2_fnc_resetTerrainPads`)
+  - *SG-2: Level Terrain Under Selected* (`SG2_fnc_edenLevelUnderSelected`) - flattens under selected Eden objects and copies a ready-to-paste `terrain_pads.sqf` tuple to clipboard
   - *SG-2: Audit Prop Placement* (`SG2_fnc_auditPlacement`)
 
 ## 4. Permanent Safeguards & Gates
@@ -47,6 +48,6 @@ where `bounds` comes from [`docs/p3d-bounds-cache.json`](p3d-bounds-cache.json) 
 | P3D Bounds Registry | [`docs/p3d-bounds-cache.json`](p3d-bounds-cache.json) | Committed `bcY`, `bminY`, `bmaxY`, `skirtDepth`, footprints, and `originFloorOffset` for CI-safe builds without Workshop mounted. Refresh with `npm run assets:scan-bounds`. |
 | Broken-Asset Quarantine | Gate 4 ([`placement-audit.mjs`](../scripts/gates/placement-audit.mjs)) | Blocks `sga_dhd_static`, `Single_block_nq_wl`, and `SGA_SGC_OLIVE` across missions, runtime SQF, and build scripts. |
 | SQM v54 Schema Check | Gate 4 ([`placement-audit.mjs`](../scripts/gates/placement-audit.mjs)) | Rejects `dataType="Trigger"` with `class PositionInfo` and invalid `markerType="ICON"`. |
-| Terrain Pad & Prop Check | Gate 4 ([`placement-audit.mjs`](../scripts/gates/placement-audit.mjs)) | Enforces `blendRadius >= 12m`, max delta `<= 4.0m`, bounds coverage, and outdoor prop `originAsl - terrain` within `[-2.0m, +1.75m]`. |
+| Terrain Pad & Prop Check | Gate 4 ([`placement-audit.mjs`](../scripts/gates/placement-audit.mjs)) | Enforces `blendRadius >= 12m`, max delta `<= 4.0m`, bounds coverage, outdoor prop `originAsl - terrain` within `[-2.0m, +1.75m]`, and 4-corner `maxCornerGap <= skirtDepth + 0.25m` on padded terrain. |
 | 2D OBB Collision Gate | Gate 4 ([`collision-audit.mjs`](../scripts/collision-audit.mjs)) | Runs 2D Separating Axis Theorem overlap checks across outdoor structures, tents, houses, walls, rocks, props, and unit spawns using P3D footprints. |
 | Live Engine Auditor | `SG2_fnc_auditPlacement` ([`fn_terrainPads.sqf`](../src/runtime/functions/fn_terrainPads.sqf)) | Queries Arma 3's `boundingBoxReal`, `boundingCenter`, `getDir`, and `getTerrainHeightASL` in-game or in Eden and logs floating, buried, and overlapping objects to RPT. |
