@@ -28,7 +28,6 @@ export const SANDBOX_MISSION_NAME = 'abydos_sandbox.jsp_dunes';
 export const SANDBOX_REQUIRED_ADDONS = [
   'A3_Characters_F',
   'A3_Weapons_F',
-  'A3_Weapons_F_Explosives',
   'A3_Structures_F_Items_Electronics',
   'A3_Modules_F',
   'A3_Ui_F',
@@ -45,7 +44,6 @@ export const SANDBOX_REQUIRED_ADDONS = [
   'SG_DeathGlider_pat',
   'jbad_Rocks',
   'Jbad_afghan_houses',
-  'mhfh_heads',
   'TRYK_Uniform',
   'TRYK_Shemaghs',
   'xs_female_xs_f_base',
@@ -53,7 +51,6 @@ export const SANDBOX_REQUIRED_ADDONS = [
   'CUP_Weapons_M9',
   'CUP_Weapons_M16',
   'CUP_Weapons_M249',
-  'CUP_Weapons_Ammunition',
 ];
 
 // Coordinates in Arma 3 SQM format: [X_east, Y_alt, Z_north]
@@ -338,7 +335,7 @@ function buildMarkerBlock(spec, markerId) {
     prop('position', [...spec.position], true),
     prop('name', spec.name),
     prop('text', spec.text ?? ''),
-    prop('markerType', spec.markerType ?? 'RECTANGLE'),
+    prop('markerType', spec.markerType ?? 'ICON'),
     prop('type', spec.iconType ?? 'mil_dot'),
     prop('colorName', spec.colorName ?? 'ColorWEST'),
     prop('a', spec.a ?? 8),
@@ -746,20 +743,23 @@ export function buildAbydosSandboxMissionSqm() {
       'CARELESS',
       'BLUE',
     ),
-    // TRYK_ZARATAKI villager + Talia of Abydos (West side)
+    // TRYK_ZARATAKI villager (C_man_1 wearing uniform; never place CfgWeapons class directly as unit type)
     buildGroupBlock(
-      'West',
+      'Civilian',
       [
         {
           varName: 'npc_nagada_villager_4',
-          type: 'TRYK_ZARATAKI',
+          type: 'C_man_1',
           position: [3626, 0, 4322],
           angles: [0, 3.6, 0],
           init: "this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
+          inventory: {
+            uniform: { typeName: 'TRYK_ZARATAKI' },
+          },
         },
       ],
       [],
-      'SAFE',
+      'CARELESS',
       'BLUE',
     ),
     buildGroupBlock(
@@ -902,17 +902,7 @@ export function buildAbydosSandboxMissionSqm() {
       'SAFE',
       'YELLOW',
     ),
-    // Circling Death Glider (spawned airborne; crew + patrol loop wired in SG2_fnc_initSandboxGliderPatrol)
-    buildPropBlock({
-      name: 'sg2_circling_glider',
-      type: 'SG_DeathGlider_heli',
-      side: 'Empty',
-      position: [3950, 90, 4050],
-      atlOffset: 90,
-      special: 'FLY',
-      allowDamageZero: true,
-    }),
-    // Parked Death Glider + Field Banter proximity trigger
+    // Parked Death Glider + Field Banter proximity trigger (circling glider spawns on demand via addAction)
     buildPropBlock({
       name: 'sg2_parked_glider',
       type: 'SG_DeathGlider_heli',
@@ -1424,6 +1414,22 @@ export function buildAbydosSandboxDataSqf() {
     '    true',
     '};',
     '',
+    'SG2_fnc_spawnCirclingDeathGlider = {',
+    '    if (!isServer) exitWith {false};',
+    '    private _existing = missionNamespace getVariable ["sg2_circling_glider", objNull];',
+    '    if (!isNull _existing && {alive _existing}) exitWith {',
+    '        if (hasInterface) then { hintSilent "Circling Death Glider is already airborne."; };',
+    '        true',
+    '    };',
+    '    private _glider = createVehicle ["SG_DeathGlider_heli", [3950, 4050, 90], [], 0, "FLY"];',
+    '    _glider allowDamage false;',
+    '    missionNamespace setVariable ["sg2_circling_glider", _glider, true];',
+    '    createVehicleCrew _glider;',
+    '    [_glider] call SG2_fnc_initSandboxGliderPatrol;',
+    '    if (hasInterface) then { hintSilent "Spawned circling Death Glider over Abydos."; };',
+    '    true',
+    '};',
+    '',
     'SG2_fnc_initAbydosSandbox = {',
     '    if (isServer) then {',
     '        if (isNull (nearestObject [[250, 250, 0], "sga_sgc_base"])) then {',
@@ -1443,11 +1449,6 @@ export function buildAbydosSandboxDataSqf() {
     '        private _yieldLeader = missionNamespace getVariable ["npc_sandbox_yield_leader", objNull];',
     '        if (!isNull _yieldLeader && {!isNil "SG2_fnc_registerYieldedLeader"}) then {',
     '            [_yieldLeader, "sandbox_yield_interrogation", group _yieldLeader] call SG2_fnc_registerYieldedLeader;',
-    '        };',
-    '',
-    '        private _glider = missionNamespace getVariable ["sg2_circling_glider", objNull];',
-    '        if (!isNull _glider) then {',
-    '            [_glider] call SG2_fnc_initSandboxGliderPatrol;',
     '        };',
     '    };',
     '',
@@ -1505,6 +1506,7 @@ export function buildAbydosSandboxDataSqf() {
     '            player addAction ["[Sandbox] Trigger Quarry Rockfall", { [["sg2_rockfall_1", "sg2_rockfall_2", "sg2_rockfall_3"], "sg2_rockfall_1"] call SG2_fnc_triggerQuarryRockfall; }, nil, 1.2, false, true];',
     '            player addAction ["[Sandbox] Swap Slot 4 -> Talia", { ["sg2_sterling_dhd_anchor", "sg2_talia_swap_anchor"] call SG2_fnc_swapSlot4SterlingToTalia; }, nil, 1.1, false, true];',
     '            player addAction ["[Sandbox] Preview Sterling DHD POV", { ["sandbox_sterling_dhd"] call SG2_fnc_openDialogueNode; }, nil, 1.0, false, true];',
+    '            player addAction ["[Sandbox] Spawn Circling Death Glider", { [] call SG2_fnc_spawnCirclingDeathGlider; }, nil, 0.95, false, true];',
     '            player addAction ["[Sandbox] Teleport to Abydos Pyramid", { [] call SG2_fnc_teleportSquadToAbydos; }, nil, 0.9, false, true];',
     '        };',
     '    };',
