@@ -5,6 +5,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { auditMissionCollisions } from '../collision-audit.mjs';
 import {
   DEFAULT_BOUNDS_CACHE_PATH,
   getPropBounds,
@@ -192,6 +193,16 @@ export function runPlacementAndQuarantineSafeguards() {
         'P3D Bounds Coverage',
         sandboxRel,
         `Non-infantry class "${clsName}" missing from docs/p3d-bounds-cache.json`,
+      );
+    }
+
+    const collisionViolations = auditMissionCollisions(sqmText, registry);
+    for (const cv of collisionViolations) {
+      addViolation(
+        'Gate 4',
+        'Prop Collision',
+        sandboxRel,
+        `[${cv.rule}] ${cv.a} <-> ${cv.b} overlap=${cv.penetrationM.toFixed(2)}m (max=${cv.maxAllowedM.toFixed(2)}m, dist=${cv.distanceM.toFixed(1)}m)`,
       );
     }
 

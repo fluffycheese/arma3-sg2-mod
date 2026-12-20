@@ -9,6 +9,10 @@ import {
   buildAbydosSandboxTerrainPadsSqf,
 } from '../scripts/build-abydos-sandbox.mjs';
 import {
+  auditMissionCollisions,
+  computeObbPenetration2D,
+} from '../scripts/collision-audit.mjs';
+import {
   DEFAULT_BOUNDS_CACHE_PATH,
   getPropBounds,
   loadP3dBoundsCache,
@@ -139,6 +143,7 @@ test('fn_terrainPads.sqf, terrain_pads.sqf, init.sqf, and sg2_eden_tools templat
   assert.match(fnText, /cos\s*\(\s*_t\s*\*\s*180\s*\)/);
   assert.match(fnText, /addMissionEventHandler\s*\[\s*"Loaded"/);
   assert.match(fnText, /SG2_fnc_auditPlacement\s*=/);
+  assert.match(fnText, /\[SG2_AUDIT\] OVERLAP/);
   assert.match(fnText, /SG2_fnc_edenOnMissionLoad\s*=/);
 
   const padsSqf = buildAbydosSandboxTerrainPadsSqf();
@@ -161,4 +166,49 @@ test('fn_terrainPads.sqf, terrain_pads.sqf, init.sqf, and sg2_eden_tools templat
   assert.match(edenCfg, /SG2_Tool_ApplyTerrainPads/);
   assert.match(edenCfg, /SG2_Tool_ResetTerrainPads/);
   assert.match(edenCfg, /SG2_Tool_AuditPlacement/);
+});
+
+test('2D OBB collision detector catches overlaps, allows wall seams, and passes on abydos sandbox', () => {
+  const registry = loadP3dBoundsCache(DEFAULT_BOUNDS_CACHE_PATH);
+
+  // Separated vs overlapping oriented boxes
+  assert.equal(
+    computeObbPenetration2D(
+      { x: 0, z: 0, yaw: 0, hx: 2, hz: 2 },
+      { x: 10, z: 0, yaw: 0, hx: 2, hz: 2 },
+    ),
+    0,
+  );
+  const pen = computeObbPenetration2D(
+    { x: 0, z: 0, yaw: 0.4, hx: 3, hz: 3 },
+    { x: 3, z: 0, yaw: 0.1, hx: 3, hz: 3 },
+  );
+  assert.ok(pen > 2.5, `expected substantial overlap, got ${pen}`);
+
+  // Synthetic overlapping tents must fail
+  const badSqm = `
+    dataType="Object";
+    class PositionInfo { position[]={7100,170,710}; angles[]={0,0,0}; };
+    type="WL_BigTent_Brown";
+    dataType="Object";
+    class PositionInfo { position[]={7100,170,711}; angles[]={0,0,0}; };
+    type="Tent_carpet1";
+  `;
+  const badHits = auditMissionCollisions(badSqm, registry);
+  assert.ok(badHits.some((v) => v.rule === 'structure<->structure'), 'expected tent overlap');
+
+  // Adjacent perimeter walls within 3.5m seam tolerance must pass
+  const wallSqm = `
+    dataType="Object";
+    class PositionInfo { position[]={7200,177,1105}; angles[]={0,0,0}; };
+    type="sga_egypt_ruin_wall_sand";
+    dataType="Object";
+    class PositionInfo { position[]={7218,177,1105}; angles[]={0,0,0}; };
+    type="sga_egypt_ruin_wall_sand";
+  `;
+  assert.deepEqual(auditMissionCollisions(wallSqm, registry), []);
+
+  // Rebuilt Abydos sandbox must have zero violations
+  const sandboxSqm = buildAbydosSandboxMissionSqm();
+  assert.deepEqual(auditMissionCollisions(sandboxSqm, registry), []);
 });

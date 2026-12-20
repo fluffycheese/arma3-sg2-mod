@@ -131,6 +131,8 @@ SG2_fnc_auditPlacement = {
     private _checked = 0;
     private _floating = 0;
     private _buried = 0;
+    private _overlaps = 0;
+    private _solidBoxes = [];
 
     {
         private _obj = _x;
@@ -160,8 +162,10 @@ SG2_fnc_auditPlacement = {
                 private _groundAsl = getTerrainHeightASL _posW;
                 private _originAsl = (getPosASL _obj) select 2;
                 private _bb = boundingBoxReal _obj;
-                private _bottomAsl = (ATLToASL (_obj modelToWorld [0, 0, (_bb select 0) select 2])) select 2;
-                private _topAsl = (ATLToASL (_obj modelToWorld [0, 0, (_bb select 1) select 2])) select 2;
+                private _bmin = _bb select 0;
+                private _bmax = _bb select 1;
+                private _bottomAsl = (ATLToASL (_obj modelToWorld [0, 0, _bmin select 2])) select 2;
+                private _topAsl = (ATLToASL (_obj modelToWorld [0, 0, _bmax select 2])) select 2;
                 private _bcZ = (boundingCenter _obj) select 2;
 
                 private _originDelta = _originAsl - _groundAsl;
@@ -192,21 +196,141 @@ SG2_fnc_auditPlacement = {
                         ];
                     };
                 };
+
+                private _cls = typeOf _obj;
+                private _clsLow = toLower _cls;
+                private _cat = "structure";
+                if (_clsLow != "sga_gate_orbital" && {("_wall_" in _clsLow) || {"_gate_" in _clsLow}}) then {
+                    _cat = "wall";
+                } else {
+                    if (("boulder" in _clsLow) || {"stone" in _clsLow}) then {
+                        _cat = "rock";
+                    } else {
+                        if (("crate" in _clsLow) || {"laptop" in _clsLow} || {"column" in _clsLow}) then {
+                            _cat = "prop";
+                        };
+                    };
+                };
+
+                private _hx = ((_bmax select 0) - (_bmin select 0)) * 0.5;
+                private _hy = ((_bmax select 1) - (_bmin select 1)) * 0.5;
+                if (_hx > 0.05 && {_hy > 0.05}) then {
+                    _solidBoxes pushBack [_cls, vehicleVarName _obj, _posW select 0, _posW select 1, getDir _obj, _hx, _hy, _cat];
+                };
             };
         };
     } forEach (allMissionObjects "All");
 
+    // Live 2D OBB (SAT) overlap check across outdoor non-ignored objects
+    private _nBoxes = count _solidBoxes;
+    for "_i" from 0 to (_nBoxes - 2) do {
+        private _a = _solidBoxes select _i;
+        _a params ["_aType", "_aName", "_ax", "_ay", "_aDir", "_aHx", "_aHy", "_aCat"];
+        private _aReach = sqrt (_aHx * _aHx + _aHy * _aHy);
+        private _ac = cos _aDir;
+        private _as = sin _aDir;
+        private _aCorners = [
+            [_ax + (-_aHx * _ac) + (-_aHy * _as), _ay - (-_aHx * _as) + (-_aHy * _ac)],
+            [_ax + (_aHx * _ac) + (-_aHy * _as), _ay - (_aHx * _as) + (-_aHy * _ac)],
+            [_ax + (_aHx * _ac) + (_aHy * _as), _ay - (_aHx * _as) + (_aHy * _ac)],
+            [_ax + (-_aHx * _ac) + (_aHy * _as), _ay - (-_aHx * _as) + (_aHy * _ac)]
+        ];
+
+        for "_j" from (_i + 1) to (_nBoxes - 1) do {
+            private _b = _solidBoxes select _j;
+            _b params ["_bType", "_bName", "_bx", "_by", "_bDir", "_bHx", "_bHy", "_bCat"];
+            private _dist = [_ax, _ay] distance2D [_bx, _by];
+            private _bReach = sqrt (_bHx * _bHx + _bHy * _bHy);
+
+            if (_dist <= (_aReach + _bReach)) then {
+                private _maxAllowed = 0.35;
+                if (_aCat == "wall" && {_bCat == "wall"}) then {
+                    _maxAllowed = 3.5;
+                } else {
+                    if (_aCat == "rock" && {_bCat == "rock"}) then {
+                        _maxAllowed = 6.0;
+                    } else {
+                        if ((_aCat == "wall" && {_bCat == "rock"}) || {_aCat == "rock" && {_bCat == "wall"}}) then {
+                            _maxAllowed = 1.5;
+                        } else {
+                            if ((_aCat == "structure" && {_bCat == "wall"}) || {_aCat == "wall" && {_bCat == "structure"}}) then {
+                                _maxAllowed = 0.5;
+                            } else {
+                                if ((_aCat == "structure" && {_bCat == "rock"}) || {_aCat == "rock" && {_bCat == "structure"}}) then {
+                                    _maxAllowed = 0.5;
+                                };
+                            };
+                        };
+                    };
+                };
+
+                private _bc = cos _bDir;
+                private _bs = sin _bDir;
+                private _bCorners = [
+                    [_bx + (-_bHx * _bc) + (-_bHy * _bs), _by - (-_bHx * _bs) + (-_bHy * _bc)],
+                    [_bx + (_bHx * _bc) + (-_bHy * _bs), _by - (_bHx * _bs) + (-_bHy * _bc)],
+                    [_bx + (_bHx * _bc) + (_bHy * _bs), _by - (_bHx * _bs) + (_bHy * _bc)],
+                    [_bx + (-_bHx * _bc) + (_bHy * _bs), _by - (-_bHx * _bs) + (_bHy * _bc)]
+                ];
+
+                private _axes = [[_ac, -_as], [_as, _ac], [_bc, -_bs], [_bs, _bc]];
+                private _minPen = 1e9;
+                private _separated = false;
+
+                {
+                    if (!_separated) then {
+                        private _ux = _x select 0;
+                        private _uy = _x select 1;
+                        private _minA = 1e9; private _maxA = -1e9;
+                        private _minB = 1e9; private _maxB = -1e9;
+                        {
+                            private _p = ((_x select 0) * _ux) + ((_x select 1) * _uy);
+                            if (_p < _minA) then { _minA = _p; };
+                            if (_p > _maxA) then { _maxA = _p; };
+                        } forEach _aCorners;
+                        {
+                            private _p = ((_x select 0) * _ux) + ((_x select 1) * _uy);
+                            if (_p < _minB) then { _minB = _p; };
+                            if (_p > _maxB) then { _maxB = _p; };
+                        } forEach _bCorners;
+
+                        private _ov = (_maxA min _maxB) - (_minA max _minB);
+                        if (_ov <= 0) then {
+                            _separated = true;
+                        } else {
+                            if (_ov < _minPen) then { _minPen = _ov; };
+                        };
+                    };
+                } forEach _axes;
+
+                if (!_separated && {_minPen > _maxAllowed}) then {
+                    _overlaps = _overlaps + 1;
+                    diag_log format [
+                        "[SG2_AUDIT] OVERLAP %1 (%2) <-> %3 (%4) | pen=%5m dist=%6m",
+                        _aType,
+                        _aName,
+                        _bType,
+                        _bName,
+                        _minPen toFixed 2,
+                        _dist toFixed 2
+                    ];
+                };
+            };
+        };
+    };
+
     private _msg = format [
-        "[SG-2 Placement Audit] Checked %1 objects: %2 floating, %3 buried (details in RPT).",
+        "[SG-2 Placement Audit] Checked %1 objects: %2 floating, %3 buried, %4 overlaps (details in RPT).",
         _checked,
         _floating,
-        _buried
+        _buried,
+        _overlaps
     ];
     diag_log _msg;
     systemChat _msg;
     hintSilent _msg;
 
-    [_floating, _buried, _checked]
+    [_floating, _buried, _overlaps, _checked]
 };
 
 SG2_fnc_edenOnMissionLoad = {

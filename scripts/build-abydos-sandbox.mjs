@@ -784,16 +784,16 @@ export function buildAbydosSandboxMissionSqm() {
   // 3. POI #1 Canopy Mine Camp (~175m NNE of Gate on flat SE basin)
   const [cx, , cz] = CAMP_CENTER;
   const campLayer = buildLayerBlock('POI1_Canopy_Mine_Camp', [
-    buildPropBlock({ type: 'WL_BigTent_Brown', position: [cx, 0, cz], angles: [0, 0.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'wl_lowTent_Brown', position: [cx + 12, 0, cz - 4], angles: [0, 1.9, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'wl_lowTent_Brown', position: [cx - 12, 0, cz + 6], angles: [0, 5.1, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Tent_carpet1', position: [cx, 0, cz - 2], angles: [0, 0.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Tent_carpet1', position: [cx + 12, 0, cz - 4], angles: [0, 1.9, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Medieval_well', position: [cx - 7, 0, cz - 8], angles: [0, 0.2, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 6, 0, cz + 8], angles: [0, 0.8, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 8, 0, cz + 9], angles: [0, 1.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 3, 0, cz + 6], angles: [0, 0.2, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 4, 0, cz + 4], angles: [0, 1.1, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'WL_BigTent_Brown', position: [cx, 0, cz + 11], angles: [0, 0.0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Tent_carpet1', position: [cx - 14, 0, cz + 4], angles: [0, 0.5, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Tent_carpet1', position: [cx + 14, 0, cz + 4], angles: [0, 5.8, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'wl_lowTent_Brown', position: [cx - 12, 0, cz - 11], angles: [0, 2.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'wl_lowTent_Brown', position: [cx + 12, 0, cz - 11], angles: [0, 3.9, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Medieval_well', position: [cx, 0, cz - 3], angles: [0, 0.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 4, 0, cz - 1], angles: [0, 0.8, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 6, 0, cz - 1], angles: [0, 1.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 4, 0, cz + 1.5], angles: [0, 0.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 6, 0, cz + 1.5], angles: [0, 1.1, 0], disableSimulation: true }),
     buildGroupBlock(
       'Civilian',
       [
@@ -801,7 +801,7 @@ export function buildAbydosSandboxMissionSqm() {
           varName: 'npc_abydos_greeter',
           type: 'C_man_1',
           rank: 'PRIVATE',
-          position: [cx - 4, 0, cz - 4],
+          position: [cx - 3, 0, cz - 2],
           angles: [0, 3.8, 0],
           init: "this setName ['Abydonian Elder','Elder','']; this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: {
@@ -847,7 +847,7 @@ export function buildAbydosSandboxMissionSqm() {
   const [nx, , nz] = NAGADA_CENTER;
   const nagadaLayer = buildLayerBlock('Nagada_Walled_Village', [
     // Perimeter ring of sga_egypt_ruin_wall_sand + South entry sga_egypt_ruins_gate_sand
-    buildPropBlock({ type: 'sga_egypt_ruins_gate_sand', position: [nx, 0, nz - 35], angles: [0, 0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruins_gate_sand', position: [nx, 0, nz - 40], angles: [0, 0, 0], disableSimulation: true }),
     buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx - 18, 0, nz - 35], angles: [0, 0, 0], disableSimulation: true }),
     buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx + 18, 0, nz - 35], angles: [0, 0, 0], disableSimulation: true }),
     buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx - 18, 0, nz + 35], angles: [0, 3.14159, 0], disableSimulation: true }),
@@ -859,12 +859,12 @@ export function buildAbydosSandboxMissionSqm() {
     buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx + 34, 0, nz - 18], angles: [0, 4.7124, 0], disableSimulation: true }),
     buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx + 34, 0, nz], angles: [0, 4.7124, 0], disableSimulation: true }),
     buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx + 34, 0, nz + 18], angles: [0, 4.7124, 0], disableSimulation: true }),
-    // JBAD Mudbrick Houses
-    buildPropBlock({ type: 'Land_jbad_House_1', position: [nx - 15, 0, nz + 5], angles: [0, 1.57, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_House3', position: [nx + 15, 0, nz + 8], angles: [0, 3.14, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_House5', position: [nx - 12, 0, nz - 15], angles: [0, 0, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_House6', position: [nx + 14, 0, nz - 16], angles: [0, 4.71, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Medieval_well', position: [nx, 0, nz - 8], angles: [0, 0, 0], disableSimulation: true }),
+    // JBAD Mudbrick Houses (clear of perimeter walls and south gate)
+    buildPropBlock({ type: 'Land_jbad_House_1', position: [nx - 17, 0, nz + 14], angles: [0, 1.57, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_House3', position: [nx + 16, 0, nz + 14], angles: [0, 3.14, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_House5', position: [nx - 16, 0, nz - 7], angles: [0, 0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_House6', position: [nx + 16, 0, nz - 7], angles: [0, 4.71, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Medieval_well', position: [nx, 0, nz + 2], angles: [0, 0, 0], disableSimulation: true }),
     // Villagers (TRYK_U_taki_*)
     buildGroupBlock(
       'Civilian',
@@ -872,7 +872,7 @@ export function buildAbydosSandboxMissionSqm() {
         {
           varName: 'npc_nagada_villager_1',
           type: 'C_man_1',
-          position: [nx - 3, 0, nz - 5],
+          position: [nx - 3, 0, nz - 1],
           angles: [0, 1.2, 0],
           init: "this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: { uniform: { typeName: 'TRYK_U_taki_BL' } },
@@ -880,7 +880,7 @@ export function buildAbydosSandboxMissionSqm() {
         {
           varName: 'npc_nagada_villager_2',
           type: 'C_man_1',
-          position: [nx + 4, 0, nz - 5],
+          position: [nx + 4, 0, nz - 1],
           angles: [0, 4.2, 0],
           init: "this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: { uniform: { typeName: 'TRYK_U_taki_BLK' } },
@@ -888,7 +888,7 @@ export function buildAbydosSandboxMissionSqm() {
         {
           varName: 'npc_nagada_villager_3',
           type: 'C_man_1',
-          position: [nx - 5, 0, nz + 1],
+          position: [nx - 4, 0, nz + 5],
           angles: [0, 2.4, 0],
           init: "this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: { uniform: { typeName: 'TRYK_U_taki_wh' } },
@@ -905,7 +905,7 @@ export function buildAbydosSandboxMissionSqm() {
         {
           varName: 'npc_nagada_villager_4',
           type: 'C_man_1',
-          position: [nx + 6, 0, nz + 2],
+          position: [nx + 4, 0, nz + 5],
           angles: [0, 3.6, 0],
           init: "this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: {
@@ -924,7 +924,7 @@ export function buildAbydosSandboxMissionSqm() {
           varName: 'sg2_talia',
           type: 'xs_female',
           rank: 'CORPORAL',
-          position: [nx, 0, nz - 2],
+          position: [nx, 0, nz + 6],
           angles: [0, 3.14, 0],
           description: 'Talia of Abydos (SG-2 Linguist)',
           init: "this setName ['Talia of Abydos','Talia','of Abydos']; this setCaptive true; this disableAI 'MOVE';",
@@ -962,19 +962,19 @@ export function buildAbydosSandboxMissionSqm() {
       flags: 5,
       disableSimulation: true,
     }),
-    // Canyon walls framing box canyon around QUARRY_CENTER at r=45..52m
-    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx - 10, 0, qz + 46], angles: [0, 0.2, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx + 38, 0, qz + 48], angles: [0, 5.8, 0], disableSimulation: true }),
+    // Canyon walls framing box canyon around QUARRY_CENTER clear of 74.6x46.7m temple ruin
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx - 10, 0, qz + 52], angles: [0, 0.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx + 38, 0, qz + 54], angles: [0, 5.8, 0], disableSimulation: true }),
     buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx + 58, 0, qz], angles: [0, 4.7, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx + 38, 0, qz - 48], angles: [0, 3.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx + 38, 0, qz - 52], angles: [0, 3.2, 0], disableSimulation: true }),
     buildPropBlock({ type: 'Land_jbad_Boulder_01', position: [qx - 12, 0, qz - 46], angles: [0, 1.4, 0], disableSimulation: true }),
     buildPropBlock({ type: 'Land_jbad_Boulder_01B', position: [qx - 38, 0, qz - 28], angles: [0, 0.8, 0], disableSimulation: true }),
     buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [qx - 38, 0, qz + 28], angles: [0, 2.2, 0], disableSimulation: true }),
     // EMR-climbable Stealth Fissure stepped ledge along South-West rim
     buildPropBlock({ type: 'Land_jbad_stone_05', position: [qx - 44, 0, qz - 16], angles: [0, 0.5, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_temple_stones_sand', position: [qx - 38, 0.9, qz - 18], angles: [0, 0.9, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [qx - 32, 1.6, qz - 20], angles: [0, 1.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_temple_stones_sand', position: [qx - 26, 0.8, qz - 20], angles: [0, 2.0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_stone_05', position: [qx - 38, 0.7, qz - 18], angles: [0, 0.9, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [qx - 32, 1.4, qz - 20], angles: [0, 1.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_stone_05', position: [qx - 26, 0.7, qz - 20], angles: [0, 2.0, 0], disableSimulation: true }),
     // Pre-placed hidden rockfall boulders (revealed by SG2_fnc_triggerQuarryRockfall)
     buildPropBlock({
       name: 'sg2_rockfall_1',
@@ -1063,14 +1063,14 @@ export function buildAbydosSandboxMissionSqm() {
       name: 'sg2_parked_glider',
       type: 'SG_DeathGlider_heli',
       side: 'Empty',
-      position: [OFFWORLD_GATE_POS[0] + 55, 0, OFFWORLD_GATE_POS[2] - 15],
+      position: [OFFWORLD_GATE_POS[0] + 90, 0, OFFWORLD_GATE_POS[2] + 15],
       angles: [0, 2.3, 0],
       allowDamageZero: true,
     }),
     buildTriggerBlock({
       name: 'trig_parked_glider',
       text: 'Parked Death Glider Banter',
-      position: [OFFWORLD_GATE_POS[0] + 55, 0, OFFWORLD_GATE_POS[2] - 15],
+      position: [OFFWORLD_GATE_POS[0] + 90, 0, OFFWORLD_GATE_POS[2] + 15],
       a: 24,
       b: 24,
       c: 10,
