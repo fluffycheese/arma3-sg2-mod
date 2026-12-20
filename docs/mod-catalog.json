@@ -65,7 +65,7 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": true,
-      "notes": "Verified in Eden; confirmed includes flat SGC blue on-base BDUs, placeable Milky Way/Pegasus Stargates, DHDs, Iris, Gate Room ramp, consoles, P90s, and Jaffa/Goa'uld assets."
+      "notes": "Verified in Eden; confirmed includes flat SGC blue on-base BDUs, placeable Milky Way/Pegasus Stargates, DHDs, Iris, Gate Room ramp, consoles, P90s, native red Jaffa (sga_jaffa_red, caped sga_jaffa_red_leader - zero < 2 MB Ram-Guard armor retexture needed; avoid red Serpent helmets on Ram-Guard), Land_KN7_Abydos_Pyramid, sga_egypt_structure_sand, WL_BigTent_Brown, Medieval_well, and SG_DeathGlider_heli."
     },
     {
       "id": "sgc_identities_female_heads",
@@ -146,7 +146,7 @@
       "downloadFootprintMb": null,
       "lastUpdated": null,
       "arma218Compatible": true,
-      "notes": "Verified in Eden (paired with sgc_uniforms_tryk_fix 741196544; duplicate re-upload 779520435 omitted to save ~650 MB). Covers Temperate OD Green, Desert Recon, Arctic Cold-Weather, Black Ops Stealth, vests, headgear, packs, civilian formal suits, and casual wear."
+      "notes": "Verified in Eden (paired with sgc_uniforms_tryk_fix 741196544; duplicate re-upload 779520435 omitted to save ~650 MB). Covers Temperate OD Green, Desert Recon, Arctic Cold-Weather, Black Ops Stealth, vests, headgear, packs, civilian formal suits, casual wear, and native Abydonian desert robes (TRYK_U_taki_*, TRYK_ZARATAKI*, TRYK_Shemagh*), retiring the separate ep01_abydonian_civilians slot."
     },
     {
       "id": "sgc_uniforms_tryk_fix",
@@ -251,10 +251,10 @@
       "dependencies": [
         "cba_a3"
       ],
-      "downloadFootprintMb": 2300,
+      "downloadFootprintMb": 6771,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Canon 1997-2000 SG-1 Armory palette in one actively maintained CBA_A3-only pack (MP5A5/MP5SD, M9, M4A1, M16A2, G36, M249 SAW for Boone, marksman rifles, and C4 demolition charges), paired with P90 in stargate_workshop_core and vanilla SMG_03C_black. Replaces earlier SMA shortlist (which lacked MP5, M9, M16A2, G36, and C4); pending Eden verification."
+      "notes": "Canon 1997-2000 SG-1 Armory palette in one actively maintained CBA_A3-only pack (MP5A5/MP5SD6, M9, M4A1, M16A2, G36, M249 SAW for Boone, marksman rifles, and C4 demolition charges; 6,771 MB on disk), paired with P90 in stargate_workshop_core and vanilla SMG_03C_black. Replaces earlier SMA shortlist (which lacked MP5, M9, M16A2, G36, and C4); pending Eden verification."
     },
     {
       "id": "sg2_gameplay_hatg",
@@ -279,10 +279,10 @@
       "dependencies": [
         "cba_a3"
       ],
-      "downloadFootprintMb": null,
+      "downloadFootprintMb": 3,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Lightweight Antistasi Ultimate Community foliage/stance/weather/night AI occlusion mod with minimal hidden indicator; complements B-004 biome camouflageCoef. During Eden verification, confirm HATG CBA settings do not overwrite setUnitTrait ['camouflageCoef', ...]."
+      "notes": "Lightweight (3 MB) Antistasi Ultimate Community foliage/stance/weather/night AI occlusion mod with minimal hidden indicator; uses hatg_mirror occlusion and does not overwrite setUnitTrait ['camouflageCoef', ...], complementing B-004 biome camouflageCoef. Pending Eden verification."
     },
     {
       "id": "sg2_movement_em",
@@ -307,10 +307,10 @@
       "dependencies": [
         "cba_a3"
       ],
-      "downloadFootprintMb": null,
+      "downloadFootprintMb": 1,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Required climbing/vaulting animation and walkable surface asset base for sg2_movement_emr; zero ACE3 dependency; pending Eden verification."
+      "notes": "Required climbing/vaulting animation and walkable surface asset base (1 MB) for sg2_movement_emr; zero ACE3 dependency; pending Eden verification."
     },
     {
       "id": "sg2_movement_emr",
@@ -336,10 +336,10 @@
         "cba_a3",
         "sg2_movement_em"
       ],
-      "downloadFootprintMb": null,
+      "downloadFootprintMb": 1,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Smooth action-adventure vaulting and climbing over ruins, ledges, and barricades, configured via CBA settings for low stamina cost; zero ACE3 dependency; pending Eden verification."
+      "notes": "Smooth 1 MB action-adventure vaulting and climbing over ruins, ledges, and barricades, configured via CBA settings for low stamina cost; zero ACE3 dependency; pending Eden verification."
     },
     {
       "id": "sg2_ai_lambs_suppression",
@@ -364,10 +364,10 @@
       "dependencies": [
         "cba_a3"
       ],
-      "downloadFootprintMb": null,
+      "downloadFootprintMb": 1,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Standalone ~1 MB CfgBrains config mod that penalizes AI turning snap-shots and lengthens firefights under suppression without hijacking AI waypoints/FSM; pairs with native @SG2_Core anti-aimbot setSkill profiles while keeping LAMBS_Danger.fsm and VCOM AI forbidden; pending Eden verification."
+      "notes": "Standalone 1 MB pure CfgBrains config mod (zero FSM/scripts) that penalizes AI turning snap-shots and lengthens firefights under suppression without hijacking AI waypoints/FSM; pairs with native @SG2_Core anti-aimbot setSkill profiles while keeping LAMBS_Danger.fsm and VCOM AI forbidden; pending Eden verification."
     },
     {
       "id": "sg2_ui_dui_squad_radar",
@@ -392,10 +392,10 @@
       "dependencies": [
         "cba_a3"
       ],
-      "downloadFootprintMb": null,
+      "downloadFootprintMb": 2,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Compact ~3 MB compass and squadmate radar/status HUD for Mass Effect-style squad situational awareness; zero ACE3 hard dependency; pending Eden verification."
+      "notes": "Compact 2 MB Diwako original compass and squadmate radar/status HUD for Mass Effect-style squad situational awareness; zero ACE3 hard dependency; pending Eden verification."
     },
     {
       "id": "ep01_terrain_abydos_great_dunes",
@@ -408,33 +408,15 @@
         "ep01"
       ],
       "dependencies": [],
-      "downloadFootprintMb": null,
+      "downloadFootprintMb": 116,
       "lastUpdated": null,
       "arma218Compatible": true,
-      "notes": "Verified in Eden on Arma 3 2.18+; Jakerod's 7.6 km pure sand-dune terrain for Episode 1 (Abydos) with zero heavy dependencies."
-    },
-    {
-      "id": "ep01_abydonian_civilians",
-      "title": "Episode 1 Abydonian Desert Robes & Civilians",
-      "workshopId": null,
-      "category": "faction",
-      "modpackTier": "episode_addon",
-      "status": "scouted",
-      "targetEpisodes": [
-        "ep01"
-      ],
-      "dependencies": [
-        "cba_a3"
-      ],
-      "downloadFootprintMb": null,
-      "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Disposable Episode 1 wardrobe candidate providing Abydonian desert robes and headscarves for Kasuf, villagers, and Talia's quarry intro (plus Dr. Jackson's jacket). Civilian attire is already covered by sgc_uniforms_rds_civilians (612930542) in season_core, leaving only desert robes (Iraqi/Syrian Style Civilians, 931560748) pending Eden check."
+      "notes": "Verified in Eden on Arma 3 2.18+; Jakerod's 7.6 km pure sand-dune terrain (116 MB) for Episode 1 (Abydos) with zero heavy dependencies."
     },
     {
       "id": "ep01_abydos_ruins_props",
-      "title": "Episode 1 Abydos Desert Ruins & Quarry Props",
-      "workshopId": null,
+      "title": "JBAD",
+      "workshopId": "520618345",
       "category": "props",
       "modpackTier": "episode_addon",
       "status": "scouted",
@@ -442,10 +424,10 @@
         "ep01"
       ],
       "dependencies": [],
-      "downloadFootprintMb": null,
+      "downloadFootprintMb": 3045,
       "lastUpdated": null,
       "arma218Compatible": null,
-      "notes": "Compact desert sandstone, pyramid, and quarry ruin structures for manual Eden placement on Great Dunes if not already covered by Stargate Workshop core and vanilla assets. Shortlisted candidate: JBAD (520618345), pending Eden verification."
+      "notes": "Desert sandstone buildings and ruin props (3,045 MB) for manual Eden placement on Great Dunes alongside Stargate Workshop core (Land_KN7_Abydos_Pyramid, sga_egypt_structure_sand, WL_BigTent_Brown, Medieval_well) and vanilla desert rock cover; pending Eden verification."
     },
     {
       "id": "ep02_terrain_temperate",

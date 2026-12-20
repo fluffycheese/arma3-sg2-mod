@@ -61,12 +61,13 @@ This document captures deferred feature ideas, core mod polish items, and archit
 ## 3. Armory, Deployment Kits & SGC Hub Polish
 
 ### `B-004` · Armory Deployment Kit Selector UI & `camouflageCoef` Consequence Runtime
-- **Status**: Deferred (Post-`ep00` / Pre-`ep01` Armory Implementation, Spec Locked in [`docs/armory-loadouts.md`](armory-loadouts.md))
+- **Status**: Implemented (IDD 5500 Armory Kit + Curated Weapon Selector & camouflageCoef Runtime; Ready for Abydos Sandbox Verification)
 - **Target Slice**: `@SG2_Core` Armory 2D UI & Off-World Loadout Runtime (`ep01+`)
 - **Context & Design**:
   - Implement the 2D **SGC Hub** Armory squad-wide Deployment Kit selector (`kit_01_onbase`..`kit_07_casual`) plus per-member weapon and **SGC Research Unlock** swaps strictly referencing **Season Core Modpack** and vanilla Arma 3 classnames (`armoryMustUseSeasonCoreOnly: true`).
   - Add Gate Room ramp mismatch banter when **SG-2** approaches **Gate Transit** in an environment-mismatched kit (e.g., On-Base Blue or Service Dress for an off-world deployment).
   - Apply native SQF `setUnitTrait ["camouflageCoef", ...]` modifiers and manageable extreme-environment penalties (such as `ep08` arctic exposure without `kit_04_arctic`) while keeping **Brute-Force Fallback** paths free of progression blocks.
+  - **Parked Optional Polish (Non-Blocking for `ep01`)**: Tiny `< 1 MB` Ram-horn forehead emblem facewear texture for First Prime Bak'en / Ram-Guard leaders (native caped `sga_jaffa_red_leader` covers `ep01` without custom armor retextures).
 
 ### `B-005` · Populated **SGC Hub** Ambient NPCs & Background Activity
 - **Status**: Implemented in `ep00.VR` & `sgc_hub_master.VR` (Ready for In-Game Walkthrough Sign-Off)
