@@ -334,12 +334,12 @@ SG2_fnc_auditPlacement = {
 };
 
 SG2_fnc_edenOnMissionLoad = {
-    private _padsFile = getMissionPath "terrain_pads.sqf";
-    private _exists = (_padsFile != "") && {fileExists _padsFile};
-    diag_log format ["[SG2_TERRAIN] Eden OnMissionLoad: padsFile=%1 exists=%2", _padsFile, _exists];
+    private _padsRel = "terrain_pads.sqf";
+    private _exists = fileExists _padsRel;
+    diag_log format ["[SG2_TERRAIN] Eden OnMissionLoad: padsRel=%1 exists=%2", _padsRel, _exists];
     if (_exists) then {
         missionNamespace setVariable ["sg2_terrain_pads_raw_backup", createHashMap];
-        call compile preprocessFileLineNumbers _padsFile;
+        call compile preprocessFileLineNumbers _padsRel;
         if (!isNil "SG2_TERRAIN_PADS") then {
             private _count = [SG2_TERRAIN_PADS] call SG2_fnc_applyTerrainPads;
             systemChat format [

@@ -145,6 +145,9 @@ test('fn_terrainPads.sqf, terrain_pads.sqf, init.sqf, and sg2_eden_tools templat
   assert.match(fnText, /SG2_fnc_auditPlacement\s*=/);
   assert.match(fnText, /\[SG2_AUDIT\] OVERLAP/);
   assert.match(fnText, /SG2_fnc_edenOnMissionLoad\s*=/);
+  assert.match(fnText, /private _padsRel = "terrain_pads\.sqf";/);
+  assert.match(fnText, /fileExists _padsRel/);
+  assert.doesNotMatch(fnText, /getMissionPath/);
   assert.match(fnText, /SG2_fnc_edenLevelUnderSelected\s*=/);
 
   const padsSqf = buildAbydosSandboxTerrainPadsSqf();
