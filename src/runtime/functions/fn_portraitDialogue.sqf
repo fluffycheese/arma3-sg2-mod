@@ -23,6 +23,14 @@ SG2_fnc_setDialogueCeasefire = {
             _candidates pushBackUnique _protagonist;
         };
 
+        private _povUnitId = missionNamespace getVariable ["sg2_pov_unit_id", ""];
+        if (_povUnitId != "") then {
+            private _povUnit = missionNamespace getVariable [_povUnitId, objNull];
+            if (!isNull _povUnit) then {
+                _candidates pushBackUnique _povUnit;
+            };
+        };
+
         {
             _x params ["", "_unitId"];
             private _u = missionNamespace getVariable [_unitId, objNull];
@@ -65,6 +73,180 @@ SG2_fnc_setDialogueCeasefire = {
     true
 };
 
+SG2_fnc_setPovCombatFreeze = {
+    params [["_enable", true, [true]]];
+
+    if (_enable) exitWith {
+        if (missionNamespace getVariable ["sg2_pov_freeze_active", false]) exitWith {true};
+
+        private _frozen = [];
+        {
+            if (
+                !isNull _x &&
+                {alive _x} &&
+                {!isPlayer _x} &&
+                {!(_x in (units group player))} &&
+                {(_x getVariable ["sg2_is_hostile", false]) || {[side group _x, west] call BIS_fnc_sideIsEnemy}}
+            ) then {
+                _frozen pushBack [_x, simulationEnabled _x];
+                _x disableAI "ALL";
+                _x enableSimulation false;
+            };
+        } forEach allUnits;
+
+        missionNamespace setVariable ["sg2_pov_frozen_units", _frozen];
+        missionNamespace setVariable ["sg2_pov_freeze_active", true];
+        true
+    };
+
+    if !(missionNamespace getVariable ["sg2_pov_freeze_active", false]) exitWith {false};
+    missionNamespace setVariable ["sg2_pov_freeze_active", false];
+
+    {
+        _x params ["_u", "_wasSimEnabled"];
+        if (!isNull _u) then {
+            _u enableSimulation _wasSimEnabled;
+            if (alive _u && {!(_u getVariable ["sg2_yielded", false])}) then {
+                _u enableAI "ALL";
+            };
+        };
+    } forEach (missionNamespace getVariable ["sg2_pov_frozen_units", []]);
+
+    missionNamespace setVariable ["sg2_pov_frozen_units", []];
+    true
+};
+
+SG2_fnc_resolvePovContextLabel = {
+    params [
+        ["_node", createHashMap, [createHashMap]],
+        ["_povUnitId", "", [""]],
+        ["_zoneId", "", [""]]
+    ];
+
+    private _explicit = _node getOrDefault ["povContextLabel", ""];
+    if (_explicit != "") exitWith {_explicit};
+
+    private _voiceProfiles = missionNamespace getVariable ["SG2_EP_VOICE_PROFILES", createHashMap];
+    private _shortKey = if ((_povUnitId find "sg2_") == 0) then {_povUnitId select [4]} else {_povUnitId};
+    private _vp = _voiceProfiles getOrDefault [_povUnitId, _voiceProfiles getOrDefault [_shortKey, createHashMap]];
+    private _povName = _vp getOrDefault ["characterName", ""];
+    if (_povName == "") then {
+        _povName = if (_povUnitId == "sg2_sterling") then {
+            "Dr. Julian Sterling"
+        } else {
+            private _povUnit = missionNamespace getVariable [_povUnitId, objNull];
+            if (!isNull _povUnit) then {name _povUnit} else {_povUnitId}
+        };
+    };
+
+    private _lowZone = toLower _zoneId;
+    private _zoneLabel = if (_lowZone find "abydos" >= 0 && {_lowZone find "dhd" >= 0}) then {
+        "Abydos DHD"
+    } else {
+        if (_zoneId != "") then {_zoneId} else {"Field Vignette"}
+    };
+
+    format ["POV: %1 - %2", _povName, _zoneLabel]
+};
+
+SG2_fnc_startPovCamera = {
+    params [
+        ["_povUnitId", "", [""]],
+        ["_speakerUnitId", "", [""]]
+    ];
+    if (_povUnitId == "") exitWith {false};
+
+    private _prevCam = missionNamespace getVariable ["sg2_pov_camera", objNull];
+    if (!isNull _prevCam) then {
+        _prevCam cameraEffect ["terminate", "back"];
+        camDestroy _prevCam;
+        missionNamespace setVariable ["sg2_pov_camera", objNull];
+    };
+
+    missionNamespace setVariable ["sg2_pov_unit_id", _povUnitId];
+    missionNamespace setVariable ["sg2_pov_speaker_id", _speakerUnitId];
+    missionNamespace setVariable ["sg2_pov_active", true];
+    missionNamespace setVariable ["sg2_pov_ending", false];
+    missionNamespace setVariable ["sg2_pov_end_token", (missionNamespace getVariable ["sg2_pov_end_token", 0]) + 1];
+
+    [true] call SG2_fnc_setDialogueCeasefire;
+    [true] call SG2_fnc_setPovCombatFreeze;
+
+    if (hasInterface) then {
+        private _povUnit = missionNamespace getVariable [_povUnitId, objNull];
+        private _speakerUnit = missionNamespace getVariable [_speakerUnitId, objNull];
+        if (!isNull _povUnit) then {
+            private _povPos = getPosATL _povUnit;
+            private _speakerPos = if (!isNull _speakerUnit && {_speakerUnit != _povUnit}) then {
+                getPosATL _speakerUnit
+            } else {
+                _povUnit getPos [2.8, getDir _povUnit]
+            };
+            private _midPos = [
+                ((_povPos select 0) + (_speakerPos select 0)) * 0.5,
+                ((_povPos select 1) + (_speakerPos select 1)) * 0.5,
+                ((_povPos select 2) max (_speakerPos select 2)) + 1.35
+            ];
+            private _dirToSpeaker = _povPos getDir _speakerPos;
+            private _camPos = _midPos getPos [3.4, _dirToSpeaker + 72];
+            _camPos set [2, (_midPos select 2) + 0.25];
+
+            private _cam = "camera" camCreate _camPos;
+            _cam camPrepareTarget _midPos;
+            _cam camPrepareFOV 0.58;
+            _cam camCommitPrepared 0;
+            _cam cameraEffect ["internal", "back"];
+            missionNamespace setVariable ["sg2_pov_camera", _cam];
+        };
+    };
+
+    true
+};
+
+SG2_fnc_endPovCamera = {
+    params [["_skipExitBeat", false, [true]]];
+    if !(missionNamespace getVariable ["sg2_pov_active", false]) exitWith {false};
+
+    private _finishTeardown = {
+        private _cam = missionNamespace getVariable ["sg2_pov_camera", objNull];
+        if (!isNull _cam) then {
+            _cam cameraEffect ["terminate", "back"];
+            camDestroy _cam;
+            missionNamespace setVariable ["sg2_pov_camera", objNull];
+        };
+
+        [false] call SG2_fnc_setPovCombatFreeze;
+        missionNamespace setVariable ["sg2_pov_active", false];
+        missionNamespace setVariable ["sg2_pov_unit_id", ""];
+        missionNamespace setVariable ["sg2_pov_speaker_id", ""];
+        missionNamespace setVariable ["sg2_pov_context_label", ""];
+        missionNamespace setVariable ["sg2_pov_ending", false];
+
+        if (isNull (findDisplay 5200) && {isNull (findDisplay 5300)}) then {
+            [false] call SG2_fnc_setDialogueCeasefire;
+        };
+    };
+
+    if (_skipExitBeat || {!hasInterface}) exitWith {
+        [] call _finishTeardown;
+        true
+    };
+
+    if (missionNamespace getVariable ["sg2_pov_ending", false]) exitWith {true};
+    missionNamespace setVariable ["sg2_pov_ending", true];
+    private _endToken = (missionNamespace getVariable ["sg2_pov_end_token", 0]) + 1;
+    missionNamespace setVariable ["sg2_pov_end_token", _endToken];
+
+    [_finishTeardown, _endToken] spawn {
+        params ["_teardownCode", "_tok"];
+        uiSleep 1.5;
+        if ((missionNamespace getVariable ["sg2_pov_end_token", -1]) != _tok) exitWith {};
+        [] call _teardownCode;
+    };
+
+    true
+};
+
 SG2_fnc_onPortraitDialogueEachFrame = {
     if (isNull (findDisplay 5200)) exitWith {false};
 
@@ -94,8 +276,10 @@ SG2_fnc_onPortraitDialogueKeyDown = {
     params ["_displayOrCtrl", "_dikCode", "_shift", "_ctrl", "_alt"];
     disableSerialization;
 
-    // Allow DIK_ESCAPE (1) to close IDD 5200 natively and trigger onUnload suspend cleanup.
-    if (_dikCode == 1) exitWith {false};
+    // Block DIK_ESCAPE (1) during mandatory povUnitId vignettes; otherwise close IDD 5200 natively.
+    if (_dikCode == 1) exitWith {
+        missionNamespace getVariable ["sg2_pov_active", false]
+    };
 
     private _isAdvanceKey = _dikCode in [28, 57, 156];
     private _isNumberKey = _dikCode >= 2 && {_dikCode <= 7};
@@ -138,6 +322,10 @@ SG2_fnc_onPortraitDialogueLoad = {
     params [["_display", displayNull, [displayNull]]];
     disableSerialization;
 
+    if (!isNil "SG2_fnc_stopFieldBanter") then {
+        [true] call SG2_fnc_stopFieldBanter;
+    };
+
     uiNamespace setVariable ["sg2_dialogue_opened_at", diag_tickTime];
     uiNamespace setVariable ["sg2_auto_advance_at", -1];
     uiNamespace setVariable ["sg2_auto_advance_mode", ""];
@@ -168,8 +356,14 @@ SG2_fnc_onPortraitDialogueUnload = {
     };
 
     [] call SG2_fnc_stopLineAudio;
-    if (isNull (findDisplay 5300)) then {
-        [false] call SG2_fnc_setDialogueCeasefire;
+    if (missionNamespace getVariable ["sg2_pov_active", false]) then {
+        if !(missionNamespace getVariable ["sg2_pov_ending", false]) then {
+            [false] call SG2_fnc_endPovCamera;
+        };
+    } else {
+        if (isNull (findDisplay 5300)) then {
+            [false] call SG2_fnc_setDialogueCeasefire;
+        };
     };
     if (missionNamespace getVariable ["sg2_in_sgc_walk_mode", false] && {!isNull player}) then {
         missionNamespace setVariable ["sg2_lshift_jog_held", false];
@@ -282,6 +476,11 @@ SG2_fnc_playLineAudio = {
 };
 
 SG2_fnc_buildTelemetrySummary = {
+    if (missionNamespace getVariable ["sg2_pov_active", false]) exitWith {
+        private _povLabel = missionNamespace getVariable ["sg2_pov_context_label", "POV: Alternate Perspective"];
+        format ["<t color='#ffd27a'>%1</t>", _povLabel]
+    };
+
     private _specialists = missionNamespace getVariable [
         "SG2_EP_SQUAD_ROSTER",
         [
@@ -373,7 +572,15 @@ SG2_fnc_renderDialogueLine = {
 
         private _gazeMap = missionNamespace getVariable ["SG2_EP_PORTRAIT_GAZE", createHashMap];
         private _gaze = _gazeMap getOrDefault [_portraitId, "left"];
-        private _preferredSide = if (_gaze == "right") then {"left"} else {"right"};
+        private _povActive = missionNamespace getVariable ["sg2_pov_active", false];
+        private _povUnitId = missionNamespace getVariable ["sg2_pov_unit_id", ""];
+        private _povShort = if ((_povUnitId find "sg2_") == 0) then {_povUnitId select [4]} else {_povUnitId};
+        private _povPortraitId = _node getOrDefault ["povPortraitId", format ["portrait_%1", _povShort]];
+        private _preferredSide = if (_povActive && {_portraitId == _povPortraitId}) then {
+            "left"
+        } else {
+            if (_gaze == "right") then {"left"} else {"right"}
+        };
 
         private _leftChar = missionNamespace getVariable ["sg2_active_left_char", ""];
         private _rightChar = missionNamespace getVariable ["sg2_active_right_char", ""];
@@ -606,7 +813,10 @@ SG2_fnc_advanceDialogueLine = {
 };
 
 SG2_fnc_openDialogueNode = {
-    params [["_nodeId", "", [""]]];
+    params [
+        ["_nodeId", "", [""]],
+        ["_skipPovEstablish", false, [true]]
+    ];
     disableSerialization;
 
     private _nodes = missionNamespace getVariable ["SG2_EP_DIALOGUE_NODES", createHashMap];
@@ -615,17 +825,57 @@ SG2_fnc_openDialogueNode = {
         false
     };
 
+    if (!isNil "SG2_fnc_stopFieldBanter") then {
+        [true] call SG2_fnc_stopFieldBanter;
+    };
+
     [] call SG2_fnc_stopLineAudio;
     uiNamespace setVariable ["sg2_auto_advance_at", -1];
     uiNamespace setVariable ["sg2_auto_advance_mode", ""];
 
     private _node = _nodes get _nodeId;
+    private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
+    private _defaultProtagId = _meta getOrDefault ["protagonistUnitId", "sg2_mercer"];
+    private _nodePovId = _node getOrDefault ["povUnitId", ""];
+    private _isAlternatePov = (_nodePovId != "" && {_nodePovId != _defaultProtagId});
     private _prevZoneId = missionNamespace getVariable ["sg2_active_pane_zone_id", ""];
     private _nodeZoneId = _node getOrDefault ["zoneId", ""];
     private _nodeTriggerId = _node getOrDefault ["triggerId", ""];
     private _nodeIsTerminal = _node getOrDefault ["isTerminal", false];
     private _nodeKind = _node getOrDefault ["kind", "narrative"];
     private _nodePortraitId = _node getOrDefault ["portraitId", "portrait_mercer"];
+
+    private _deferPovOpen = false;
+    if (_isAlternatePov) then {
+        private _povLabel = [_node, _nodePovId, _nodeZoneId] call SG2_fnc_resolvePovContextLabel;
+        missionNamespace setVariable ["sg2_pov_context_label", _povLabel];
+
+        private _needsPovStart = !(missionNamespace getVariable ["sg2_pov_active", false]) ||
+            {(missionNamespace getVariable ["sg2_pov_unit_id", ""]) != _nodePovId};
+        if (_needsPovStart) then {
+            private _speakerUnitId = _node getOrDefault ["speakerUnitId", _node getOrDefault ["speaker", ""]];
+            [_nodePovId, _speakerUnitId] call SG2_fnc_startPovCamera;
+        };
+
+        if (!_skipPovEstablish && {isNull (findDisplay 5200)} && {hasInterface}) then {
+            private _openToken = (missionNamespace getVariable ["sg2_pov_open_token", 0]) + 1;
+            missionNamespace setVariable ["sg2_pov_open_token", _openToken];
+            missionNamespace setVariable ["sg2_pov_establishing", true];
+            [_nodeId, _openToken] spawn {
+                params ["_targetNodeId", "_tok"];
+                uiSleep 1.5;
+                if ((missionNamespace getVariable ["sg2_pov_open_token", -1]) != _tok) exitWith {};
+                missionNamespace setVariable ["sg2_pov_establishing", false];
+                [_targetNodeId, true] call SG2_fnc_openDialogueNode;
+            };
+            _deferPovOpen = true;
+        };
+    } else {
+        if (missionNamespace getVariable ["sg2_pov_active", false]) then {
+            [true] call SG2_fnc_endPovCamera;
+        };
+    };
+    if (_deferPovOpen) exitWith {true};
 
     missionNamespace setVariable ["sg2_active_dialogue_node_id", _nodeId];
     if (!_nodeIsTerminal && {_nodeZoneId != ""} && {_nodeTriggerId != "trig_gate_transit_abydos"}) then {
@@ -646,17 +896,26 @@ SG2_fnc_openDialogueNode = {
         missionNamespace setVariable ["sg2_active_right_tile", ""];
 
         private _defaultTiles = missionNamespace getVariable ["SG2_EP_DEFAULT_LISTENER_TILES", createHashMap];
-        if (_nodeZoneId in _defaultTiles) then {
-            (_defaultTiles get _nodeZoneId) params ["_defPortraitId", "_defBgId", "_defFlip", "_defCompTex"];
-            if (_defPortraitId != "" && {_defPortraitId != _nodePortraitId}) then {
-                private _gazeMap = missionNamespace getVariable ["SG2_EP_PORTRAIT_GAZE", createHashMap];
-                private _defGaze = _gazeMap getOrDefault [_defPortraitId, "left"];
-                if (_defGaze == "right") then {
-                    missionNamespace setVariable ["sg2_active_left_char", _defPortraitId];
-                    missionNamespace setVariable ["sg2_active_left_tile", _defCompTex];
-                } else {
-                    missionNamespace setVariable ["sg2_active_right_char", _defPortraitId];
-                    missionNamespace setVariable ["sg2_active_right_tile", _defCompTex];
+        if (_isAlternatePov) then {
+            private _povShort = if ((_nodePovId find "sg2_") == 0) then {_nodePovId select [4]} else {_nodePovId};
+            private _povPortraitId = _node getOrDefault ["povPortraitId", format ["portrait_%1", _povShort]];
+            if (_povPortraitId != "" && {_povPortraitId != _nodePortraitId}) then {
+                missionNamespace setVariable ["sg2_active_left_char", _povPortraitId];
+                missionNamespace setVariable ["sg2_active_left_tile", _povPortraitId];
+            };
+        } else {
+            if (_nodeZoneId in _defaultTiles) then {
+                (_defaultTiles get _nodeZoneId) params ["_defPortraitId", "_defBgId", "_defFlip", "_defCompTex"];
+                if (_defPortraitId != "" && {_defPortraitId != _nodePortraitId}) then {
+                    private _gazeMap = missionNamespace getVariable ["SG2_EP_PORTRAIT_GAZE", createHashMap];
+                    private _defGaze = _gazeMap getOrDefault [_defPortraitId, "left"];
+                    if (_defGaze == "right") then {
+                        missionNamespace setVariable ["sg2_active_left_char", _defPortraitId];
+                        missionNamespace setVariable ["sg2_active_left_tile", _defCompTex];
+                    } else {
+                        missionNamespace setVariable ["sg2_active_right_char", _defPortraitId];
+                        missionNamespace setVariable ["sg2_active_right_tile", _defCompTex];
+                    };
                 };
             };
         };
@@ -738,8 +997,12 @@ SG2_fnc_selectDialogueChoice = {
             missionNamespace setVariable ["sg2_ready_for_observation_finale", true];
             [] call SG2_fnc_onObservationFinale;
         } else {
+            private _wasPovActive = missionNamespace getVariable ["sg2_pov_active", false];
             if (!isNull (findDisplay 5200)) then {
                 closeDialog 0;
+            };
+            if (_wasPovActive && {!(missionNamespace getVariable ["sg2_pov_ending", false])}) then {
+                [false] call SG2_fnc_endPovCamera;
             };
         };
         true

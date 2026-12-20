@@ -193,6 +193,16 @@ SG2_fnc_applyEnemyAiProfile = {
     _unit setVariable ["sg2_ai_profile_applied", true, false];
     _unit setVariable ["sg2_is_hostile", true, false];
 
+    private _leaderClasses = [
+        "sga_jaffa_red_leader",
+        "sga_jaffa_leader",
+        "sga_jaffa_gold_leader",
+        "sga_jaffa_black_leader"
+    ];
+    if (toLower (typeOf _unit) in _leaderClasses || {_unit getVariable ["sg2_patrol_leader", false]}) then {
+        [_unit] call SG2_fnc_registerPatrolLeader;
+    };
+
     if !(_unit getVariable ["sg2_hit_feedback_attached", false]) then {
         _unit setVariable ["sg2_hit_feedback_attached", true, false];
         _unit addEventHandler ["Hit", {
@@ -210,6 +220,70 @@ SG2_fnc_applyEnemyAiProfile = {
                     playSound "ClickSoft";
                 };
             };
+        }];
+    };
+
+    true
+};
+
+SG2_fnc_triggerLeaderCommandDisruption = {
+    params [
+        ["_leader", objNull, [objNull]],
+        ["_groupOrUnits", grpNull, [grpNull, []]]
+    ];
+    if (!isNull _leader && {_leader getVariable ["sg2_leader_disruption_fired", false]}) exitWith {false};
+    if (!isNull _leader) then {
+        _leader setVariable ["sg2_leader_disruption_fired", true, false];
+    };
+
+    private _targets = if (_groupOrUnits isEqualType grpNull) then {
+        private _grp = _groupOrUnits;
+        if (isNull _grp && {!isNull _leader}) then {
+            _grp = group _leader;
+        };
+        if (isNull _grp) then {[]} else {units _grp}
+    } else {
+        _groupOrUnits
+    };
+
+    private _survivors = _targets select {
+        !isNull _x &&
+        {alive _x} &&
+        {_x != _leader} &&
+        {!isPlayer _x} &&
+        {!(_x getVariable ["sg2_yielded", false])}
+    };
+
+    {
+        if (local _x) then {
+            _x setSuppression 0.85;
+            private _curAcc = _x skill "aimingAccuracy";
+            _x setSkill ["aimingAccuracy", (_curAcc * 0.60) max 0.05];
+            _x setSkill ["courage", 0.15];
+            private _curShake = _x skill "aimingShake";
+            _x setSkill ["aimingShake", (_curShake + 0.25) min 1.0];
+            _x allowFleeing 0.45;
+        };
+        _x setVariable ["sg2_command_disrupted", true, false];
+    } forEach _survivors;
+
+    if (!isNil "CBA_fnc_localEvent") then {
+        ["SG2_LeaderDown", [_leader, _survivors]] call CBA_fnc_localEvent;
+    };
+
+    true
+};
+
+SG2_fnc_registerPatrolLeader = {
+    params [["_unit", objNull, [objNull]]];
+    if (isNull _unit) exitWith {false};
+
+    _unit setVariable ["sg2_patrol_leader", true, true];
+    if !(_unit getVariable ["sg2_patrol_leader_eh_attached", false]) then {
+        _unit setVariable ["sg2_patrol_leader_eh_attached", true, false];
+        _unit addEventHandler ["Killed", {
+            params ["_killed"];
+            [_killed, group _killed] call SG2_fnc_triggerLeaderCommandDisruption;
         }];
     };
 

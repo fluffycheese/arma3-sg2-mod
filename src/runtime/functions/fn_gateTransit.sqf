@@ -17,19 +17,29 @@ SG2_fnc_executeGateTransit = {
 
     cutText ["", "BLACK OUT", 0.6];
 
-    private _destInSgc = !isNil "SG2_fnc_findSgcBase" && {
-        !isNull ([_targetPos, 95, false] call SG2_fnc_findSgcBase)
+    private _destInSgc = false;
+    if (!isNil "SG2_fnc_findSgcBase") then {
+        private _destBase = [_targetPos, 95, true] call SG2_fnc_findSgcBase;
+        if (!isNull _destBase) then {
+            _destInSgc = ((ASLToAGL (getPosASL _destBase)) distance2D _targetPos) <= 95;
+        };
     };
     if (!_destInSgc) then {
         [] call SG2_fnc_clearSgcWalkMode;
         if (!isNil "SG2_fnc_restoreExteriorRenderState") then {
             [] call SG2_fnc_restoreExteriorRenderState;
         };
+    } else {
+        missionNamespace setVariable ["sg2_in_sgc_walk_mode", true];
+        missionNamespace setVariable ["sg2_lshift_jog_held", false];
+        if (!isNull player) then {
+            player forceWalk true;
+        };
     };
 
     private _squad = units (group player);
     {
-        if (alive _x && {!(_x getVariable ["sg2_incapacitated", false])}) then {
+        if (alive _x && {!(_x getVariable ["sg2_incapacitated", false])} && {lifeState _x != "INCAPACITATED"}) then {
             private _offset = [_forEachIndex * 1.5, -(_forEachIndex * 1.5), 0];
             _x setPos (_targetPos vectorAdd _offset);
             _x setDir _targetDir;
@@ -37,6 +47,143 @@ SG2_fnc_executeGateTransit = {
     } forEach _squad;
 
     cutText ["", "BLACK IN", 1.2];
+    true
+};
+
+SG2_fnc_resolveSgcRampAnchor = {
+    private _sgcBase = if (!isNil "SG2_fnc_findSgcBase") then {
+        [] call SG2_fnc_findSgcBase
+    } else {
+        objNull
+    };
+    if (!isNull _sgcBase) exitWith {
+        private _posASL = (getPosASL _sgcBase) vectorAdd (_sgcBase vectorModelToWorld [-11.95, -2.5, 1.1]);
+        [ASLToAGL _posASL, getDir _sgcBase]
+    };
+    [[1000, 970, 0], 0]
+};
+
+SG2_fnc_triggerGateDialFx = {
+    params [
+        ["_gateRef", "sg2_gate_sgc", ["", objNull]],
+        ["_mode", "dial", [""]]
+    ];
+    private _gateObj = if (_gateRef isEqualType objNull) then {
+        _gateRef
+    } else {
+        missionNamespace getVariable [_gateRef, objNull]
+    };
+
+    private _fxPosASL = [1000, 961.5, 2.2];
+    if (!isNull _gateObj) then {
+        _fxPosASL = (getPosASL _gateObj) vectorAdd [0, 0, 2.2];
+    } else {
+        if (_gateRef isEqualType "" && {getMarkerType _gateRef != ""}) then {
+            _fxPosASL = (AGLToASL (getMarkerPos _gateRef)) vectorAdd [0, 0, 2.2];
+        } else {
+            ([] call SG2_fnc_resolveSgcRampAnchor) params ["_rampPos"];
+            _fxPosASL = (AGLToASL _rampPos) vectorAdd [0, 0, 1.8];
+        };
+    };
+
+    if (hasInterface) then {
+        private _isKawoosh = (toLower _mode) == "kawoosh";
+        private _soundClass = if (_isKawoosh) then {"SG2_GateKawoosh"} else {"SG2_GateDial"};
+        if (isClass (missionConfigFile >> "CfgSounds" >> _soundClass) && {!isNil "playSoundUI"}) then {
+            playSoundUI [_soundClass, 0.9, 1.0];
+        };
+        if (_isKawoosh) then {
+            addCamShake [1.5, 1.2, 18];
+        };
+
+        // World-space #lightpoint via setPosASL (never attachTo on static House structures).
+        [_fxPosASL, _isKawoosh] spawn {
+            params ["_posASL", "_kawoosh"];
+            private _light = "#lightpoint" createVehicleLocal [0, 0, 0];
+            _light setPosASL _posASL;
+            if (_kawoosh) then {
+                _light setLightColor [0.18, 0.85, 1.0];
+                _light setLightAmbient [0.08, 0.38, 0.55];
+                _light setLightIntensity 4800;
+                _light setLightAttenuation [2.0, 1.0, 0.18, 0.02, 12, 24];
+                sleep 1.8;
+            } else {
+                _light setLightColor [1.0, 0.62, 0.18];
+                _light setLightAmbient [0.32, 0.18, 0.05];
+                _light setLightIntensity 2600;
+                _light setLightAttenuation [1.5, 1.0, 0.25, 0.03, 10, 18];
+                sleep 2.2;
+            };
+            if (!isNull _light) then {
+                deleteVehicle _light;
+            };
+        };
+    };
+
+    true
+};
+
+SG2_fnc_startOffworldReturnDial = {
+    params [
+        ["_holdoutSec", 6.5, [0]],
+        ["_gateRef", "sg2_gate_offworld", ["", objNull]]
+    ];
+    if (missionNamespace getVariable ["sg2_return_gate_ready", false]) exitWith {true};
+    if (missionNamespace getVariable ["sg2_return_dial_active", false]) exitWith {false};
+
+    private _duration = (_holdoutSec max 5) min 8;
+    missionNamespace setVariable ["sg2_return_dial_active", true];
+
+    [_gateRef, "dial"] call SG2_fnc_triggerGateDialFx;
+    if (hasInterface) then {
+        titleText [
+            format ["Dialing Earth... Hold the Gate for %1s and transmit SG-2 GDO!", _duration],
+            "PLAIN DOWN",
+            0.5
+        ];
+        hintSilent "Return Dial Active: Hold position until SGC confirms SG-2 GDO.";
+    };
+
+    [_duration, _gateRef] spawn {
+        params ["_holdSec", "_gateTarget"];
+        private _deadline = diag_tickTime + _holdSec;
+        private _survived = true;
+
+        while {diag_tickTime < _deadline} do {
+            if (!isNull player && {!alive player}) exitWith {
+                _survived = false;
+            };
+            sleep 0.25;
+        };
+
+        missionNamespace setVariable ["sg2_return_dial_active", false];
+        if (!_survived) exitWith {false};
+
+        [_gateTarget, "kawoosh"] call SG2_fnc_triggerGateDialFx;
+        missionNamespace setVariable ["sg2_gdo_confirmed", true];
+        missionNamespace setVariable ["sg2_return_gate_ready", true];
+
+        private _confirmLine = "SGC Control: SG-2 GDO confirmed. Iris is open. Step through the Event Horizon!";
+        private _played = false;
+        if (!isNil "SG2_fnc_playFieldBanter") then {
+            private _banterEntry = createHashMapFromArray [
+                ["id", "gdo_confirmed"],
+                ["lines", [
+                    createHashMapFromArray [
+                        ["speakerName", "SGC Control"],
+                        ["text", _confirmLine]
+                    ]
+                ]]
+            ];
+            _played = [_banterEntry] call SG2_fnc_playFieldBanter;
+        };
+        if (!_played && {hasInterface}) then {
+            titleText [_confirmLine, "PLAIN DOWN", 0.6];
+            hintSilent "Return Gate open! Step into the Event Horizon to return to SGC.";
+        };
+        true
+    };
+
     true
 };
 
@@ -210,9 +357,99 @@ SG2_fnc_onGateTransit = {
         };
         true
     } else {
-        missionNamespace setVariable ["sg2_gate_transit_fired", true];
-        // Off-world return transit places SG-2 back on the SGC Hub Gate Room ramp for Episode Debrief.
-        [[1000, 970, 0], 0] call SG2_fnc_executeGateTransit;
-        true
+        if (missionNamespace getVariable ["sg2_gate_transit_in_progress", false]) exitWith {false};
+
+        private _playerInSgc = false;
+        if (!isNil "SG2_fnc_isUnitInsideSgcHub" && {!isNull player}) then {
+            _playerInSgc = [player] call SG2_fnc_isUnitInsideSgcHub;
+        } else {
+            private _sgcBase = if (!isNil "SG2_fnc_findSgcBase") then {
+                [] call SG2_fnc_findSgcBase
+            } else {
+                objNull
+            };
+            if (!isNull _sgcBase && {!isNull player}) then {
+                _playerInSgc = ((ASLToAGL (getPosASL _sgcBase)) distance2D (getPosASL player)) <= 95;
+            } else {
+                if (!isNull player) then {
+                    _playerInSgc = (player distance2D [1000, 970, 0]) <= 95;
+                };
+            };
+        };
+
+        if (_playerInSgc) then {
+            // Outbound transit (SGC Hub -> off-world): warn on kit mismatch, dial FX, transit, apply camo, auto-save.
+            // Does NOT commit Season Dossier yet (commits at Episode Debrief per ADR-0003).
+            missionNamespace setVariable ["sg2_gate_transit_in_progress", true];
+            if (!isNil "SG2_fnc_checkRampKitMismatch") then {
+                [] call SG2_fnc_checkRampKitMismatch;
+            };
+
+            ["sg2_gate_sgc", "kawoosh"] call SG2_fnc_triggerGateDialFx;
+
+            private _offworldPos = [2500, 2500, 0];
+            private _offworldDir = 0;
+            private _offworldGate = missionNamespace getVariable ["sg2_gate_offworld", objNull];
+            if (!isNull _offworldGate) then {
+                _offworldDir = getDir _offworldGate;
+                _offworldPos = (ASLToAGL (getPosASL _offworldGate)) vectorAdd [sin _offworldDir * 3.5, cos _offworldDir * 3.5, 0];
+            } else {
+                if (getMarkerType "sg2_gate_offworld" != "") then {
+                    _offworldPos = getMarkerPos "sg2_gate_offworld";
+                    _offworldDir = markerDir "sg2_gate_offworld";
+                } else {
+                    diag_log "[SG2] Warning: sg2_gate_offworld object/marker missing; using fallback [2500,2500,0].";
+                };
+            };
+
+            [_offworldPos, _offworldDir] call SG2_fnc_executeGateTransit;
+            [] call SG2_fnc_clearSgcWalkMode;
+            if (!isNil "SG2_fnc_restoreExteriorRenderState") then {
+                [] call SG2_fnc_restoreExteriorRenderState;
+            };
+            if (!isNil "SG2_fnc_applyBiomeCamo") then {
+                [] call SG2_fnc_applyBiomeCamo;
+            };
+
+            missionNamespace setVariable ["sg2_return_gate_ready", false];
+            missionNamespace setVariable ["sg2_player_offworld", true];
+            missionNamespace setVariable ["sg2_outbound_transit_completed", true];
+            missionNamespace setVariable ["sg2_gate_transit_in_progress", false];
+
+            if (!isNil "SG2_fnc_storyBeatAutoSave") then {
+                ["outbound_offworld_arrival"] call SG2_fnc_storyBeatAutoSave;
+            };
+            true
+        } else {
+            // Return transit (off-world -> SGC Hub Gate Room ramp) requires GDO confirmation.
+            if !(missionNamespace getVariable ["sg2_return_gate_ready", false]) exitWith {
+                if (hasInterface) then {
+                    hintSilent "Dial Earth and transmit SG-2 GDO to open the return Gate first.";
+                };
+                false
+            };
+
+            missionNamespace setVariable ["sg2_gate_transit_fired", true];
+            missionNamespace setVariable ["sg2_gate_transit_in_progress", true];
+            ["sg2_gate_offworld", "kawoosh"] call SG2_fnc_triggerGateDialFx;
+
+            ([] call SG2_fnc_resolveSgcRampAnchor) params ["_rampPos", "_rampDir"];
+            [_rampPos, _rampDir] call SG2_fnc_executeGateTransit;
+
+            missionNamespace setVariable ["sg2_player_offworld", false];
+            missionNamespace setVariable ["sg2_in_sgc_walk_mode", true];
+            missionNamespace setVariable ["sg2_lshift_jog_held", false];
+            if (!isNull player) then {
+                player forceWalk true;
+            };
+            missionNamespace setVariable ["sg2_gate_transit_in_progress", false];
+
+            // Hand off to Episode Debrief; staged flags commit only when debrief completes (ADR-0003).
+            missionNamespace setVariable ["sg2_ready_for_episode_debrief", true];
+            if (hasInterface) then {
+                hintSilent "Welcome back to SGC, SG-2. Report for Episode Debrief.";
+            };
+            true
+        };
     };
 };
