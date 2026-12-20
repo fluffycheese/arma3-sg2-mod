@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DEFAULT_VAULT_DIR } from '../assets/vault.ts';
+import { DEFAULT_VAULT_DIR, loadRepoEnv } from '../assets/vault.ts';
 import { buildCoreAddon } from './build-core-addon.ts';
 import { buildEpisode } from './build-episodes.ts';
 import { generateArmaLauncherPresetHtml, type ArmaPresetModEntry } from './workshop/preset-html.ts';
@@ -333,8 +333,11 @@ export async function packageWorkshopCore(
     'utf8',
   );
 
+  const repoEnv = loadRepoEnv(rootDir);
+  const steamUser =
+    process.env.STEAM_USER?.trim() || repoEnv.STEAM_USER?.trim() || '<STEAM_USER>';
   const steamcmdCommand =
-    `nix-shell -p steamcmd --run 'steamcmd +login <STEAM_USER> +workshop_build_item ${path.resolve(vdfPath)} +quit'`;
+    `NIXPKGS_ALLOW_UNFREE=1 nix-shell -p steamcmd --run 'steamcmd +login ${steamUser} +workshop_build_item ${path.resolve(vdfPath)} +quit'`;
 
   return {
     channel,

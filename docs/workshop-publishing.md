@@ -17,6 +17,8 @@ Runbook for staging and publishing `@SG2_Core` to Steam Workshop from Linux usin
 
 ## First-Time Upload (`playtest` Channel)
 
+Before your very first upload, accept the Steam Workshop Legal Agreement once in Steam or a browser (`https://steamcommunity.com/sharedfiles/workshoplegalagreement`) and optionally set `STEAM_USER=<your_steam_login>` in repo-local `.env` (username only, never your password).
+
 1. Hydrate local vault assets and verify checks:
    ```bash
    npm run assets:sync
@@ -34,7 +36,7 @@ Runbook for staging and publishing `@SG2_Core` to Steam Workshop from Linux usin
    - `required-items.txt` (checklist of all verified **Season Core Modpack** Workshop IDs)
 3. Upload interactively via native Linux `steamcmd`:
    ```bash
-   nix-shell -p steamcmd --run \
+   NIXPKGS_ALLOW_UNFREE=1 nix-shell -p steamcmd --run \
      'steamcmd +login <STEAM_USER> +workshop_build_item /abs/path/to/build/workshop/playtest/workshop.vdf +quit'
    ```
 4. Copy the minted `PublishedFileId` into `docs/workshop-channels.json` under `channels.playtest.core.publishedId` and re-run `npm run package:workshop -- --channel playtest` so `meta.cpp` and `SG2_Ep00_Playtest.html` include the real Workshop ID.
@@ -59,7 +61,7 @@ Runbook for staging and publishing `@SG2_Core` to Steam Workshop from Linux usin
 ```bash
 npm run check
 npm run package:workshop -- --channel playtest --changenote "Describe changes"
-nix-shell -p steamcmd --run \
+NIXPKGS_ALLOW_UNFREE=1 nix-shell -p steamcmd --run \
   'steamcmd +login <STEAM_USER> +workshop_build_item /abs/path/to/build/workshop/playtest/workshop.vdf +quit'
 ```
 

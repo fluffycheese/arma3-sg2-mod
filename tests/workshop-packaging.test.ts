@@ -231,6 +231,8 @@ describe('Steam Workshop Packaging Pipeline', () => {
       for (const dep of summary.requiredSeasonCoreMods) {
         assert.ok(checklist.includes(dep.workshopId));
       }
+      assert.ok(summary.steamcmdCommand.includes('NIXPKGS_ALLOW_UNFREE=1'));
+      assert.ok(summary.steamcmdCommand.includes('workshop.vdf'));
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }
