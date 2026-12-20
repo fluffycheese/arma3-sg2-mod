@@ -50,6 +50,7 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
       'description.ext',
       'generated/ep00_cfg_sounds.hpp',
       'generated/ep00_dialogue_graph.sqf',
+      'generated/ep00_opening_credits.sqf',
       'generated/ep00_recap_selector.sqf',
       'generated/ep00_sgc_crew_tasks.sqf',
       'init.sqf',
@@ -87,14 +88,19 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcHub.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_interiorManager.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcAmbientCrew.sqf'));
+    assert.ok(files['init.sqf'].includes('functions\\fn_openingCredits.sqf'));
     assert.ok(files['init.sqf'].includes('generated\\ep00_sgc_crew_tasks.sqf'));
+    assert.ok(files['init.sqf'].includes('generated\\ep00_opening_credits.sqf'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_buildSgcHubFacility;'));
+    assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initOpeningCredits;'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initSgcZoneTriggers;'));
     assert.ok(files['description.ext'].includes('class CfgIdentities'));
     assert.ok(files['description.ext'].includes('class sg2_id_mercer'));
     assert.ok(files['description.ext'].includes('#include "ui\\portrait_dialogue.hpp"'));
     assert.ok(files['description.ext'].includes('#include "ui\\recap_selector.hpp"'));
+    assert.ok(files['description.ext'].includes('#include "ui\\opening_credits.hpp"'));
     assert.ok(files['description.ext'].includes('#include "generated\\ep00_cfg_sounds.hpp"'));
+    assert.ok(files['generated/ep00_opening_credits.sqf'].includes('SG2_EP_OPENING_CREDITS = createHashMapFromArray'));
     assert.ok(files['generated/ep00_sgc_crew_tasks.sqf'].includes('SG2_SGC_CREW_TASKS = createHashMapFromArray'));
     assert.ok(files['generated/ep00_sgc_crew_tasks.sqf'].includes('sgc_ep00_leader_7'));
   });
@@ -103,6 +109,7 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
     const runtimeFiles = [
       'src/runtime/ui/portrait_dialogue.hpp',
       'src/runtime/ui/recap_selector.hpp',
+      'src/runtime/ui/opening_credits.hpp',
       'src/runtime/functions/fn_stagedState.sqf',
       'src/runtime/functions/fn_portraitDialogue.sqf',
       'src/runtime/functions/fn_engagementPosture.sqf',

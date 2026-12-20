@@ -108,10 +108,13 @@ This document captures deferred feature ideas, core mod polish items, and archit
 ## 5. Cold-Open Credits & Dual-Pane Portrait Polish (Post-`ep00`)
 
 ### `B-008` · Dynamic Per-Episode 1997 TV Opening Credits Overlay (`@SG2_Core`)
-- **Status**: Deferred (Parked Post-`ep00`)
-- **Target Slice**: `@SG2_Core` Cold-Open & Title Sequence (`ep01+`)
+- **Status**: Implemented (`IDD 5400` fullscreen overlay, build-time `Cinzel` SVG-to-DXT5 `.paa` cards, shared `.ogv` master in `@SG2_Core`, ready for in-game verification)
+- **Target Slice**: `@SG2_Core` Opening Title Sequence (`ep00+`)
 - **Context & Design**:
-  - Render dynamic per-Episode 1997 TV opening credits (`RscTitles` / structured text overlay) on top of clean, textless `intro_s01_*` `.ogv` video masters (such as `video\intro_s01_sterling.ogv` or Guest Detachment `intro_s01_talia.ogv`) so each **Episode** displays Episode title, guest cast, and crew credits without baking duplicate per-Episode video binaries into the **Media Asset Vault**.
+  - Plays in-mission right after **Episode** load (holding the 3D world on black and fading directly into gameplay on finish or skip) for all **Episodes** including `ep00` (keeping `ep00`'s `prologue_cold_open` end video intact until replaced by the Season 1 launch trailer).
+  - Clean textless 60s `intro_s01_<variant>.ogv` masters (with muxed 48 kHz stereo Vorbis `theme_sg2_opening` audio) and shared regular-cast / verified **Season Core Modpack** `.paa` cards live once inside `@SG2_Core` (`sg2_main_menu.pbo`), keeping per-**Episode** `.pbo` archives lean.
+  - Compiles `Cinzel` 600/700 SVG credit cards (fonts in gitignored `.sg2-vault/fonts/`, offline fallback to serif / pure-JS RGBA) into cached transparent DXT5 `.paa` textures from **Episode Manifest** + [`docs/mod-catalog.json`](mod-catalog.json): **Starring** (`01.40s-15.20s`, Slot 4 swaps Sterling vs Talia), verified-only **Season Core Modpack** (`15.40s-29.40s`), **Guest Starring** (`29.65s-36.10s`, blank when empty), **Guest Modpack** (`37.45s-42.95s` lower-left bust margin, blank when empty), and Gate Room Title Slam (`55.85s-59.50s`).
+  - Runtime dialog `IDD 5400` (`src/runtime/ui/opening_credits.hpp` + `src/runtime/functions/fn_openingCredits.sqf`) places `RscVideo` inside `controlsBackground >> VideoGroup` (`IDC 5410`), cross-fades `.paa` cards via `ctrlSetFade`/`ctrlCommit`, supports single-press `Space`/`Esc` fade-out skip with an auto-hiding hint, and exposes CBA setting `SG2_OC_autoPlayMode` (`Always Play` / `First Time Per Episode` / `Skip Automatically`). `fn_sgcHub.sqf` holds `ep00`'s Elevator PA summons until credits complete or skip.
 
 ### `B-009` · Un-Mirrored `portrait_mercer_right` Cutout for Eye-to-Eye 1-on-1s (Upstream `B-007`)
 - **Status**: Deferred (Awaiting Upstream `arma3-sg2-story` `B-007` Asset Hydration)

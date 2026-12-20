@@ -32,6 +32,18 @@ export interface WorkshopDependenciesSpec {
   episodeAddon: string[];
 }
 
+export interface OpeningCreditsStarringEntry {
+  role: string;
+  name: string;
+}
+
+export interface OpeningCreditsOverrideSpec {
+  videoVariant?: 'sterling' | 'talia';
+  starring?: OpeningCreditsStarringEntry[];
+  guestStarring?: string[];
+  subtitleOverride?: string;
+}
+
 export interface AssetLockEntry {
   sha256: string;
   kind: MediaAssetKind;
@@ -168,6 +180,7 @@ export interface EpisodeManifest {
   protagonistUnitId?: string;
   modVerificationStatus?: ModVerificationStatus;
   workshopDependencies?: WorkshopDependenciesSpec;
+  openingCredits?: OpeningCreditsOverrideSpec;
   commitTrigger: CommitTrigger;
   voiceProfiles: Record<string, VoiceProfileSpec>;
   spatialEntities: SpatialEntitiesSpec;

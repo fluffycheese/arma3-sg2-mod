@@ -32,6 +32,11 @@ import {
   type EpisodeManifest,
 } from './manifest-loader.ts';
 import {
+  buildEpisodeOpeningCreditsPlan,
+  loadModCatalogForCredits,
+} from './opening-credits.ts';
+import { renderCreditCardPaa } from './opening-credits-render.ts';
+import {
   compileEpisodeToFiles,
   validateSqfBracketBalance,
 } from './sqf-codegen.ts';
@@ -423,7 +428,7 @@ export async function buildEpisode(
     : path.join(rootDir, DEFAULT_VAULT_DIR);
   const ttsCacheDir = path.join(rootDir, 'build', 'tts-cache');
   const portraitCacheDir = path.join(rootDir, 'build', 'portrait-cache');
-  const videoCacheDir = path.join(rootDir, 'build', 'video-cache');
+  const coreCacheDir = path.join(rootDir, 'build', 'core-cache');
   const ffmpegBin = resolveFfmpegBinary();
 
   const manifest = loadEpisodeManifest(episodeId, options.storyRepoDir);
@@ -455,7 +460,11 @@ export async function buildEpisode(
       rootDir,
     });
 
-    const generatedMap = compileEpisodeToFiles(manifest, { cacheDir: ttsCacheDir });
+    const catalogPath = path.join(rootDir, 'docs', 'mod-catalog.json');
+    const generatedMap = compileEpisodeToFiles(manifest, {
+      cacheDir: ttsCacheDir,
+      catalogPath,
+    });
 
     for (const [relPath, content] of Object.entries(generatedMap)) {
       const bracketErrors = validateSqfBracketBalance(content, relPath);
@@ -639,25 +648,21 @@ export async function buildEpisode(
       scenePlatesCopied.push(relSplash);
     }
 
-    // Transcode prologue_cold_open .mp4 -> .ogv when present in vault and ffmpeg is available
-    if (manifest.commitTrigger === 'prologue_cold_open') {
-      const videoAsset = resolveVerifiedVaultAsset(
-        vaultDir,
-        manifest,
-        'intro_s01_sterling',
-        'video_clip',
-      );
-      const rawMp4Path = videoAsset?.filePath ?? resolveVaultPath(vaultDir, 'video/intro_s01_sterling.mp4');
-      if (fs.existsSync(rawMp4Path) && fs.statSync(rawMp4Path).isFile()) {
-        const mp4Sha = videoAsset?.sha256 ?? computeSha256(fs.readFileSync(rawMp4Path));
-        const cachedOgvPath = path.join(videoCacheDir, `${mp4Sha}.ogv`);
-        if (transcodeColdOpenVideoOgv(ffmpegBin, rawMp4Path, cachedOgvPath)) {
-          const destVideoRel = 'video/intro_s01_sterling.ogv';
-          const destVideoAbs = path.join(stagingDir, destVideoRel);
-          fs.mkdirSync(path.dirname(destVideoAbs), { recursive: true });
-          fs.copyFileSync(cachedOgvPath, destVideoAbs);
-          videoFilesCopied.push(destVideoRel);
-        }
+    // Render dynamic Opening Credits Cinzel SVG -> cached transparent DXT5 .paa cards (B-008).
+    // Shared cards are also packed into @SG2_Core; keeping mission copies enables standalone Eden runs.
+    // The 60s clean textless .ogv video master lives once in @SG2_Core (sg2_main_menu.pbo).
+    {
+      const catalogMods = loadModCatalogForCredits(path.join(rootDir, 'docs', 'mod-catalog.json'));
+      const creditsPlan = buildEpisodeOpeningCreditsPlan(manifest, catalogMods);
+      const creditsOutDir = path.join(stagingDir, 'credits');
+      fs.mkdirSync(creditsOutDir, { recursive: true });
+      for (const cue of creditsPlan.cues) {
+        const paaBuf = renderCreditCardPaa(cue, {
+          vaultDir,
+          cacheDir: coreCacheDir,
+          ffmpegBin,
+        });
+        fs.writeFileSync(path.join(creditsOutDir, `${cue.cardId}.paa`), paaBuf);
       }
     }
 

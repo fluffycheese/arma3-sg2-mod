@@ -62,10 +62,15 @@ SG2_fnc_finishObservationFinalePostDialog = {
     };
 
     private _relVideo = "video\intro_s01_sterling.ogv";
-    private _resolvedVideo = if (!isNil {getMissionPath _relVideo} && {fileExists (getMissionPath _relVideo)}) then {
-        getMissionPath _relVideo
+    private _coreVideo = "\sg2_main_menu\video\intro_s01_sterling.ogv";
+    private _resolvedVideo = if (fileExists _coreVideo) then {
+        _coreVideo
     } else {
-        _relVideo
+        if (!isNil {getMissionPath _relVideo} && {fileExists (getMissionPath _relVideo)}) then {
+            getMissionPath _relVideo
+        } else {
+            _relVideo
+        }
     };
     if (hasInterface && {fileExists _resolvedVideo || {fileExists _relVideo}} && {!isNil "BIS_fnc_playVideo"}) then {
         private _videoScript = [_resolvedVideo] spawn BIS_fnc_playVideo;

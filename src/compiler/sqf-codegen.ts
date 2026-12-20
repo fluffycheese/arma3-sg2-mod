@@ -20,10 +20,15 @@ import {
   type EpisodeManifest,
   type VoiceProfileSpec,
 } from './manifest-loader.ts';
+import {
+  buildEpisodeOpeningCreditsPlan,
+  loadModCatalogForCredits,
+} from './opening-credits.ts';
 import { SGC_STORY_CREW, resolveEpisodeSgcCrew } from './sgc-hub-roster.ts';
 
 export interface CompileEpisodeOptions {
   cacheDir?: string;
+  catalogPath?: string;
 }
 
 function escapeRegExp(text: string): string {
@@ -364,6 +369,40 @@ function generateSgcCrewTasksSqf(manifest: EpisodeManifest): string {
   ].join('\n');
 }
 
+function generateOpeningCreditsSqf(
+  manifest: EpisodeManifest,
+  catalogPath?: string,
+): string {
+  const epId = manifest.episodeId;
+  const catalogMods = loadModCatalogForCredits(catalogPath);
+  const plan = buildEpisodeOpeningCreditsPlan(manifest, catalogMods);
+
+  const payload = {
+    episodeId: plan.episodeId,
+    videoVariant: plan.videoVariant,
+    videoPath: plan.videoPath,
+    fallbackVideoPath: plan.fallbackVideoPath,
+    durationSec: plan.durationSec,
+    cues: plan.cues.map((cue) => [
+      cue.startSec,
+      cue.endSec,
+      cue.fadeInSec,
+      cue.fadeOutSec,
+      cue.slotKind,
+      cue.primaryPaaPath,
+      cue.fallbackPaaPath,
+    ]),
+  };
+
+  return [
+    `// Generated Opening Credits schedule for ${epId} (${manifest.title})`,
+    '// Cattle, Not Pets: Do not edit manually; regenerate via "npm run build".',
+    '',
+    `SG2_EP_OPENING_CREDITS = ${toSqfValue(payload, 0)};`,
+    '',
+  ].join('\n');
+}
+
 function generateDescriptionExt(manifest: EpisodeManifest): string {
   const epId = manifest.episodeId;
   const identityClasses = SGC_STORY_CREW.map((member) => {
@@ -415,6 +454,7 @@ function generateDescriptionExt(manifest: EpisodeManifest): string {
     '',
     '#include "ui\\portrait_dialogue.hpp"',
     '#include "ui\\recap_selector.hpp"',
+    '#include "ui\\opening_credits.hpp"',
     `#include "generated\\${epId}_cfg_sounds.hpp"`,
     '',
   ].join('\n');
@@ -436,10 +476,12 @@ function generateInitSqf(manifest: EpisodeManifest): string {
     'call compile preprocessFileLineNumbers "functions\\fn_combatFeel.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_interiorManager.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_sgcAmbientCrew.sqf";',
+    'call compile preprocessFileLineNumbers "functions\\fn_openingCredits.sqf";',
     '',
     `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_dialogue_graph.sqf`)};`,
     `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_recap_selector.sqf`)};`,
     `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_sgc_crew_tasks.sqf`)};`,
+    `call compile preprocessFileLineNumbers ${escapeSqfString(`generated\\${epId}_opening_credits.sqf`)};`,
     '',
     '[] call SG2_fnc_initStagedState;',
     '[] call SG2_fnc_initCombatFeel;',
@@ -454,6 +496,7 @@ function generateInitSqf(manifest: EpisodeManifest): string {
     '',
     '// Build 3D SGC Hub facility, HUD waypoints, and 4.2m proximity zone triggers',
     '[] call SG2_fnc_buildSgcHubFacility;',
+    '[] call SG2_fnc_initOpeningCredits;',
     '[] call SG2_fnc_initSgcZoneTriggers;',
     '',
   ].join('\n');
@@ -475,6 +518,7 @@ export function compileEpisodeToFiles(
     [`generated/${epId}_cfg_sounds.hpp`]: generateCfgSoundsHpp(manifest),
     [`generated/${epId}_recap_selector.sqf`]: generateRecapSelectorSqf(manifest),
     [`generated/${epId}_sgc_crew_tasks.sqf`]: generateSgcCrewTasksSqf(manifest),
+    [`generated/${epId}_opening_credits.sqf`]: generateOpeningCreditsSqf(manifest, options.catalogPath),
   };
 }
 

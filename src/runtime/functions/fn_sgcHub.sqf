@@ -791,6 +791,12 @@ SG2_fnc_initSgcZoneTriggers = {
         };
         [] call SG2_fnc_initHubSpaceKeyHandler;
 
+        // Hold Elevator PA summons until Opening Credits finish or are skipped
+        waitUntil {
+            sleep 0.1;
+            !(missionNamespace getVariable ["sg2_opening_credits_active", false])
+        };
+
         // Auto-open incoming Elevator PA summons once display 46 is ready when ep00 starts at zone_sgc_elevator.
         if ("zone_sgc_elevator" in _zones && {!(missionNamespace getVariable ["sg2_elevator_opened", false])}) then {
             sleep 0.25;

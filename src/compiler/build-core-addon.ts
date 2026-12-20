@@ -42,6 +42,14 @@ import {
   renderSg2SmallIconRgba,
   validatePaaBuffer,
 } from './paa-encoder.ts';
+import {
+  buildEpisodeOpeningCreditsPlan,
+  collectSharedOpeningCreditCues,
+  loadModCatalogForCredits,
+  resolveEpisodeVideoVariant,
+  type OpeningCreditsVariant,
+} from './opening-credits.ts';
+import { renderCreditCardPaa } from './opening-credits-render.ts';
 import { packPbo, type PboInputFile } from './pbo-packer.ts';
 import { compileEpisodeToFiles, validateSqfBracketBalance } from './sqf-codegen.ts';
 
@@ -240,6 +248,10 @@ function collectMissionDirectoryFiles(
   manifest: EpisodeManifest,
   mapSuffix: string,
   cacheDir: string,
+  catalogPath: string,
+  vaultDir: string,
+  coreCacheDir: string,
+  ffmpegBin: string,
 ): PboInputFile[] {
   const relScenarioRoot = `scenarios\\${manifest.episodeId}.${mapSuffix}`;
   if (
@@ -256,6 +268,10 @@ function collectMissionDirectoryFiles(
           stack.push(abs);
         } else if (entry.isFile()) {
           const relSub = path.relative(missionDir, abs).replace(/\//g, '\\');
+          const relLower = relSub.toLowerCase();
+          // Shared credits & clean textless intro videos live once in @SG2_Core (sg2_main_menu.pbo)
+          if (relLower.startsWith('credits\\shared_') && relLower.endsWith('.paa')) continue;
+          if (relLower.startsWith('video\\intro_s01_') && relLower.endsWith('.ogv')) continue;
           out.push({
             relativePath: `${relScenarioRoot}\\${relSub}`,
             content: fs.readFileSync(abs),
@@ -268,7 +284,7 @@ function collectMissionDirectoryFiles(
 
   // Fallback when missionBuildDir has not been compiled yet (assemble full playable tree from src/)
   const files: PboInputFile[] = [];
-  const compiled = compileEpisodeToFiles(manifest, { cacheDir });
+  const compiled = compileEpisodeToFiles(manifest, { cacheDir, catalogPath });
   for (const [relPath, content] of Object.entries(compiled)) {
     files.push({
       relativePath: `${relScenarioRoot}\\${relPath.replace(/\//g, '\\')}`,
@@ -323,6 +339,22 @@ function collectMissionDirectoryFiles(
     relativePath: `${relScenarioRoot}\\portraits\\scene_splash_khnum.jpg`,
     content: createSceneStubJpeg1024x576('splash_khnum'),
   });
+
+  // Include per-Episode credit cards (shared cards live once in sg2_main_menu.pbo)
+  const fallbackCatalogMods = loadModCatalogForCredits(catalogPath);
+  const fallbackCreditsPlan = buildEpisodeOpeningCreditsPlan(manifest, fallbackCatalogMods);
+  for (const cue of fallbackCreditsPlan.cues) {
+    if (cue.scope !== 'episode') continue;
+    const paaBuf = renderCreditCardPaa(cue, {
+      vaultDir,
+      cacheDir: coreCacheDir,
+      ffmpegBin,
+    });
+    files.push({
+      relativePath: `${relScenarioRoot}\\${cue.fallbackPaaPath}`,
+      content: paaBuf,
+    });
+  }
 
   return files;
 }
@@ -614,8 +646,86 @@ export async function buildCoreAddon(
     menuMusicBuf = createMinimalOggStub('theme_sg2_opening');
   }
 
-  // 5. Prepare Upcoming Preview Cards & Pack sg2_main_menu.pbo
+  // 5. Prepare Upcoming Preview Cards, Shared Opening Credits Media & Pack sg2_main_menu.pbo
   const episodeIds = options.episodeIds ?? ['ep00'];
+  const modCatalogPath = path.join(rootDir, 'docs', 'mod-catalog.json');
+  const modCatalog: CatalogRawJson = fs.existsSync(modCatalogPath)
+    ? (JSON.parse(fs.readFileSync(modCatalogPath, 'utf8')) as CatalogRawJson)
+    : { mods: [] };
+  const creditCatalogMods = loadModCatalogForCredits(modCatalogPath);
+
+  const loadedManifests = episodeIds.map((epId) =>
+    loadEpisodeManifest(epId, options.storyRepoDir),
+  );
+  const requiredVariants = new Set<OpeningCreditsVariant>(['sterling']);
+  for (const manifest of loadedManifests) {
+    requiredVariants.add(resolveEpisodeVideoVariant(manifest));
+  }
+
+  // Transcode clean textless 60s opening intro .ogv masters once into sg2_main_menu.pbo (B-008)
+  const sharedCreditsPboFiles: PboInputFile[] = [];
+  for (const variant of [...requiredVariants].sort()) {
+    const variantMp4Path = resolveVaultPath(vaultDir, `video/intro_s01_${variant}.mp4`);
+    let variantOgvBuf: Buffer;
+    if (fs.existsSync(variantMp4Path) && fs.statSync(variantMp4Path).isFile()) {
+      const mp4Sha = computeSha256(fs.readFileSync(variantMp4Path));
+      const cachedIntroOgv = path.join(
+        videoCacheDir,
+        `${mp4Sha}_intro_s01_${variant}_720p_v1.ogv`,
+      );
+      if (
+        runFfmpegToFile(
+          ffmpegBin,
+          [
+            '-v',
+            'error',
+            '-y',
+            '-i',
+            variantMp4Path,
+            '-vf',
+            'scale=1280:720,fps=30,format=yuv420p',
+            '-c:v',
+            'libtheora',
+            '-q:v',
+            '6',
+            '-c:a',
+            'libvorbis',
+            '-ar',
+            '48000',
+            '-ac',
+            '2',
+            '-q:a',
+            '5',
+          ],
+          cachedIntroOgv,
+        )
+      ) {
+        variantOgvBuf = fs.readFileSync(cachedIntroOgv);
+      } else {
+        variantOgvBuf = createMinimalOggStub(`intro_s01_${variant}`);
+      }
+    } else {
+      variantOgvBuf = createMinimalOggStub(`intro_s01_${variant}`);
+    }
+    sharedCreditsPboFiles.push({
+      relativePath: `video\\intro_s01_${variant}.ogv`,
+      content: variantOgvBuf,
+    });
+  }
+
+  // Render shared regular cast & verified Season Core Modpack Cinzel .paa cards once into sg2_main_menu.pbo
+  const sharedCreditCues = collectSharedOpeningCreditCues([...requiredVariants], creditCatalogMods);
+  for (const cue of sharedCreditCues) {
+    const paaBuf = renderCreditCardPaa(cue, {
+      vaultDir,
+      cacheDir: coreCacheDir,
+      ffmpegBin,
+    });
+    sharedCreditsPboFiles.push({
+      relativePath: cue.fallbackPaaPath,
+      content: paaBuf,
+    });
+  }
   const buildSpotlightPaa = (
     candidates: string[],
     vfFilter: string,
@@ -702,22 +812,17 @@ export async function buildCoreAddon(
       { relativePath: 'data\\empty_ca.paa', content: emptyCaPaa },
       { relativePath: 'video\\menu_stargate_pans.ogv', content: menuVideoBuf },
       { relativePath: 'music\\theme_sg2_opening.ogg', content: menuMusicBuf },
+      ...sharedCreditsPboFiles,
       ...previewPboFiles,
     ],
   });
   fs.writeFileSync(path.join(addonsDir, 'sg2_main_menu.pbo'), sg2MainMenuPbo);
 
   // 6. Pack sg2_missions_<epId>.pbo for each target Episode
-  const modCatalogPath = path.join(rootDir, 'docs', 'mod-catalog.json');
-  const modCatalog: CatalogRawJson = fs.existsSync(modCatalogPath)
-    ? (JSON.parse(fs.readFileSync(modCatalogPath, 'utf8')) as CatalogRawJson)
-    : { mods: [] };
-
   const pbosBuilt = ['addons/sg2_main_menu.pbo'];
   const episodesRegistered: string[] = [];
 
-  episodeIds.forEach((epId, index) => {
-    const manifest = loadEpisodeManifest(epId, options.storyRepoDir);
+  loadedManifests.forEach((manifest, index) => {
     const mapSuffix = EPISODE_MAP_SUFFIXES[manifest.episodeId] ?? 'VR';
     const order = Number.parseInt(manifest.episodeId.replace(/\D+/g, ''), 10) || index;
     const requirements = resolveEpisodeAddonRequirements(manifest, modCatalog);
@@ -755,6 +860,10 @@ export async function buildCoreAddon(
       manifest,
       mapSuffix,
       ttsCacheDir,
+      modCatalogPath,
+      vaultDir,
+      coreCacheDir,
+      ffmpegBin,
     );
 
     const pboName = `sg2_missions_${manifest.episodeId}.pbo`;
