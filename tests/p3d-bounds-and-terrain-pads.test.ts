@@ -144,6 +144,10 @@ test('fn_terrainPads.sqf, terrain_pads.sqf, init.sqf, and sg2_eden_tools templat
   assert.match(fnText, /addMissionEventHandler\s*\[\s*"Loaded"/);
   assert.match(fnText, /SG2_fnc_auditPlacement\s*=/);
   assert.match(fnText, /\[SG2_AUDIT\] OVERLAP/);
+  assert.match(fnText, /\[SG2_AUDIT\] NPC_FLOATING/);
+  assert.match(fnText, /\[SG2_AUDIT\] WP_UNSUPPORTED/);
+  assert.match(fnText, /\[SG2_AUDIT\] WP_BLOCKED/);
+  assert.match(fnText, /lineIntersectsSurfaces/);
   assert.match(fnText, /SG2_fnc_edenOnMissionLoad\s*=/);
   assert.match(fnText, /private _padsRel = "terrain_pads\.sqf";/);
   assert.match(fnText, /fileExists _padsRel/);

@@ -281,6 +281,95 @@ SG2_fnc_startStationTask = {
     true
 };
 
+SG2_fnc_hasFloorSupport = {
+    params [
+        ["_posASL", [], [[]]],
+        ["_ignoreObj", objNull, [objNull]]
+    ];
+    if (count _posASL != 3) exitWith {false};
+
+    private _x = _posASL select 0;
+    private _y = _posASL select 1;
+    private _z = _posASL select 2;
+    if (abs (_z - (getTerrainHeightASL [_x, _y])) <= 0.35) exitWith {true};
+
+    private _hits = lineIntersectsSurfaces [
+        [_x, _y, _z + 0.6],
+        [_x, _y, _z - 0.6],
+        _ignoreObj,
+        objNull,
+        true,
+        1,
+        "ROADWAY",
+        "GEOM"
+    ];
+    (count _hits) > 0
+};
+
+SG2_fnc_validateIndoorPatrolRoute = {
+    params [
+        ["_unit", objNull, [objNull]],
+        ["_nonCycleWps", [], [[]]]
+    ];
+    if (isNull _unit || {count _nonCycleWps < 2}) exitWith {false};
+
+    private _startASL = getPosASL _unit;
+    private _floorAslZ = _startASL select 2;
+    private _terrainZ = getTerrainHeightASL _startASL;
+    // Option A guardrail: never run native AI Move waypoints on elevated floors inside custom House buildings.
+    if (_floorAslZ > (_terrainZ + 0.5)) exitWith {
+        diag_log format ["[SG2] WARNING: Demoted elevated indoor patrol %1 to stationary (z=%2m terrain=%3m)", vehicleVarName _unit, _floorAslZ toFixed 2, _terrainZ toFixed 2];
+        false
+    };
+
+    private _wpCount = count _nonCycleWps;
+    private _valid = true;
+    for "_i" from 0 to (_wpCount - 1) do {
+        private _wpA = AGLToASL (waypointPosition (_nonCycleWps select _i));
+        private _wpB = AGLToASL (waypointPosition (_nonCycleWps select ((_i + 1) mod _wpCount)));
+        private _pA = [_wpA select 0, _wpA select 1, _floorAslZ];
+        private _pB = [_wpB select 0, _wpB select 1, _floorAslZ];
+        private _segDist = _pA distance2D _pB;
+        private _steps = (ceil (_segDist / 1.5)) max 1;
+
+        private _floorOk = true;
+        for "_s" from 0 to _steps do {
+            private _t = _s / _steps;
+            private _sampleASL = [
+                (_pA select 0) + ((_pB select 0) - (_pA select 0)) * _t,
+                (_pA select 1) + ((_pB select 1) - (_pA select 1)) * _t,
+                _floorAslZ
+            ];
+            if !([_sampleASL, _unit] call SG2_fnc_hasFloorSupport) exitWith {
+                _floorOk = false;
+            };
+        };
+        if (!_floorOk) exitWith {
+            diag_log format ["[SG2] WARNING: Demoted unsupported indoor patrol %1 (missing floor on leg %2)", vehicleVarName _unit, _i];
+            _valid = false;
+        };
+
+        if (_segDist > 0.25) then {
+            private _wallHits = (lineIntersectsSurfaces [
+                _pA vectorAdd [0, 0, 1.1],
+                _pB vectorAdd [0, 0, 1.1],
+                _unit,
+                objNull,
+                true,
+                4,
+                "GEOM",
+                "VIEW"
+            ]) select {!((_x select 2) isKindOf "CAManBase")};
+            if (count _wallHits > 0) exitWith {
+                diag_log format ["[SG2] WARNING: Demoted obstructed indoor patrol %1 (wall/glass on leg %2)", vehicleVarName _unit, _i];
+                _valid = false;
+            };
+        };
+    };
+
+    _valid
+};
+
 SG2_fnc_runIndoorPatrol = {
     params [["_unit", objNull, [objNull]]];
     if (isNull _unit || {isPlayer _unit} || {_unit in playableUnits} || {_unit in switchableUnits} || {!alive _unit}) exitWith {false};
@@ -295,6 +384,11 @@ SG2_fnc_runIndoorPatrol = {
     private _allWps = waypoints _grp;
     private _nonCycleWps = _allWps select {(waypointType _x) != "CYCLE"};
     if (count _nonCycleWps < 2) exitWith {
+        [_unit, (if (primaryWeapon _unit != "") then {"STAND_IA"} else {"STAND_U1"})] call SG2_fnc_startStationTask;
+        false
+    };
+
+    if !([_unit, _nonCycleWps] call SG2_fnc_validateIndoorPatrolRoute) exitWith {
         [_unit, (if (primaryWeapon _unit != "") then {"STAND_IA"} else {"STAND_U1"})] call SG2_fnc_startStationTask;
         false
     };
@@ -327,11 +421,14 @@ SG2_fnc_runIndoorPatrol = {
         };
     } forEach _allWps;
 
-    private _floorAslZ = (getPosASL _unit) select 2;
-    private _lastPosASL = getPosASL _unit;
+    private _homeSafeASL = getPosASL _unit;
+    private _lastSafeASL = _homeSafeASL;
+    private _floorAslZ = _homeSafeASL select 2;
+    private _lastPosASL = _homeSafeASL;
     private _stuckSeconds = 0;
+    private _fallCount = 0;
 
-    // Lightweight non-invasive supervisor: rescues floor drops or genuine mid-corridor stalls only
+    // Lightweight non-invasive supervisor: rescues floor drops to verified safe spot and halts on repeat drop.
     while {alive _unit} do {
         sleep 2.0;
         if !(alive _unit) exitWith {};
@@ -343,25 +440,24 @@ SG2_fnc_runIndoorPatrol = {
 
         private _currASL = getPosASL _unit;
         private _wpIdx = currentWaypoint _grp;
-        private _wpRef = [_grp, _wpIdx];
-        private _wpPosASL = AGLToASL (waypointPosition _wpRef);
+        private _wpPosASL = AGLToASL (waypointPosition [_grp, _wpIdx]);
         private _distToWp = _currASL distance2D _wpPosASL;
 
-        if ((_currASL select 2) < (_floorAslZ - 1.5)) then {
-            private _dx = (_wpPosASL select 0) - (_currASL select 0);
-            private _dy = (_wpPosASL select 1) - (_currASL select 1);
-            private _dist2D = sqrt (_dx * _dx + _dy * _dy);
-            if (_dist2D > 0.25) then {
-                private _step = _dist2D min 1.0;
-                _unit setPosASL [
-                    (_currASL select 0) + (_dx / _dist2D) * _step,
-                    (_currASL select 1) + (_dy / _dist2D) * _step,
-                    _floorAslZ
-                ];
-            } else {
-                _unit setPosASL [_currASL select 0, _currASL select 1, _floorAslZ];
+        if (abs ((_currASL select 2) - _floorAslZ) <= 0.8 && {[_currASL, _unit] call SG2_fnc_hasFloorSupport}) then {
+            _lastSafeASL = _currASL;
+        };
+
+        if ((_currASL select 2) < (_floorAslZ - 1.0)) then {
+            _fallCount = _fallCount + 1;
+            if (_fallCount >= 2) exitWith {
+                _unit setPosASL _homeSafeASL;
+                _unit setVelocity [0, 0, 0];
+                [_unit, (if (primaryWeapon _unit != "") then {"STAND_IA"} else {"STAND_U1"})] call SG2_fnc_startStationTask;
+                diag_log format ["[SG2] WARNING: Halted indoor patrol %1 after repeated floor drop", vehicleVarName _unit];
             };
-            _lastPosASL = getPosASL _unit;
+            _unit setPosASL _lastSafeASL;
+            _unit setVelocity [0, 0, 0];
+            _lastPosASL = _lastSafeASL;
             _stuckSeconds = 0;
             continue;
         };
@@ -381,20 +477,6 @@ SG2_fnc_runIndoorPatrol = {
                 _nextIdx = if (count _wpsNow > 2) then {1} else {0};
             };
             _grp setCurrentWaypoint [_grp, _nextIdx];
-
-            private _nextWpASL = AGLToASL (waypointPosition [_grp, _nextIdx]);
-            private _ndx = (_nextWpASL select 0) - (_currASL select 0);
-            private _ndy = (_nextWpASL select 1) - (_currASL select 1);
-            private _ndist = sqrt (_ndx * _ndx + _ndy * _ndy);
-            if (_ndist > 0.25) then {
-                private _nstep = _ndist min 0.75;
-                _unit setPosASL [
-                    (_currASL select 0) + (_ndx / _ndist) * _nstep,
-                    (_currASL select 1) + (_ndy / _ndist) * _nstep,
-                    _floorAslZ
-                ];
-            };
-
             _stuckSeconds = 0;
             _lastPosASL = getPosASL _unit;
         };

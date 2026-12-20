@@ -55,6 +55,8 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
       'SG2_INT_perfClampEnabled',
       'SG2_INT_maxActiveLights',
       'SG2_INT_lightScale',
+      'perRoomUnitHibernation',
+      'sg2_int_hiber_posASL',
       'sg2_int_baseline_captured',
       'sg2_int_clamp_active',
       'thresholdBounds',

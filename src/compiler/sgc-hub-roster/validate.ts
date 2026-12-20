@@ -23,6 +23,49 @@ const EXPECTED_STORY_IDS = new Set([
   'sg2_boone',
 ]);
 
+export interface SgcVoidExclusionBox {
+  readonly id: string;
+  readonly minX: number;
+  readonly maxX: number;
+  readonly minH: number;
+  readonly maxH: number;
+  readonly minZ: number;
+  readonly maxZ: number;
+}
+
+export const SGC_VOID_EXCLUSION_BOXES: readonly SgcVoidExclusionBox[] = [
+  {
+    id: 'l27_gateroom_atrium_shaft',
+    minX: 26.2,
+    maxX: 37.6,
+    minH: 8.5,
+    maxH: 14.0,
+    minZ: 74.0,
+    maxZ: 97.6,
+  },
+  {
+    id: 'l28_gateroom_decon_and_ramp',
+    minX: 29.5,
+    maxX: 34.5,
+    minH: 4.5,
+    maxH: 6.0,
+    minZ: 76.0,
+    maxZ: 85.0,
+  },
+];
+
+function findVoidExclusionBox(x: number, h: number, z: number): SgcVoidExclusionBox | undefined {
+  return SGC_VOID_EXCLUSION_BOXES.find(
+    (box) =>
+      x >= box.minX &&
+      x <= box.maxX &&
+      h >= box.minH &&
+      h <= box.maxH &&
+      z >= box.minZ &&
+      z <= box.maxZ,
+  );
+}
+
 const EXPECTED_PATROL_IDS = new Set([
   'sgc_mil_patrol_l28_gateroom',
   'sgc_mil_patrol_l28_gateroom_2',
@@ -33,13 +76,7 @@ const EXPECTED_PATROL_IDS = new Set([
   'sgc_mil_patrol_l28_mess',
   'sgc_sci_patrol_l28_infirmary',
   'sgc_sci_patrol_l28_med_corridor',
-  'sgc_civ_patrol_l28_control',
-  'sgc_mil_patrol_l27_corridor',
-  'sgc_mil_patrol_l27_east',
-  'sgc_mil_patrol_l27_briefing',
-  'sgc_sci_patrol_l27_sciencelab',
   'sgc_sci_patrol_l27_interrog',
-  'sgc_civ_patrol_l27_research',
 ]);
 
 export function validateSgcAmbientRoster(options: ValidateSgcRosterOptions = {}): string[] {
@@ -98,8 +135,8 @@ export function validateSgcAmbientRoster(options: ValidateSgcRosterOptions = {})
   }
 
   const patrols = ambientStaff.filter((m) => (m.waypoints?.length ?? 0) > 0);
-  if (patrols.length !== 16) {
-    errors.push(`Expected 16 roaming patrol loops, found ${patrols.length}`);
+  if (patrols.length !== 10) {
+    errors.push(`Expected 10 ground-floor roaming patrol loops, found ${patrols.length}`);
   }
   for (const patrolId of EXPECTED_PATROL_IDS) {
     const match = patrols.find((p) => p.id === patrolId);
@@ -160,6 +197,13 @@ export function validateSgcAmbientRoster(options: ValidateSgcRosterOptions = {})
       errors.push(`Crew "${member.id}" has non-finite HHD coordinate`);
     } else if (x < 24 || x > 64 || h < 4.5 || h > 13.5 || z < 70 || z > 110) {
       errors.push(`Crew "${member.id}" HHD coordinate [${x}, ${h}, ${z}] is outside SGC Hub bounds`);
+    } else {
+      const voidHit = findVoidExclusionBox(x, h, z);
+      if (voidHit) {
+        errors.push(
+          `Crew "${member.id}" HHD coordinate [${x}, ${h}, ${z}] is inside void exclusion "${voidHit.id}"`,
+        );
+      }
     }
 
     if (member.waypoints) {
@@ -172,6 +216,11 @@ export function validateSgcAmbientRoster(options: ValidateSgcRosterOptions = {})
             `Patrol "${member.id}" waypoint[${idx}] [${wx}, ${wh}, ${wz}] is outside SGC Hub bounds`,
           );
         }
+        if (wh > 5.5) {
+          errors.push(
+            `Patrol "${member.id}" waypoint[${idx}] height ${wh} violates Option A: Elevated indoor patrols (H > 5.5m) are forbidden inside custom House buildings`,
+          );
+        }
         if (idx === 0 && (wx !== x || wh !== h || wz !== z)) {
           errors.push(
             `Patrol "${member.id}" hhdPos [${x}, ${h}, ${z}] must match waypoint[0] [${wx}, ${wh}, ${wz}]`,
@@ -181,6 +230,34 @@ export function validateSgcAmbientRoster(options: ValidateSgcRosterOptions = {})
           errors.push(
             `Patrol "${member.id}" waypoint[${idx}] height ${wh} diverges > 0.5m from floor ${h}`,
           );
+        }
+      }
+
+      if (member.waypoints.length >= 2) {
+        for (let idx = 0; idx < member.waypoints.length; idx += 1) {
+          const [ax, ah, az] = member.waypoints[idx];
+          const [bx, bh, bz] = member.waypoints[(idx + 1) % member.waypoints.length];
+          const segDist = Math.hypot(bx - ax, bz - az);
+          const steps = Math.max(1, Math.ceil(segDist / 0.5));
+          for (let s = 0; s <= steps; s += 1) {
+            const t = s / steps;
+            const sx = ax + (bx - ax) * t;
+            const sh = ah + (bh - ah) * t;
+            const sz = az + (bz - az) * t;
+            if (sx < 24 || sx > 64 || sh < 4.5 || sh > 13.5 || sz < 70 || sz > 110) {
+              errors.push(
+                `Patrol "${member.id}" leg ${idx} leaves SGC Hub bounds at [${sx.toFixed(2)}, ${sh.toFixed(2)}, ${sz.toFixed(2)}]`,
+              );
+              break;
+            }
+            const voidHit = findVoidExclusionBox(sx, sh, sz);
+            if (voidHit) {
+              errors.push(
+                `Patrol "${member.id}" leg ${idx} crosses void exclusion "${voidHit.id}" at [${sx.toFixed(2)}, ${sh.toFixed(2)}, ${sz.toFixed(2)}]`,
+              );
+              break;
+            }
+          }
         }
       }
     }

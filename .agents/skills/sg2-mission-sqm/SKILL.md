@@ -31,7 +31,7 @@ Runtime lighting, hibernation, and animation rules live in `sg2-sqf-runtime` sec
 1. **Multi-story units**: use `flags=3` (never `7`, which surface-snaps lower-floor units on frame 0), exact `atlOffset`, and `CustomAttributes` `allowDamage=0` with `Attributes.init = ""`.
 2. **Decorative static weapons and props**: `disableSimulation=1` and `allowDamage=0`, preserving existing `CustomAttributes` (e.g. `VehicleCustomization`).
 3. **Plaintext**: keep `binarizationWanted=0` so prefab export and Gate 4 parse cleanly.
-4. **Hibernation boundaries**: define clean interior entry/exit zones and tag exterior ambient groups so the runtime can hibernate either side.
+4. **Hibernation boundaries & NPC floor safety**: define clean interior entry/exit zones and tag exterior ambient groups so the runtime can hibernate either side. Inside custom `House` buildings, keep elevated-floor ambient NPCs stationary (no elevated `Move` waypoints), keep spawns and interpolated patrol legs clear of void exclusion boxes (e.g. `SGC_VOID_EXCLUSION_BOXES`), and run live `SG2_fnc_auditPlacement` to verify zero `NPC_FLOATING`, `WP_UNSUPPORTED`, or `WP_BLOCKED` warnings.
 
 ## 4. Generator Scripts
 

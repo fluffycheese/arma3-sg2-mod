@@ -66,10 +66,10 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.equal(sciCiv.filter((m) => m.gender === 'female').length, 2);
 
     const patrols = SGC_AMBIENT_STAFF.filter((m) => (m.waypoints?.length ?? 0) >= 2);
-    assert.equal(patrols.length, 16);
-    assert.equal(patrols.filter((m) => m.category === 'military').length, 10);
-    assert.equal(patrols.filter((m) => m.category === 'scientist_labcoat').length, 4);
-    assert.equal(patrols.filter((m) => m.category === 'civilian_smartcasual').length, 2);
+    assert.equal(patrols.length, 10);
+    assert.equal(patrols.filter((m) => m.category === 'military').length, 7);
+    assert.equal(patrols.filter((m) => m.category === 'scientist_labcoat').length, 3);
+    assert.equal(patrols.filter((m) => m.category === 'civilian_smartcasual').length, 0);
 
     const byStoryId = new Map(SGC_STORY_CREW.map((m) => [m.id, m]));
     const mercer = byStoryId.get('sg2_mercer');
@@ -281,6 +281,54 @@ describe('SGC Hub Living-Base Roster (6 Story Crew + 40 Ambient NPCs)', () => {
     assert.ok(storyErrors.some((e) => e.includes('displayName')));
     assert.ok(storyErrors.some((e) => e.includes('rank')));
   });
+
+  it('rejects elevated-floor patrols, void-shaft spawns, and patrol legs crossing exclusion zones', () => {
+    const mutatedElevated = SGC_AMBIENT_STAFF.map((member) =>
+      member.id === 'sgc_mil_patrol_l27_east'
+        ? {
+            ...member,
+            waypoints: [
+              [42.5, 11.68, 90.2] as const,
+              [42.5, 11.68, 86.0] as const,
+            ],
+          }
+        : member,
+    );
+    const elevatedErrors = validateSgcAmbientRoster({ ambientStaff: mutatedElevated });
+    assert.ok(
+      elevatedErrors.some((e) => e.includes('Option A') && e.includes('sgc_mil_patrol_l27_east')),
+      `Expected elevated patrol rejection, got: ${elevatedErrors.join('; ')}`,
+    );
+
+    const mutatedVoidSpawn = SGC_AMBIENT_STAFF.map((member) =>
+      member.id === 'sgc_mil_patrol_l27_corridor'
+        ? { ...member, hhdPos: [27.5, 11.68, 93.2] as const }
+        : member,
+    );
+    const voidSpawnErrors = validateSgcAmbientRoster({ ambientStaff: mutatedVoidSpawn });
+    assert.ok(
+      voidSpawnErrors.some((e) => e.includes('l27_gateroom_atrium_shaft')),
+      `Expected atrium shaft rejection, got: ${voidSpawnErrors.join('; ')}`,
+    );
+
+    const mutatedVoidLeg = SGC_AMBIENT_STAFF.map((member) =>
+      member.id === 'sgc_mil_patrol_l28_gateroom_2'
+        ? {
+            ...member,
+            hhdPos: [29.0, 5.01, 82.0] as const,
+            waypoints: [
+              [29.0, 5.01, 82.0] as const,
+              [35.0, 5.01, 82.0] as const,
+            ],
+          }
+        : member,
+    );
+    const voidLegErrors = validateSgcAmbientRoster({ ambientStaff: mutatedVoidLeg });
+    assert.ok(
+      voidLegErrors.some((e) => e.includes('l28_gateroom_decon_and_ramp')),
+      `Expected decon/ramp crossing rejection, got: ${voidLegErrors.join('; ')}`,
+    );
+  });
 });
 
 describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
@@ -295,7 +343,10 @@ describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
     for (const requiredSymbol of [
       'SG2_fnc_applySgcUnitIdentity',
       'SG2_fnc_startStationTask',
+      'SG2_fnc_hasFloorSupport',
+      'SG2_fnc_validateIndoorPatrolRoute',
       'SG2_fnc_runIndoorPatrol',
+      'lineIntersectsSurfaces',
       'SG2_fnc_initSgcAmbientCrew',
       'SG2_fnc_initSgcLighting',
       'SG2_fnc_initSgcHibernation',
@@ -358,6 +409,7 @@ describe('fn_sgcAmbientCrew.sqf runtime syntax & contracts', () => {
     assert.equal(sqfText.includes('Land_OfficeChair_01_F'), false);
     assert.equal(sqfText.includes('light27_conf1_1'), false);
     assert.equal(sqfText.includes('attachTo'), false);
+    assert.equal(sqfText.includes('_ndist min 0.75'), false);
   });
 });
 
@@ -465,7 +517,7 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
       assert.equal(summary.ambientStaffCount, 40);
       assert.equal(summary.counts.groups, 46);
       assert.equal(summary.counts.units, 46);
-      assert.ok(summary.counts.waypoints >= 80);
+      assert.ok(summary.counts.waypoints >= 50);
       assert.ok(summary.sgaBasePos);
       assert.ok(Math.abs(summary.sgaBasePos[0] - 2000) < 0.01);
       assert.ok(Math.abs(summary.sgaBasePos[2] - 2000) < 0.01);
@@ -616,10 +668,11 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
         toVrPosition([29.8, 5.01, 93.2]),
       ]);
       assert.ok(elevatedUnitCount >= 10, `Expected >= 10 elevated units, got ${elevatedUnitCount}`);
-      assert.ok(moveWaypointCount >= 64, `Expected >= 64 Move waypoints, got ${moveWaypointCount}`);
-      assert.ok(
-        elevatedWaypointCount >= 20,
-        `Expected >= 20 elevated waypoints, got ${elevatedWaypointCount}`,
+      assert.equal(moveWaypointCount, 40, `Expected 40 ground-floor Move waypoints, got ${moveWaypointCount}`);
+      assert.equal(
+        elevatedWaypointCount,
+        0,
+        `Expected 0 elevated waypoints (Option A), got ${elevatedWaypointCount}`,
       );
 
       const archLayerEntry = missionEntities.entries.find(
@@ -713,7 +766,7 @@ describe('Recursive SQM/SQE parser and SGC Hub Master round-trip', () => {
         syncDocs: false,
       });
       assert.equal(exportRes.manifest.unitCount, 46);
-      assert.equal(exportRes.manifest.patrolCount, 16);
+      assert.equal(exportRes.manifest.patrolCount, 10);
       assert.ok(fs.existsSync(exportRes.manifestPath));
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });

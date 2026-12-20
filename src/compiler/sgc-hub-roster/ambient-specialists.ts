@@ -108,8 +108,8 @@ export const SGC_AMBIENT_SCIENTISTS: readonly SgcCrewMemberSpec[] = [
   },
   {
     id: 'sgc_sci_patrol_l27_sciencelab',
-    description: 'Level 27 Science Lab Physicist Patrol',
-    role: 'Science Lab Patrol',
+    description: 'Level 27 Science Lab Physicist Station',
+    role: 'Science Lab Physicist',
     category: 'scientist_labcoat',
     subLayer: 'Scientists_LabCoat',
     gender: 'male',
@@ -119,12 +119,6 @@ export const SGC_AMBIENT_SCIENTISTS: readonly SgcCrewMemberSpec[] = [
     yawDeg: 0,
     taskAnim: 'STAND_U2',
     inventory: sciInv('rds_uniform_doctor'),
-    waypoints: [
-      [51.8, 11.68, 94.7],
-      [51.8, 11.68, 96.1],
-      [53.8, 11.68, 96.1],
-      [51.8, 11.68, 96.1],
-    ],
   },
   {
     id: 'sgc_sci_patrol_l27_interrog',
@@ -183,8 +177,8 @@ export const SGC_AMBIENT_CIVILIANS: readonly SgcCrewMemberSpec[] = [
   },
   {
     id: 'sgc_civ_patrol_l28_control',
-    description: 'Level 28 Control Room Mezzanine Analyst Patrol',
-    role: 'Control Mezzanine Patrol',
+    description: 'Level 28 Control Room Mezzanine Analyst',
+    role: 'Control Mezzanine Analyst',
     category: 'civilian_smartcasual',
     subLayer: 'Civilians_SmartCasual',
     gender: 'male',
@@ -194,16 +188,10 @@ export const SGC_AMBIENT_CIVILIANS: readonly SgcCrewMemberSpec[] = [
     yawDeg: 90,
     taskAnim: 'STAND_U1',
     inventory: civInv('rds_uniform_schoolteacher'),
-    waypoints: [
-      [31.5, 6.2, 103.0],
-      [35.0, 6.2, 103.0],
-      [35.0, 6.2, 105.2],
-      [31.5, 6.2, 105.2],
-    ],
   },
   {
     id: 'sgc_civ_patrol_l27_research',
-    description: 'Level 27 Archeology Office Artifact Analyst Patrol',
+    description: 'Level 27 Archeology Office Artifact Analyst',
     role: 'Archeology Wing Assistant',
     category: 'civilian_smartcasual',
     subLayer: 'Civilians_SmartCasual',
@@ -214,11 +202,5 @@ export const SGC_AMBIENT_CIVILIANS: readonly SgcCrewMemberSpec[] = [
     yawDeg: 90,
     taskAnim: 'STAND_U1',
     inventory: civInv('rds_uniform_Functionary2'),
-    waypoints: [
-      [56.2, 11.68, 94.7],
-      [58.2, 11.68, 94.7],
-      [59.5, 11.68, 94.7],
-      [58.2, 11.68, 94.7],
-    ],
   },
 ];

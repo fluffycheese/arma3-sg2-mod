@@ -319,18 +319,85 @@ SG2_fnc_auditPlacement = {
         };
     };
 
+    // NPC & Waypoint floor support + wall/glass crossing audit (reusable across all Episodes)
+    private _npcIssues = 0;
+    private _auditedGroups = [];
+    {
+        private _u = _x;
+        if (isNull _u || {isPlayer _u} || {!alive _u}) then {continue};
+
+        private _uPosASL = getPosASL _u;
+        private _ux = _uPosASL select 0;
+        private _uy = _uPosASL select 1;
+        private _uz = _uPosASL select 2;
+        private _uTerrainZ = getTerrainHeightASL [_ux, _uy];
+        private _uSupported = (abs (_uz - _uTerrainZ) <= 0.35) || {
+            (count (lineIntersectsSurfaces [[_ux, _uy, _uz + 0.6], [_ux, _uy, _uz - 0.6], _u, objNull, true, 1, "ROADWAY", "GEOM"])) > 0
+        };
+        if (!_uSupported) then {
+            _npcIssues = _npcIssues + 1;
+            diag_log format ["[SG2_AUDIT] NPC_FLOATING %1 (%2) @ %3", typeOf _u, vehicleVarName _u, _uPosASL];
+        };
+
+        private _grp = group _u;
+        if !(_grp in _auditedGroups) then {
+            _auditedGroups pushBack _grp;
+            private _nonCycleWps = (waypoints _grp) select {(waypointType _x) != "CYCLE"};
+            private _wpCount = count _nonCycleWps;
+            if (_wpCount >= 2) then {
+                for "_wi" from 0 to (_wpCount - 1) do {
+                    private _wpA = AGLToASL (waypointPosition (_nonCycleWps select _wi));
+                    private _wpB = AGLToASL (waypointPosition (_nonCycleWps select ((_wi + 1) mod _wpCount)));
+                    private _pA = [_wpA select 0, _wpA select 1, _uz];
+                    private _pB = [_wpB select 0, _wpB select 1, _uz];
+                    private _pMid = [((_pA select 0) + (_pB select 0)) * 0.5, ((_pA select 1) + (_pB select 1)) * 0.5, _uz];
+
+                    {
+                        private _pt = _x;
+                        private _ptTerrainZ = getTerrainHeightASL [_pt select 0, _pt select 1];
+                        private _ptSupported = (abs ((_pt select 2) - _ptTerrainZ) <= 0.35) || {
+                            (count (lineIntersectsSurfaces [_pt vectorAdd [0, 0, 0.6], _pt vectorAdd [0, 0, -0.6], _u, objNull, true, 1, "ROADWAY", "GEOM"])) > 0
+                        };
+                        if (!_ptSupported) exitWith {
+                            _npcIssues = _npcIssues + 1;
+                            diag_log format ["[SG2_AUDIT] WP_UNSUPPORTED %1 leg=%2 @ %3", vehicleVarName _u, _wi, _pt];
+                        };
+                    } forEach [_pA, _pMid, _pB];
+
+                    if ((_pA distance2D _pB) > 0.25) then {
+                        private _hits = (lineIntersectsSurfaces [
+                            _pA vectorAdd [0, 0, 1.1],
+                            _pB vectorAdd [0, 0, 1.1],
+                            _u,
+                            objNull,
+                            true,
+                            4,
+                            "GEOM",
+                            "VIEW"
+                        ]) select {!((_x select 2) isKindOf "CAManBase")};
+                        if (count _hits > 0) then {
+                            _npcIssues = _npcIssues + 1;
+                            diag_log format ["[SG2_AUDIT] WP_BLOCKED %1 leg=%2 %3 -> %4", vehicleVarName _u, _wi, _pA, _pB];
+                        };
+                    };
+                };
+            };
+        };
+    } forEach allUnits;
+
     private _msg = format [
-        "[SG-2 Placement Audit] Checked %1 objects: %2 floating, %3 buried, %4 overlaps (details in RPT).",
+        "[SG-2 Placement Audit] Checked %1 objects: %2 floating, %3 buried, %4 overlaps, %5 npc/wp issues (details in RPT).",
         _checked,
         _floating,
         _buried,
-        _overlaps
+        _overlaps,
+        _npcIssues
     ];
     diag_log _msg;
     systemChat _msg;
     hintSilent _msg;
 
-    [_floating, _buried, _overlaps, _checked]
+    [_floating, _buried, _overlaps, _checked, _npcIssues]
 };
 
 SG2_fnc_edenOnMissionLoad = {

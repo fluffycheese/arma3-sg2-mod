@@ -33,7 +33,11 @@ export {
 
 export { SGC_STORY_CREW } from './sgc-hub-roster/story-crew.ts';
 export { SGC_ALL_CREW, SGC_AMBIENT_STAFF } from './sgc-hub-roster/roster.ts';
-export { validateSgcAmbientRoster } from './sgc-hub-roster/validate.ts';
+export type { SgcVoidExclusionBox } from './sgc-hub-roster/validate.ts';
+export {
+  SGC_VOID_EXCLUSION_BOXES,
+  validateSgcAmbientRoster,
+} from './sgc-hub-roster/validate.ts';
 export type { Ep00PropPlacementSpec } from './sgc-hub-roster/ep00-prologue.ts';
 export {
   EP00_BRIEFING_CHAIRS,

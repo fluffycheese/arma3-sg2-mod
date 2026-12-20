@@ -711,6 +711,7 @@ SG2_fnc_updateZoneUnitHibernation = {
 
     private _wakeUnitDist = _zone getOrDefault ["unitWakeDist", 22.0];
     private _sleepUnitDist = _zone getOrDefault ["unitSleepDist", 26.0];
+    private _perRoomHiber = _zone getOrDefault ["perRoomUnitHibernation", false];
     private _hibExt = _zone getOrDefault ["hibernatedExteriorUnits", []];
 
     if (_hibEnabled) then {
@@ -729,7 +730,7 @@ SG2_fnc_updateZoneUnitHibernation = {
                 if (_interiorGlobalHiber) then {
                     _wantHiber = true;
                 } else {
-                    if (_perfOn) then {
+                    if (_perfOn && {_perRoomHiber}) then {
                         private _uLoc = [_frame, getPosASL _u] call SG2_fnc_interiorWorldASLToLocal;
                         private _nearPlayer = false;
                         private _checkRadius = if (_curHiber) then {_wakeUnitDist} else {_sleepUnitDist};
@@ -755,9 +756,15 @@ SG2_fnc_updateZoneUnitHibernation = {
                 if (_wantHiber isNotEqualTo _curHiber) then {
                     _u setVariable ["sg2_int_unit_hibernated", _wantHiber];
                     if (_wantHiber) then {
+                        _u setVariable ["sg2_int_hiber_posASL", getPosASL _u];
                         _u enableSimulationGlobal false;
                         _u hideObjectGlobal true;
                     } else {
+                        private _savedPos = _u getVariable ["sg2_int_hiber_posASL", []];
+                        if (count _savedPos == 3) then {
+                            _u setPosASL _savedPos;
+                            _u setVelocity [0, 0, 0];
+                        };
                         _u hideObjectGlobal false;
                         _u enableSimulationGlobal true;
                     };

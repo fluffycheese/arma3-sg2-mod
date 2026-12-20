@@ -8,7 +8,7 @@ class EditorData
 	toggles=1;
 	class ItemIDProvider
 	{
-		nextID=1836;
+		nextID=1804;
 	};
 	class MarkerIDProvider
 	{
@@ -58882,21 +58882,21 @@ class Mission
 							side="West";
 							class Entities
 							{
-								items=6;
+								items=1;
 								class Item0
 								{
 									dataType="Object";
 									class PositionInfo
 									{
-										position[]={1983.65,11.68,2005.11};
-										angles[]={0,1.570796,0};
+										position[]={1996.35,11.68,2005.91};
+										angles[]={0,4.712389,0};
 									};
 									side="West";
 									flags=3;
 									class Attributes
 									{
 										name="sgc_mil_patrol_l27_corridor";
-										description="Level 27 Upper Briefing Corridor Security Patrol";
+										description="Level 27 Upper Corridor Security Watch";
 										init="";
 										class Inventory
 										{
@@ -58975,90 +58975,6 @@ class Mission
 										nAttributes=1;
 									};
 								};
-								class Item1
-								{
-									dataType="Waypoint";
-									position[]={1983.65,11.68,2005.11};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1736;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item2
-								{
-									dataType="Waypoint";
-									position[]={1989.65,11.68,2005.11};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1737;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item3
-								{
-									dataType="Waypoint";
-									position[]={1994.65,11.68,2005.11};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1738;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item4
-								{
-									dataType="Waypoint";
-									position[]={1989.65,11.68,2005.11};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1739;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item5
-								{
-									dataType="Waypoint";
-									position[]={1983.65,11.68,2005.11};
-									class Effects
-									{
-									};
-									showWP="NEVER";
-									id=1740;
-									type="Cycle";
-									atlOffset=6.68;
-								};
 							};
 							class Attributes
 							{
@@ -59074,7 +58990,7 @@ class Mission
 							side="West";
 							class Entities
 							{
-								items=8;
+								items=1;
 								class Item0
 								{
 									dataType="Object";
@@ -59088,7 +59004,7 @@ class Mission
 									class Attributes
 									{
 										name="sgc_mil_patrol_l27_east";
-										description="Level 27 Cargo Area and Gym Corridor Patrol";
+										description="Level 27 Cargo Area and Gym Corridor Watch";
 										init="";
 										class Inventory
 										{
@@ -59127,7 +59043,7 @@ class Mission
 											headgear="sga_sgc_hat_blue";
 										};
 									};
-									id=1742;
+									id=1737;
 									type="B_Soldier_F";
 									atlOffset=6.68;
 									class CustomAttributes
@@ -59161,133 +59077,13 @@ class Mission
 										nAttributes=2;
 									};
 								};
-								class Item1
-								{
-									dataType="Waypoint";
-									position[]={1998.65,11.68,2002.11};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1743;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item2
-								{
-									dataType="Waypoint";
-									position[]={1998.65,11.68,1995.41};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1744;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item3
-								{
-									dataType="Waypoint";
-									position[]={2003.35,11.68,1995.41};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1745;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item4
-								{
-									dataType="Waypoint";
-									position[]={2003.35,11.68,1988.41};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1746;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item5
-								{
-									dataType="Waypoint";
-									position[]={2003.35,11.68,1995.41};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1747;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item6
-								{
-									dataType="Waypoint";
-									position[]={1998.65,11.68,1995.41};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1748;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item7
-								{
-									dataType="Waypoint";
-									position[]={1998.65,11.68,2002.11};
-									class Effects
-									{
-									};
-									showWP="NEVER";
-									id=1749;
-									type="Cycle";
-									atlOffset=6.68;
-								};
 							};
 							class Attributes
 							{
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1741;
+							id=1736;
 							atlOffset=0;
 						};
 						class Item9
@@ -59296,21 +59092,21 @@ class Mission
 							side="West";
 							class Entities
 							{
-								items=6;
+								items=1;
 								class Item0
 								{
 									dataType="Object";
 									class PositionInfo
 									{
-										position[]={1983.35,11.68,2009.01};
-										angles[]={0,1.570796,0};
+										position[]={1983.35,11.68,2012.71};
+										angles[]={0,2.356194,0};
 									};
 									side="West";
 									flags=3;
 									class Attributes
 									{
 										name="sgc_mil_patrol_l27_briefing";
-										description="Level 27 Briefing Room Perimeter and Doorway Aide";
+										description="Level 27 Briefing Room Doorway Aide";
 										init="";
 										class Inventory
 										{
@@ -59343,7 +59139,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1751;
+									id=1739;
 									type="B_Soldier_F";
 									atlOffset=6.68;
 									class CustomAttributes
@@ -59377,97 +59173,13 @@ class Mission
 										nAttributes=2;
 									};
 								};
-								class Item1
-								{
-									dataType="Waypoint";
-									position[]={1983.35,11.68,2009.01};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1752;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item2
-								{
-									dataType="Waypoint";
-									position[]={1989.65,11.68,2009.01};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1753;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item3
-								{
-									dataType="Waypoint";
-									position[]={1983.35,11.68,2009.01};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1754;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item4
-								{
-									dataType="Waypoint";
-									position[]={1983.35,11.68,2012.71};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1755;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item5
-								{
-									dataType="Waypoint";
-									position[]={1983.35,11.68,2009.01};
-									class Effects
-									{
-									};
-									showWP="NEVER";
-									id=1756;
-									type="Cycle";
-									atlOffset=6.68;
-								};
 							};
 							class Attributes
 							{
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1750;
+							id=1738;
 							atlOffset=0;
 						};
 					};
@@ -59515,7 +59227,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1759;
+									id=1742;
 									type="C_man_1";
 									atlOffset=0.01;
 									class CustomAttributes
@@ -59542,7 +59254,7 @@ class Mission
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1758;
+							id=1741;
 							atlOffset=0;
 						};
 						class Item1
@@ -59579,7 +59291,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1761;
+									id=1744;
 									type="C_man_1";
 									atlOffset=1.2;
 									class CustomAttributes
@@ -59606,7 +59318,7 @@ class Mission
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1760;
+							id=1743;
 							atlOffset=0;
 						};
 						class Item2
@@ -59643,7 +59355,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1763;
+									id=1746;
 									type="C_man_1";
 									atlOffset=1.2;
 									class CustomAttributes
@@ -59670,7 +59382,7 @@ class Mission
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1762;
+							id=1745;
 							atlOffset=0;
 						};
 						class Item3
@@ -59707,7 +59419,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1765;
+									id=1748;
 									type="C_man_1";
 									atlOffset=0.68;
 									class CustomAttributes
@@ -59734,7 +59446,7 @@ class Mission
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1764;
+							id=1747;
 							atlOffset=0;
 						};
 						class Item4
@@ -59771,7 +59483,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1767;
+									id=1750;
 									type="C_man_1";
 									atlOffset=0.01;
 									class CustomAttributes
@@ -59806,7 +59518,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1768;
+									id=1751;
 									type="Move";
 									atlOffset=0;
 								};
@@ -59824,7 +59536,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1769;
+									id=1752;
 									type="Move";
 									atlOffset=0;
 								};
@@ -59842,7 +59554,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1770;
+									id=1753;
 									type="Move";
 									atlOffset=0;
 								};
@@ -59860,7 +59572,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1771;
+									id=1754;
 									type="Move";
 									atlOffset=0;
 								};
@@ -59872,7 +59584,7 @@ class Mission
 									{
 									};
 									showWP="NEVER";
-									id=1772;
+									id=1755;
 									type="Cycle";
 									atlOffset=0;
 								};
@@ -59882,7 +59594,7 @@ class Mission
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1766;
+							id=1749;
 							atlOffset=0;
 						};
 						class Item5
@@ -59919,7 +59631,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1774;
+									id=1757;
 									type="C_man_1";
 									atlOffset=0.01;
 									class CustomAttributes
@@ -59967,7 +59679,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1775;
+									id=1758;
 									type="Move";
 									atlOffset=0;
 								};
@@ -59985,7 +59697,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1776;
+									id=1759;
 									type="Move";
 									atlOffset=0;
 								};
@@ -60003,7 +59715,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1777;
+									id=1760;
 									type="Move";
 									atlOffset=0;
 								};
@@ -60021,7 +59733,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1778;
+									id=1761;
 									type="Move";
 									atlOffset=0;
 								};
@@ -60033,7 +59745,7 @@ class Mission
 									{
 									};
 									showWP="NEVER";
-									id=1779;
+									id=1762;
 									type="Cycle";
 									atlOffset=0;
 								};
@@ -60043,7 +59755,7 @@ class Mission
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1773;
+							id=1756;
 							atlOffset=0;
 						};
 						class Item6
@@ -60052,7 +59764,7 @@ class Mission
 							side="Civilian";
 							class Entities
 							{
-								items=6;
+								items=1;
 								class Item0
 								{
 									dataType="Object";
@@ -60066,7 +59778,7 @@ class Mission
 									class Attributes
 									{
 										name="sgc_sci_patrol_l27_sciencelab";
-										description="Level 27 Science Lab Physicist Patrol";
+										description="Level 27 Science Lab Physicist Station";
 										init="";
 										class Inventory
 										{
@@ -60080,7 +59792,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1781;
+									id=1764;
 									type="C_man_1";
 									atlOffset=6.68;
 									class CustomAttributes
@@ -60101,97 +59813,13 @@ class Mission
 										nAttributes=1;
 									};
 								};
-								class Item1
-								{
-									dataType="Waypoint";
-									position[]={2007.95,11.68,2006.61};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1782;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item2
-								{
-									dataType="Waypoint";
-									position[]={2007.95,11.68,2008.01};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1783;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item3
-								{
-									dataType="Waypoint";
-									position[]={2009.95,11.68,2008.01};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1784;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item4
-								{
-									dataType="Waypoint";
-									position[]={2007.95,11.68,2008.01};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1785;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item5
-								{
-									dataType="Waypoint";
-									position[]={2007.95,11.68,2006.61};
-									class Effects
-									{
-									};
-									showWP="NEVER";
-									id=1786;
-									type="Cycle";
-									atlOffset=6.68;
-								};
 							};
 							class Attributes
 							{
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1780;
+							id=1763;
 							atlOffset=0;
 						};
 						class Item7
@@ -60228,7 +59856,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1788;
+									id=1766;
 									type="C_man_1";
 									atlOffset=0.01;
 									class CustomAttributes
@@ -60263,7 +59891,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1789;
+									id=1767;
 									type="Move";
 									atlOffset=0;
 								};
@@ -60281,7 +59909,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1790;
+									id=1768;
 									type="Move";
 									atlOffset=0;
 								};
@@ -60299,7 +59927,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1791;
+									id=1769;
 									type="Move";
 									atlOffset=0;
 								};
@@ -60317,7 +59945,7 @@ class Mission
 									timeoutMid=6;
 									timeoutMax=8;
 									showWP="NEVER";
-									id=1792;
+									id=1770;
 									type="Move";
 									atlOffset=0;
 								};
@@ -60329,7 +59957,7 @@ class Mission
 									{
 									};
 									showWP="NEVER";
-									id=1793;
+									id=1771;
 									type="Cycle";
 									atlOffset=0;
 								};
@@ -60339,11 +59967,11 @@ class Mission
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1787;
+							id=1765;
 							atlOffset=0;
 						};
 					};
-					id=1757;
+					id=1740;
 					atlOffset=0;
 				};
 				class Item3
@@ -60387,7 +60015,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1796;
+									id=1774;
 									type="C_man_1";
 									atlOffset=6.68;
 									class CustomAttributes
@@ -60414,7 +60042,7 @@ class Mission
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1795;
+							id=1773;
 							atlOffset=0;
 						};
 						class Item1
@@ -60451,7 +60079,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1798;
+									id=1776;
 									type="C_man_1";
 									atlOffset=6.68;
 									class CustomAttributes
@@ -60491,7 +60119,7 @@ class Mission
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1797;
+							id=1775;
 							atlOffset=0;
 						};
 						class Item2
@@ -60500,7 +60128,7 @@ class Mission
 							side="Civilian";
 							class Entities
 							{
-								items=6;
+								items=1;
 								class Item0
 								{
 									dataType="Object";
@@ -60514,7 +60142,7 @@ class Mission
 									class Attributes
 									{
 										name="sgc_civ_patrol_l28_control";
-										description="Level 28 Control Room Mezzanine Analyst Patrol";
+										description="Level 28 Control Room Mezzanine Analyst";
 										init="";
 										class Inventory
 										{
@@ -60528,7 +60156,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1800;
+									id=1778;
 									type="C_man_1";
 									atlOffset=1.2;
 									class CustomAttributes
@@ -60549,97 +60177,13 @@ class Mission
 										nAttributes=1;
 									};
 								};
-								class Item1
-								{
-									dataType="Waypoint";
-									position[]={1987.65,6.2,2014.91};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1801;
-									type="Move";
-									atlOffset=1.2;
-								};
-								class Item2
-								{
-									dataType="Waypoint";
-									position[]={1991.15,6.2,2014.91};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1802;
-									type="Move";
-									atlOffset=1.2;
-								};
-								class Item3
-								{
-									dataType="Waypoint";
-									position[]={1991.15,6.2,2017.11};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1803;
-									type="Move";
-									atlOffset=1.2;
-								};
-								class Item4
-								{
-									dataType="Waypoint";
-									position[]={1987.65,6.2,2017.11};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1804;
-									type="Move";
-									atlOffset=1.2;
-								};
-								class Item5
-								{
-									dataType="Waypoint";
-									position[]={1987.65,6.2,2014.91};
-									class Effects
-									{
-									};
-									showWP="NEVER";
-									id=1805;
-									type="Cycle";
-									atlOffset=1.2;
-								};
 							};
 							class Attributes
 							{
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1799;
+							id=1777;
 							atlOffset=0;
 						};
 						class Item3
@@ -60648,7 +60192,7 @@ class Mission
 							side="Civilian";
 							class Entities
 							{
-								items=6;
+								items=1;
 								class Item0
 								{
 									dataType="Object";
@@ -60662,7 +60206,7 @@ class Mission
 									class Attributes
 									{
 										name="sgc_civ_patrol_l27_research";
-										description="Level 27 Archeology Office Artifact Analyst Patrol";
+										description="Level 27 Archeology Office Artifact Analyst";
 										init="";
 										class Inventory
 										{
@@ -60676,7 +60220,7 @@ class Mission
 											watch="ItemWatch";
 										};
 									};
-									id=1807;
+									id=1780;
 									type="C_man_1";
 									atlOffset=6.68;
 									class CustomAttributes
@@ -60697,101 +60241,17 @@ class Mission
 										nAttributes=1;
 									};
 								};
-								class Item1
-								{
-									dataType="Waypoint";
-									position[]={2012.35,11.68,2006.61};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1808;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item2
-								{
-									dataType="Waypoint";
-									position[]={2014.35,11.68,2006.61};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1809;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item3
-								{
-									dataType="Waypoint";
-									position[]={2015.65,11.68,2006.61};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1810;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item4
-								{
-									dataType="Waypoint";
-									position[]={2014.35,11.68,2006.61};
-									class Effects
-									{
-									};
-									speed="LIMITED";
-									combat="SAFE";
-									combatMode="BLUE";
-									timeoutMin=4;
-									timeoutMid=6;
-									timeoutMax=8;
-									showWP="NEVER";
-									id=1811;
-									type="Move";
-									atlOffset=6.68;
-								};
-								class Item5
-								{
-									dataType="Waypoint";
-									position[]={2012.35,11.68,2006.61};
-									class Effects
-									{
-									};
-									showWP="NEVER";
-									id=1812;
-									type="Cycle";
-									atlOffset=6.68;
-								};
 							};
 							class Attributes
 							{
 								combatMode="BLUE";
 								behaviour="SAFE";
 							};
-							id=1806;
+							id=1779;
 							atlOffset=0;
 						};
 					};
-					id=1794;
+					id=1772;
 					atlOffset=0;
 				};
 			};
@@ -60840,7 +60300,7 @@ class Mission
 									watch="ItemWatch";
 								};
 							};
-							id=1815;
+							id=1783;
 							type="B_officer_F";
 							atlOffset=6.68;
 							class CustomAttributes
@@ -60867,7 +60327,7 @@ class Mission
 						combatMode="BLUE";
 						behaviour="SAFE";
 					};
-					id=1814;
+					id=1782;
 					atlOffset=0;
 				};
 				class Item1
@@ -60905,7 +60365,7 @@ class Mission
 									watch="ItemWatch";
 								};
 							};
-							id=1817;
+							id=1785;
 							type="B_officer_F";
 							atlOffset=6.68;
 							class CustomAttributes
@@ -60932,7 +60392,7 @@ class Mission
 						combatMode="BLUE";
 						behaviour="SAFE";
 					};
-					id=1816;
+					id=1784;
 					atlOffset=0;
 				};
 				class Item2
@@ -60970,7 +60430,7 @@ class Mission
 									watch="ItemWatch";
 								};
 							};
-							id=1819;
+							id=1787;
 							type="B_officer_F";
 							atlOffset=6.68;
 							class CustomAttributes
@@ -60997,7 +60457,7 @@ class Mission
 						combatMode="BLUE";
 						behaviour="SAFE";
 					};
-					id=1818;
+					id=1786;
 					atlOffset=0;
 				};
 				class Item3
@@ -61035,7 +60495,7 @@ class Mission
 									watch="ItemWatch";
 								};
 							};
-							id=1821;
+							id=1789;
 							type="B_officer_F";
 							atlOffset=6.68;
 							class CustomAttributes
@@ -61062,7 +60522,7 @@ class Mission
 						combatMode="BLUE";
 						behaviour="SAFE";
 					};
-					id=1820;
+					id=1788;
 					atlOffset=0;
 				};
 				class Item4
@@ -61100,7 +60560,7 @@ class Mission
 									watch="ItemWatch";
 								};
 							};
-							id=1823;
+							id=1791;
 							type="B_officer_F";
 							atlOffset=6.68;
 							class CustomAttributes
@@ -61127,7 +60587,7 @@ class Mission
 						combatMode="BLUE";
 						behaviour="SAFE";
 					};
-					id=1822;
+					id=1790;
 					atlOffset=0;
 				};
 				class Item5
@@ -61165,7 +60625,7 @@ class Mission
 									watch="ItemWatch";
 								};
 							};
-							id=1825;
+							id=1793;
 							type="B_officer_F";
 							atlOffset=6.68;
 							class CustomAttributes
@@ -61192,7 +60652,7 @@ class Mission
 						combatMode="BLUE";
 						behaviour="SAFE";
 					};
-					id=1824;
+					id=1792;
 					atlOffset=0;
 				};
 				class Item6
@@ -61230,7 +60690,7 @@ class Mission
 									watch="ItemWatch";
 								};
 							};
-							id=1827;
+							id=1795;
 							type="B_officer_F";
 							atlOffset=6.68;
 							class CustomAttributes
@@ -61257,7 +60717,7 @@ class Mission
 						combatMode="BLUE";
 						behaviour="SAFE";
 					};
-					id=1826;
+					id=1794;
 					atlOffset=0;
 				};
 				class Item7
@@ -61275,7 +60735,7 @@ class Mission
 						name="sg2_obj_elevator_intercom";
 						disableSimulation=1;
 					};
-					id=1828;
+					id=1796;
 					type="Land_IPPhone_01_black_F";
 					atlOffset=0.83;
 					class CustomAttributes
@@ -61297,7 +60757,7 @@ class Mission
 					};
 				};
 			};
-			id=1813;
+			id=1781;
 			atlOffset=0;
 		};
 		class Item4
@@ -61311,7 +60771,7 @@ class Mission
 			colorName="ColorWEST";
 			a=4;
 			b=4;
-			id=1829;
+			id=1797;
 			atlOffset=0;
 		};
 		class Item5
@@ -61325,7 +60785,7 @@ class Mission
 			colorName="ColorWEST";
 			a=4;
 			b=4;
-			id=1830;
+			id=1798;
 			atlOffset=0;
 		};
 		class Item6
@@ -61339,7 +60799,7 @@ class Mission
 			colorName="ColorWEST";
 			a=4;
 			b=4;
-			id=1831;
+			id=1799;
 			atlOffset=0;
 		};
 		class Item7
@@ -61353,7 +60813,7 @@ class Mission
 			colorName="ColorWEST";
 			a=4;
 			b=4;
-			id=1832;
+			id=1800;
 			atlOffset=0;
 		};
 		class Item8
@@ -61367,7 +60827,7 @@ class Mission
 			colorName="ColorWEST";
 			a=4;
 			b=4;
-			id=1833;
+			id=1801;
 			atlOffset=0;
 		};
 		class Item9
@@ -61381,7 +60841,7 @@ class Mission
 			colorName="ColorWEST";
 			a=5;
 			b=5;
-			id=1834;
+			id=1802;
 			atlOffset=0;
 		};
 		class Item10
@@ -61402,7 +60862,7 @@ class Mission
 				repeating=0;
 				isRectangle=1;
 			};
-			id=1835;
+			id=1803;
 			type="EmptyDetector";
 			atlOffset=6.68;
 		};
