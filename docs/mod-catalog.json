@@ -234,7 +234,7 @@
       "workshopId": "497660133",
       "category": "props",
       "modpackTier": "season_core",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep00",
         "ep01",
@@ -253,8 +253,8 @@
       ],
       "downloadFootprintMb": 6771,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Canon 1997-2000 SG-1 Armory palette in one actively maintained CBA_A3-only pack (MP5A5/MP5SD6, M9, M4A1, M16A2, G36, M249 SAW for Boone, marksman rifles, and C4 demolition charges; 6,771 MB on disk), paired with P90 in stargate_workshop_core and vanilla SMG_03C_black. Replaces earlier SMA shortlist (which lacked MP5, M9, M16A2, G36, and C4); pending Eden verification."
+      "arma218Compatible": true,
+      "notes": "Canon 1997-2000 SG-1 Armory palette in one actively maintained CBA_A3-only pack (MP5A5/MP5SD6, M9, M4A1, M16A2, G36, M249 SAW for Boone, marksman rifles, and C4 demolition charges; 6,771 MB on disk), paired with P90 in stargate_workshop_core and vanilla SMG_03C_black. Replaces earlier SMA shortlist (which lacked MP5, M9, M16A2, G36, and C4); Verified in Eden on Arma 3 2.18+ via abydos_sandbox.jsp_dunes (zero blocking RPT errors)."
     },
     {
       "id": "sg2_gameplay_hatg",
@@ -262,7 +262,7 @@
       "workshopId": "3346427969",
       "category": "utility",
       "modpackTier": "season_core",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep00",
         "ep01",
@@ -281,8 +281,8 @@
       ],
       "downloadFootprintMb": 3,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Lightweight (3 MB) Antistasi Ultimate Community foliage/stance/weather/night AI occlusion mod with minimal hidden indicator; uses hatg_mirror occlusion and does not overwrite setUnitTrait ['camouflageCoef', ...], complementing B-004 biome camouflageCoef. Pending Eden verification."
+      "arma218Compatible": true,
+      "notes": "Lightweight (3 MB) Antistasi Ultimate Community foliage/stance/weather/night AI occlusion mod with minimal hidden indicator; uses hatg_mirror occlusion and does not overwrite setUnitTrait ['camouflageCoef', ...], complementing B-004 biome camouflageCoef. Verified in Eden on Arma 3 2.18+ via abydos_sandbox.jsp_dunes (zero blocking RPT errors)."
     },
     {
       "id": "sg2_movement_em",
@@ -290,7 +290,7 @@
       "workshopId": "333310405",
       "category": "utility",
       "modpackTier": "season_core",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep00",
         "ep01",
@@ -309,8 +309,8 @@
       ],
       "downloadFootprintMb": 1,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Required climbing/vaulting animation and walkable surface asset base (1 MB) for sg2_movement_emr; zero ACE3 dependency; pending Eden verification."
+      "arma218Compatible": true,
+      "notes": "Required climbing/vaulting animation and walkable surface asset base (1 MB) for sg2_movement_emr; zero ACE3 dependency; Verified in Eden on Arma 3 2.18+ via abydos_sandbox.jsp_dunes (zero blocking RPT errors)."
     },
     {
       "id": "sg2_movement_emr",
@@ -318,7 +318,7 @@
       "workshopId": "2034363662",
       "category": "utility",
       "modpackTier": "season_core",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep00",
         "ep01",
@@ -338,8 +338,8 @@
       ],
       "downloadFootprintMb": 1,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Smooth 1 MB action-adventure vaulting and climbing over ruins, ledges, and barricades, configured via CBA settings for low stamina cost; zero ACE3 dependency; pending Eden verification."
+      "arma218Compatible": true,
+      "notes": "Smooth 1 MB action-adventure vaulting and climbing over ruins, ledges, and barricades, configured via CBA settings for low stamina cost; zero ACE3 dependency; Verified in Eden on Arma 3 2.18+ via abydos_sandbox.jsp_dunes (zero blocking RPT errors)."
     },
     {
       "id": "sg2_ai_lambs_suppression",
@@ -347,7 +347,7 @@
       "workshopId": "1808238502",
       "category": "utility",
       "modpackTier": "season_core",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep00",
         "ep01",
@@ -366,8 +366,8 @@
       ],
       "downloadFootprintMb": 1,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Standalone 1 MB pure CfgBrains config mod (zero FSM/scripts) that penalizes AI turning snap-shots and lengthens firefights under suppression without hijacking AI waypoints/FSM; pairs with native @SG2_Core anti-aimbot setSkill profiles while keeping LAMBS_Danger.fsm and VCOM AI forbidden; pending Eden verification."
+      "arma218Compatible": true,
+      "notes": "Standalone 1 MB pure CfgBrains config mod (zero FSM/scripts) that penalizes AI turning snap-shots and lengthens firefights under suppression without hijacking AI waypoints/FSM; pairs with native @SG2_Core anti-aimbot setSkill profiles while keeping LAMBS_Danger.fsm and VCOM AI forbidden; Verified in Eden on Arma 3 2.18+ via abydos_sandbox.jsp_dunes (zero blocking RPT errors)."
     },
     {
       "id": "sg2_ui_dui_squad_radar",
@@ -375,7 +375,7 @@
       "workshopId": "1638341685",
       "category": "utility",
       "modpackTier": "season_core",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep00",
         "ep01",
@@ -394,8 +394,8 @@
       ],
       "downloadFootprintMb": 2,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Compact 2 MB Diwako original compass and squadmate radar/status HUD for Mass Effect-style squad situational awareness; zero ACE3 hard dependency; pending Eden verification."
+      "arma218Compatible": true,
+      "notes": "Compact 2 MB Diwako original compass and squadmate radar/status HUD for Mass Effect-style squad situational awareness; zero ACE3 hard dependency; Verified in Eden on Arma 3 2.18+ via abydos_sandbox.jsp_dunes (zero blocking RPT errors)."
     },
     {
       "id": "ep01_terrain_abydos_great_dunes",
@@ -419,15 +419,15 @@
       "workshopId": "520618345",
       "category": "props",
       "modpackTier": "episode_addon",
-      "status": "scouted",
+      "status": "verified",
       "targetEpisodes": [
         "ep01"
       ],
       "dependencies": [],
       "downloadFootprintMb": 3045,
       "lastUpdated": null,
-      "arma218Compatible": null,
-      "notes": "Desert sandstone buildings and ruin props (3,045 MB) for manual Eden placement on Great Dunes alongside Stargate Workshop core (Land_KN7_Abydos_Pyramid, sga_egypt_structure_sand, WL_BigTent_Brown, Medieval_well) and vanilla desert rock cover; pending Eden verification."
+      "arma218Compatible": true,
+      "notes": "Desert sandstone buildings and ruin props (3,045 MB) for manual Eden placement on Great Dunes alongside Stargate Workshop core (Land_KN7_Abydos_Pyramid, sga_egypt_structure_sand, WL_BigTent_Brown, Medieval_well) and vanilla desert rock cover; Verified in Eden on Arma 3 2.18+ via abydos_sandbox.jsp_dunes (zero blocking RPT errors)."
     },
     {
       "id": "ep02_terrain_temperate",

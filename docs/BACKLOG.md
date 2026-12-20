@@ -61,7 +61,7 @@ This document captures deferred feature ideas, core mod polish items, and archit
 ## 3. Armory, Deployment Kits & SGC Hub Polish
 
 ### `B-004` · Armory Deployment Kit Selector UI & `camouflageCoef` Consequence Runtime
-- **Status**: Implemented (IDD 5500 Armory Kit + Curated Weapon Selector & camouflageCoef Runtime; Ready for Abydos Sandbox Verification)
+- **Status**: Verified (IDD 5500 Armory Kit + Curated Weapon Selector & camouflageCoef Runtime verified on abydos_sandbox.jsp_dunes)
 - **Target Slice**: `@SG2_Core` Armory 2D UI & Off-World Loadout Runtime (`ep01+`)
 - **Context & Design**:
   - Implement the 2D **SGC Hub** Armory squad-wide Deployment Kit selector (`kit_01_onbase`..`kit_07_casual`) plus per-member weapon and **SGC Research Unlock** swaps strictly referencing **Season Core Modpack** and vanilla Arma 3 classnames (`armoryMustUseSeasonCoreOnly: true`).
@@ -95,7 +95,7 @@ This document captures deferred feature ideas, core mod polish items, and archit
 ## 4. Core Combat Runtime, Squad Orders & Survivability
 
 ### `B-007` · Action-Adventure Combat Feel, Mass Effect Quick-Orders & SG-2 Survivability Runtime (`@SG2_Core`)
-- **Status**: Implemented (Core Runtime & Stratis Combat Sandbox Ready for Eden Verification)
+- **Status**: Verified (Core Combat Runtime, Quick-Orders, Survivability & Season Core combat mods verified on abydos_sandbox.jsp_dunes)
 - **Target Slice**: `@SG2_Core` Core Combat Runtime (`ep01+`)
 - **Context & Design**:
   - **Toned-Down Gunplay & Stamina**: Native SQF + CBA settings (`setUnitTrait ["loadCoef", 0.25]`, `setCustomAimCoef 0.25`, `setUnitRecoilCoefficient 0.45`, zero background loops).
@@ -137,3 +137,12 @@ This document captures deferred feature ideas, core mod polish items, and archit
     - `src/compiler/manifest-loader.ts`: schema/types vs validation (`sg2-compiler`).
     - `tests/vault-and-voice.test.ts`, `tests/compiler.test.ts`: one test file per module.
   - Thin wiring specs: move numeric contracts still restated in `docs/episodes/ep00-wiring.md` (IDC tables, counts) to pointers at the owning module, per `sg2-docs-sync` section 3.
+
+## 7. Episode 1 Full-Scale Thin Spatial Map Level Design
+
+### `B-012` · Full-Scale `ep01` Abydos Thin Spatial Map Level-Design Session (`src/episodes/ep01/mission.sqm`)
+- **Status**: Queued (Awaiting Upstream Stage 1 `ep01-the-cartouche-quarry.md` Entity ID Lock)
+- **Target Slice**: `ep01` **Thin Spatial Map** & `docs/episodes/ep01-wiring.md`
+- **Context & Design**:
+  - `abydos_sandbox.jsp_dunes` served strictly as the Stage 0 mod and runtime test bench (all 7 remaining `ep01` mods now `verified` in [`docs/mod-catalog.json`](mod-catalog.json)).
+  - The shipped `ep01` **Thin Spatial Map** requires a dedicated level-design session after Stage 1 locks entity IDs: wider POI spacing arranged in a circular expedition loop, real rolling Great Dunes corridors between compounds (localized Terrain Pads per compound rather than a single flat basin), a much larger walled Nagada city, a larger-scale Abandoned Naquadah Mine Camp, and Eden WYSIWYG dressing against the locked 9 `zoneId`s (`zone_sgc_commissary`, `zone_sgc_briefing`, `zone_sgc_armory`, `zone_sgc_gateroom`, `zone_abydos_dunes`, `zone_abydos_minecamp`, `zone_abydos_nagada`, `zone_abydos_forward_camp`, `zone_abydos_quarry`).

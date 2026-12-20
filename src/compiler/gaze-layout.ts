@@ -76,6 +76,34 @@ export const DEFAULT_PROTAGONIST_ZONE_BACKDROPS: Record<string, ZoneBackdropSpec
     backdropId: 'backdrop_portrait_sgc_briefing_window',
     backdropFlip: false,
   },
+  zone_sgc_commissary: {
+    backdropId: 'backdrop_portrait_sgc_commissary_b',
+    backdropFlip: false,
+  },
+  zone_sgc_gateroom: {
+    backdropId: 'backdrop_portrait_sgc_gateroom_right',
+    backdropFlip: false,
+  },
+  zone_abydos_dunes: {
+    backdropId: 'backdrop_portrait_abydos_dunes_right',
+    backdropFlip: false,
+  },
+  zone_abydos_minecamp: {
+    backdropId: 'backdrop_portrait_abydos_minecamp',
+    backdropFlip: true,
+  },
+  zone_abydos_nagada: {
+    backdropId: 'backdrop_portrait_abydos_nagada_b',
+    backdropFlip: false,
+  },
+  zone_abydos_forward_camp: {
+    backdropId: 'backdrop_portrait_abydos_dunes_right',
+    backdropFlip: false,
+  },
+  zone_abydos_quarry: {
+    backdropId: 'backdrop_portrait_abydos_quarry_b',
+    backdropFlip: false,
+  },
 };
 
 /**

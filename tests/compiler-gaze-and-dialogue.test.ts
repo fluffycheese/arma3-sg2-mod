@@ -90,6 +90,7 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
     assert.equal(resolvePortraitGaze('portrait_mercer_right'), 'right');
     assert.equal(resolvePortraitGaze('portrait_boone_left'), 'left');
     assert.equal(resolvePortraitGaze('portrait_guest_right'), 'right');
+    assert.equal(resolvePortraitGaze('portrait_abydos_greeter_right'), 'right');
     assert.equal(resolvePortraitGaze('portrait_unknown'), 'left');
 
     assert.equal(isWidescreenSceneBackdrop('backdrop_scene_sgc_observation_finale'), true);
@@ -113,6 +114,34 @@ describe('ADR-0011 inquiry_hub, anti-silent-convergence, gaze-layout & Dual-Pane
     );
     assert.equal(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_sgc_armory.backdropFlip, true);
     assert.equal(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_sgc_controlroom.backdropFlip, false);
+    assert.deepEqual(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_sgc_commissary, {
+      backdropId: 'backdrop_portrait_sgc_commissary_b',
+      backdropFlip: false,
+    });
+    assert.deepEqual(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_sgc_gateroom, {
+      backdropId: 'backdrop_portrait_sgc_gateroom_right',
+      backdropFlip: false,
+    });
+    assert.deepEqual(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_abydos_dunes, {
+      backdropId: 'backdrop_portrait_abydos_dunes_right',
+      backdropFlip: false,
+    });
+    assert.deepEqual(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_abydos_minecamp, {
+      backdropId: 'backdrop_portrait_abydos_minecamp',
+      backdropFlip: true,
+    });
+    assert.deepEqual(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_abydos_nagada, {
+      backdropId: 'backdrop_portrait_abydos_nagada_b',
+      backdropFlip: false,
+    });
+    assert.deepEqual(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_abydos_forward_camp, {
+      backdropId: 'backdrop_portrait_abydos_dunes_right',
+      backdropFlip: false,
+    });
+    assert.deepEqual(DEFAULT_PROTAGONIST_ZONE_BACKDROPS.zone_abydos_quarry, {
+      backdropId: 'backdrop_portrait_abydos_quarry_b',
+      backdropFlip: false,
+    });
   });
 
   it('implements Dual-Pane IDD 5200 controls, playSoundUI/stopSound, and prologue_cold_open finale', () => {

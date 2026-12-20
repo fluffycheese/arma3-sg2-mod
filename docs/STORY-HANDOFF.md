@@ -16,19 +16,19 @@
 - Map suffix `ep01 -> jsp_dunes` added across `build-episodes.ts`, `build-core-addon.ts`, and `synthesize-tts.ts`.
 - Also pulled upstream `CONTEXT.md` (**Opening Credits**) and `ADR-0013` byte-for-byte.
 
-### 1.2 `ep01` Workshop Mods & On-Disk Footprints (Audited; Pending Eden Sign-Off)
-All entries below are updated in `docs/mod-catalog.json` with exact on-disk footprints:
+### 1.2 `ep01` Workshop Mods & On-Disk Footprints (All Verified)
+All entries below are updated in `docs/mod-catalog.json` with exact on-disk footprints and `status: "verified"` (`arma218Compatible: true`):
 
 | Catalog ID | Workshop ID | True Size (MB) | Status | Key Finding |
 |---|---|---|---|---|
-| `sgc_weapons_core` | `497660133` (**CUP Weapons**) | `6771` | `scouted` | Kept (full canon 1997-2000 MP5/MP5SD6/M9/M4A1/M16A2/G36/M249/C4 palette). Updated from earlier `~2300 MB` estimate. |
-| `sg2_gameplay_hatg` | `3346427969` (**HATG**) | `3` | `scouted` | Uses `hatg_mirror` occlusion; confirmed does **not** overwrite `setUnitTrait ["camouflageCoef", ...]`. |
-| `sg2_movement_em` | `333310405` (**EM**) | `1` | `scouted` | Asset base for `EMR`. |
-| `sg2_movement_emr` | `2034363662` (**EMR**) | `1` | `scouted` | Vaulting/climbing Quarry **Hidden Stealth Fissure** and ruins. |
-| `sg2_ai_lambs_suppression` | `1808238502` (**LAMBS_Suppression**) | `1` | `scouted` | Pure `CfgBrains` config mod (zero scripts, zero FSM/waypoint hijack). |
-| `sg2_ui_dui_squad_radar` | `1638341685` (**Diwako DUI**) | `2` | `scouted` | Standardized on Diwako original (`1638341685`). |
+| `sgc_weapons_core` | `497660133` (**CUP Weapons**) | `6771` | `verified` | Kept (full canon 1997-2000 MP5/MP5SD6/M9/M4A1/M16A2/G36/M249/C4 palette). Updated from earlier `~2300 MB` estimate. |
+| `sg2_gameplay_hatg` | `3346427969` (**HATG**) | `3` | `verified` | Uses `hatg_mirror` occlusion; confirmed does **not** overwrite `setUnitTrait ["camouflageCoef", ...]`. |
+| `sg2_movement_em` | `333310405` (**EM**) | `1` | `verified` | Asset base for `EMR`. |
+| `sg2_movement_emr` | `2034363662` (**EMR**) | `1` | `verified` | Vaulting/climbing Quarry **Hidden Stealth Fissure** and ruins. |
+| `sg2_ai_lambs_suppression` | `1808238502` (**LAMBS_Suppression**) | `1` | `verified` | Pure `CfgBrains` config mod (zero scripts, zero FSM/waypoint hijack). |
+| `sg2_ui_dui_squad_radar` | `1638341685` (**Diwako DUI**) | `2` | `verified` | Standardized on Diwako original (`1638341685`). |
 | `ep01_terrain_abydos_great_dunes` | `2649072767` (**Great Dunes**) | `116` | `verified` | Already verified on Arma 3 2.18+. |
-| `ep01_abydos_ruins_props` | `520618345` (**JBAD**) | `3045` | `scouted` | Standalone (no CUP Terrains Core needed); supplies Nagada mudbrick houses and desert boulders. |
+| `ep01_abydos_ruins_props` | `520618345` (**JBAD**) | `3045` | `verified` | Standalone (no CUP Terrains Core needed); supplies Nagada mudbrick houses and desert boulders. |
 | ~~`ep01_abydonian_civilians`~~ | ~~`931560748`~~ | retired | retired | **Removed:** *Iraqi/Syrian Style Civilians* only re-uses vanilla + `RDS`, whereas already-verified `TRYK` (`684872545` in **Season Core Modpack**) natively ships actual desert tunics/robes (`TRYK_U_taki_*`, `TRYK_ZARATAKI*`, `TRYK_Shemagh*`, `TRYK_H_pakol*`). Disposable `ep01` **Episode Add-On Modpack** is now a lean 2-mod pack (`Great Dunes` + `JBAD`). |
 
 ### 1.3 `Stargate ARMA Beta` (`1100647027`) Asset Audit (Done)
@@ -46,9 +46,10 @@ All entries below are updated in `docs/mod-catalog.json` with exact on-disk foot
 6. **Pure 2D `povUnitId` `Portrait Dialogue` (`fn_portraitDialogue.sqf`):** Protagonist-pane swap, `IDC 5204` POV context label, off-world hostile AI freeze, ceasefire, `DIK_ESCAPE` lock until mandatory choice resolves, zero 3D engine camera cuts, and zero `selectPlayer` swap.
 7. **Dynamic Slot-4 Swap (`sg2_sterling` -> `sg2_talia`, `fn_ep01WorldFx.sqf`):** Detaches Sterling to DHD anchor, attaches Talia with borrowed M9 sidearm (`CUP_hgun_M9` / `hgun_P07_F` fallback + 4 mags), defensive stay-close posture, `@SG2_Core` `Incapacitated` protection, and updates `SG2_EP_SQUAD_ROSTER`.
 
-### 1.5 Remaining Gate Before `status: "verified"`
-- `abydos_sandbox.jsp_dunes` initially failed to load in Eden due to a `CfgWeapons` uniform (`TRYK_ZARATAKI`) placed directly as a unit `type` (fixed alongside `special="FLY"` on an empty glider and `RECTANGLE`/`mil_dot` marker syntax; rebuilt and re-synced to Proton Eden).
-- Keep the 6 **Season Core Modpack** additions and `JBAD` at `status: "scouted"` in `docs/mod-catalog.json` until the live Eden walkthrough on `abydos_sandbox.jsp_dunes` passes with zero RPT errors. Once confirmed, `arma3-sg2-mod` will flip them to `status: "verified"` so `arma3-sg2-story` can delete `DOWNSTREAM-HANDOFF.md` and lock `docs/episodes/ep01-the-cartouche-quarry.md`.
+### 1.5 Stage 0 Gate Cleared (Unblocked for `ep01`)
+- The live Eden + preview walkthrough on `abydos_sandbox.jsp_dunes` passed on Arma 3 2.18+ with zero blocking RPT errors.
+- All 6 **Season Core Modpack** additions (`CUP Weapons`, `HATG`, `EM`, `EMR`, `LAMBS_Suppression`, `DUI`) and `JBAD` (`520618345`) are now flipped to `status: "verified"` (`arma218Compatible: true`) in `docs/mod-catalog.json`.
+- `arma3-sg2-story` is now unblocked to delete `docs/DOWNSTREAM-HANDOFF.md`, lock Stage 1 `docs/episodes/ep01-the-cartouche-quarry.md`, and run Stage 2a/2b/2c/2d (**Dialogue Graph**, voices, and pending Kasuf/Abydos/Tier 3 art renders). `arma3-sg2-mod` will delete `docs/STORY-HANDOFF.md` once `arma3-sg2-story` absorbs it.
 
 ---
 
@@ -64,3 +65,11 @@ All entries below are updated in `docs/mod-catalog.json` with exact on-disk foot
    - **Major POI #1 Mine Camp:** Multiple large Arabian canopies (`WL_BigTent_Brown`, `wl_lowTent_Brown`, `Tent_carpet1`), stone well (`Medieval_well`), and Naquadah crates (`Naquida_Crate_wl`).
    - **Inter-POI Dune Cover:** Sporadic desert rock outcroppings (`Land_jbad_Boulder_*`, `Land_jbad_stone_05`, `sga_egypt_ruin_column_sand`) between POIs for hard cover against roaming patrols and `EMR` vaulting.
    - **Return `Gate Transit`:** 5-8s `"Dial Earth & Transmit GDO"` holdout under fire at `sga_dhd_simple` before stepping through atomically to the SGC Gate Room ramp.
+7. **Stale Prose / Prop Cleanups:** Update any remaining references from quarantined `sga_dhd_static` -> `sga_dhd_simple`, retired `Single_block_nq_wl` ("Naquadah blocks") -> `Naquida_Crate_wl` (ore crates only, matching `backdrop_portrait_abydos_minecamp.yaml`), and "camera-anchored" Sterling DHD POV -> **Pure 2D `povUnitId` `Portrait Dialogue`** (zero 3D camera cuts, zero `selectPlayer` swap).
+8. **Locked `ep01` `zoneId` Contract (9 Zones):**
+   - **SGC Hub:** `zone_sgc_commissary`, `zone_sgc_briefing`, `zone_sgc_armory`, `zone_sgc_gateroom`
+   - **Abydos:** `zone_abydos_dunes` (Gate/Pyramid arrival, dune corridors, Optional POI #1 Watcher Camp), `zone_abydos_minecamp` (Major POI #1 Abandoned Naquadah Mine Camp & Well), `zone_abydos_nagada` (Major POI #2 Walled City Nagada, Optional POI #2 Scribe rescue, and Talia's Study), `zone_abydos_forward_camp` (Optional POI #3 Jaffa Forward Camp with independent **Engagement Posture** and **`Yielded State`** caped leader), `zone_abydos_quarry` (Major POI #3 Ancient Quarry Mines Box-Canyon + Inner Vault).
+   - Default protagonist backdrops for all 7 missing `ep01` zones are now registered in `src/compiler/gaze-layout.ts`.
+9. **Tier 3 Guest Portrait Gaze & Naming Contract:** Render all `ep01` Tier 3 guest NPC portraits (Abydos Greeter, Watcher, Nagada Scribe, Escaped Hostage, Yielded Ram-Guard Leader, etc.) **Right-gazing** (`10-15 degrees` toward viewer-right, matching `vis_kasuf` and `vis_baken`) and name their `portraitId` with the `_right` suffix (`portrait_<slug>_right`) so `arma3-sg2-mod`'s `resolvePortraitGaze()` automatically slots them on the Left Pane facing Left-gazing Mercer, Sterling, and Talia eye-to-eye.
+10. **Real `ep01` Level-Design Scale & Routing Guidance (Decoupled Dedicated Session):** `abydos_sandbox.jsp_dunes` was strictly a compact flat test bench. The real `src/episodes/ep01/mission.sqm` **Thin Spatial Map** will be authored in a dedicated `arma3-sg2-mod` level-design session right after Stage 1 locks `docs/episodes/ep01-the-cartouche-quarry.md` entity IDs. Stage 1 narrative/pacing and Stage 2c backdrops should assume wider spacing between POIs arranged in a natural circular expedition loop, real rolling Great Dunes topography between compounds (localized Terrain Pads at compounds only, not one giant flat basin), a much larger walled Nagada city, and a larger-scale Abandoned Naquadah Mine Camp.
+11. **No `CONTEXT.md` or ADR Changes Proposed:** All 37 canonical terms and existing ADRs remain valid as-is.
