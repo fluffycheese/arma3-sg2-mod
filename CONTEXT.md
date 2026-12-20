@@ -147,3 +147,7 @@ _Avoid_: BGM, song prompt, MP3 loop
 **Culture Music Guide**:
 A reusable musical specification in `docs/MUSIC-BIBLE.md` defining acoustic instrumentation, harmonic modes, rhythmic pulse, and mix guardrails for a canon or original faction or world so themes and Episode scores remain sonically cohesive across Seasons.
 _Avoid_: Genre tag, soundtrack note, vibe prompt
+
+**Opening Credits**:
+The 60-second episodic title sequence (played immediately after an Episode loads in-game or previewed on the portal), overlaying dynamic Cast, Season Core Modpack, Guest Cast, Episode Add-On Modpack, and Episode Title billing across a clean textless intro video master.
+_Avoid_: Loading video, intro splash, title card clip

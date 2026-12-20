@@ -91,6 +91,7 @@ arma3-sg2-mod/
   - [`0010-provider-agnostic-musical-direction-and-music-bible.md`](docs/adr/0010-provider-agnostic-musical-direction-and-music-bible.md)
   - [`0011-field-banter-and-episodic-poi-pacing.md`](docs/adr/0011-field-banter-and-episodic-poi-pacing.md)
   - [`0012-structured-registries-and-owner-split-episode-files.md`](docs/adr/0012-structured-registries-and-owner-split-episode-files.md)
+  - [`0013-in-mission-opening-credits-and-build-time-paa-cards.md`](docs/adr/0013-in-mission-opening-credits-and-build-time-paa-cards.md)
 
 ---
 
