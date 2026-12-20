@@ -38,6 +38,8 @@ Runtime lighting, hibernation, and animation rules live in `sg2-sqf-runtime` sec
 - `npm run sgc:build-master` regenerates the SGC Hub master template and composition from the roster; verify zero furniture clearance violations in its output.
 - `npm run sgc:sync-from-eden` exports Eden edits back into the prefab. Run it after the user edits the master in Eden, then rebuild.
 - `npm run sg2:build-squad` generates the SG-2 combat squad.
+- `npm run assets:scan-bounds` refreshes `docs/p3d-bounds-cache.json` after onboarding new Workshop props.
+- Follow [`docs/terrain-and-placement.md`](../../../docs/terrain-and-placement.md) for exact `boundingCenter.y` placement, declarative cosine-feathered `terrain_pads.sqf`, Eden round-trips, and live `SG2_fnc_auditPlacement` checks.
 - These scripts are large: `grep -n` for the function you need and read targeted ranges.
 
 ## Finish

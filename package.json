@@ -16,6 +16,7 @@
     "ep00:build-sqm": "node scripts/build-ep00-mission.mjs",
     "sg2:build-squad": "node scripts/build-sg2-combat-squad.mjs",
     "abydos:build-sandbox": "node scripts/build-abydos-sandbox.mjs",
+    "assets:scan-bounds": "node scripts/p3d-bounds.mjs",
     "audit:gates": "node scripts/audit-gates.mjs",
     "hooks:install": "git config core.hooksPath .githooks",
     "test": "node --test tests/*.test.ts",

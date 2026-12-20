@@ -75,6 +75,7 @@ arma3-sg2-mod/
 - [`AGENTS.md`](AGENTS.md): Always-loaded core rules, commands, role/skill map, and git workflow (`CLAUDE.md` and `GEMINI.md` symlink here).
 - [`docs/mod-catalog.json`](docs/mod-catalog.json): **Approved Mod Catalog** tracking Season 1 **Season Core Modpack** and **Episode Add-On Modpack** Workshop candidates from `scouted` to `verified` (`ADR-0006`).
 - [`docs/armory-loadouts.md`](docs/armory-loadouts.md): **SGC Hub** Armory, wardrobe modpack split (`ADR-0006`), squad-wide Deployment Kits, Portrait-to-3D continuity, and `camouflageCoef` consequence spec.
+- [`docs/terrain-and-placement.md`](docs/terrain-and-placement.md): Exact Eden `boundingCenter.y` placement formula, Tiered Terrain Seating (`setTerrainHeight` pads), `@SG2_Core` Eden WYSIWYG tools, P3D bounds cache, and Gate 4 placement safeguards.
 - [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist.
 - [`docs/episodes/ep00-wiring.md`](docs/episodes/ep00-wiring.md): Episode 0 ("Prologue: The Second Chance") technical wiring specification, Dual-Pane `IDD 5200` / `IDD 5300` mapping, and `mission.sqm` entity ID table.
 - [`.agents/skills/`](.agents/skills/): On-demand role skills (each `<= 140` lines / `<= 10,240` bytes).

@@ -1,0 +1,314 @@
+{
+  "schemaVersion": 1,
+  "quarantinedClasses": {
+    "SGA_SGC_OLIVE": {
+      "reason": "Broken uniform config spawns units in underwear; use SGA_SG1_Uniform"
+    },
+    "Single_block_nq_wl": {
+      "reason": "Single_block_nq.p3d has +35.27m floating centerY; use Naquida_Crate_wl"
+    },
+    "sga_dhd_static": {
+      "reason": "scope=1, missing AnimationSources/crystal_access; use sga_dhd_simple"
+    }
+  },
+  "classes": {
+    "Land_KN7_Abydos_Pyramid": {
+      "bcY": 36.1443,
+      "bminY": -43.7596,
+      "bmaxY": 43.7596,
+      "skirtDepth": 7.6153,
+      "footprintX": 160.0002,
+      "footprintZ": 237.002,
+      "format": "ODOLv73",
+      "pbo": "kn7.pbo",
+      "p3d": "structures\\Stargate\\Pyramids\\abydos_pyramid.p3d"
+    },
+    "Land_Laptop_unfolded_F": {
+      "bcY": 0.1504,
+      "bminY": -0.1561,
+      "bmaxY": 0.1561,
+      "skirtDepth": 0.0057,
+      "footprintX": 0.4537,
+      "footprintZ": 0.3277,
+      "format": "ODOLv73",
+      "pbo": "structures_f.pbo",
+      "p3d": "Items\\Electronics\\Laptop_unfolded_F.p3d"
+    },
+    "Land_jbad_Boulder_01": {
+      "bcY": -2.5949,
+      "bminY": -7.6292,
+      "bmaxY": 7.6292,
+      "skirtDepth": 10.2241,
+      "footprintX": 13.0202,
+      "footprintZ": 12.4073,
+      "format": "ODOLv73",
+      "pbo": "Jbad_Rocks.pbo",
+      "p3d": "Rocks1\\Jbad_Boulder_01.p3d"
+    },
+    "Land_jbad_Boulder_01B": {
+      "bcY": -0.1095,
+      "bminY": -1.3526,
+      "bmaxY": 1.3526,
+      "skirtDepth": 1.4621,
+      "footprintX": 6.011,
+      "footprintZ": 5.1182,
+      "format": "ODOLv73",
+      "pbo": "Jbad_Rocks.pbo",
+      "p3d": "Rocks1\\Jbad_Boulder_01B.p3d"
+    },
+    "Land_jbad_Boulder_01C": {
+      "bcY": 2.2273,
+      "bminY": -2.8883,
+      "bmaxY": 2.8883,
+      "skirtDepth": 0.661,
+      "footprintX": 2.7677,
+      "footprintZ": 5.1811,
+      "format": "ODOLv73",
+      "pbo": "Jbad_Rocks.pbo",
+      "p3d": "Rocks1\\Jbad_Boulder_01C.p3d"
+    },
+    "Land_jbad_Boulder_06_Cave": {
+      "bcY": -4.0626,
+      "bminY": -10.4562,
+      "bmaxY": 10.4562,
+      "skirtDepth": 14.5188,
+      "footprintX": 16.7888,
+      "footprintZ": 17.8952,
+      "format": "ODOLv73",
+      "pbo": "Jbad_Rocks.pbo",
+      "p3d": "Rocks1\\Jbad_Boulder_06_Cave.p3d"
+    },
+    "Land_jbad_House3": {
+      "bcY": 1.1817,
+      "bminY": -7.2017,
+      "bmaxY": 7.2017,
+      "skirtDepth": 6.02,
+      "footprintX": 14.3342,
+      "footprintZ": 16.4916,
+      "format": "ODOLv73",
+      "pbo": "afghan_houses.pbo",
+      "p3d": "jbad_house3.p3d"
+    },
+    "Land_jbad_House5": {
+      "bcY": 0.0754,
+      "bminY": -6.0164,
+      "bmaxY": 6.0164,
+      "skirtDepth": 5.9411,
+      "footprintX": 16.6429,
+      "footprintZ": 11.7432,
+      "format": "ODOLv73",
+      "pbo": "afghan_houses.pbo",
+      "p3d": "jbad_house5.p3d"
+    },
+    "Land_jbad_House6": {
+      "bcY": 2.1807,
+      "bminY": -8.389,
+      "bmaxY": 8.389,
+      "skirtDepth": 6.2083,
+      "footprintX": 19.4938,
+      "footprintZ": 13.9134,
+      "format": "ODOLv73",
+      "pbo": "afghan_houses.pbo",
+      "p3d": "jbad_house6.p3d"
+    },
+    "Land_jbad_House_1": {
+      "bcY": -0.8835,
+      "bminY": -5.0856,
+      "bmaxY": 5.0856,
+      "skirtDepth": 5.9692,
+      "footprintX": 10.9824,
+      "footprintZ": 14.0959,
+      "format": "ODOLv73",
+      "pbo": "afghan_houses.pbo",
+      "p3d": "Jbad_house_1.p3d"
+    },
+    "Land_jbad_stone_05": {
+      "bcY": 0,
+      "bminY": -0.6428,
+      "bmaxY": 0.6428,
+      "skirtDepth": 0.6428,
+      "footprintX": 1.6567,
+      "footprintZ": 1.5961,
+      "format": "ODOLv73",
+      "pbo": "Jbad_Rocks.pbo",
+      "p3d": "Rocks1\\Jbad_Stone_05.p3d"
+    },
+    "Medieval_well": {
+      "bcY": 0.9529,
+      "bminY": -0.9746,
+      "bmaxY": 0.9746,
+      "skirtDepth": 0.0217,
+      "footprintX": 1.8154,
+      "footprintZ": 1.8146,
+      "format": "ODOLv40",
+      "pbo": "medieval_props.pbo",
+      "p3d": "Medieval_well.p3d"
+    },
+    "Naquida_Crate_wl": {
+      "bcY": 0.5005,
+      "bminY": -0.5078,
+      "bmaxY": 0.5078,
+      "skirtDepth": 0.0073,
+      "footprintX": 0.7937,
+      "footprintZ": 1.2361,
+      "format": "ODOLv40",
+      "pbo": "stargate_props.pbo",
+      "p3d": "Naquida_Crate_wl.p3d"
+    },
+    "SGA_BW_StargateRamp_StoneGrey": {
+      "bcY": 0,
+      "bminY": -0.4745,
+      "bmaxY": 2.2744,
+      "skirtDepth": 2.2744,
+      "footprintX": 7.9919,
+      "footprintZ": 6.5358,
+      "format": "ODOLv73",
+      "pbo": "SGA_BW_Buildings.pbo",
+      "p3d": "StargateSteps\\SGA_BW_StargateRamp_StoneGrey.p3d"
+    },
+    "SGC_xtra_wl": {
+      "bcY": 5.9264,
+      "bminY": -6.2142,
+      "bmaxY": 6.2142,
+      "skirtDepth": 0.2877,
+      "footprintX": 50.2806,
+      "footprintZ": 37.0001,
+      "format": "ODOLv40",
+      "pbo": "sgc_interior.pbo",
+      "p3d": "SGC_xtra.p3d"
+    },
+    "SG_DeathGlider_heli": {
+      "bcY": 0,
+      "bminY": -2.4901,
+      "bmaxY": 4.0343,
+      "skirtDepth": 4.0343,
+      "footprintX": 20.2837,
+      "footprintZ": 12.8196,
+      "format": "ODOLv73",
+      "pbo": "SGA_DeathGlider.pbo",
+      "p3d": "deathglider.p3d"
+    },
+    "Tent_carpet1": {
+      "bcY": 1.6935,
+      "bminY": -0.0806,
+      "bmaxY": 3.4675,
+      "skirtDepth": 0.0806,
+      "footprintX": 10.6105,
+      "footprintZ": 9.0412,
+      "format": "MLOD",
+      "pbo": "sg_map_props.pbo",
+      "p3d": "Tent_carpet.p3d"
+    },
+    "WL_BigTent_Brown": {
+      "bcY": 1.8523,
+      "bminY": -0.5223,
+      "bmaxY": 4.2269,
+      "skirtDepth": 0.5223,
+      "footprintX": 6.5459,
+      "footprintZ": 5.8437,
+      "format": "MLOD",
+      "pbo": "sg_map_props.pbo",
+      "p3d": "BigTent_Brown.p3d"
+    },
+    "sga_dhd_simple": {
+      "bcY": 0.6605,
+      "bminY": -0.8464,
+      "bmaxY": 0.8464,
+      "skirtDepth": 0.1858,
+      "footprintX": 2.1688,
+      "footprintZ": 1.8857,
+      "format": "ODOLv73",
+      "pbo": "sga_dhd.pbo",
+      "p3d": "sga_dhd.P3D"
+    },
+    "sga_egypt_ruin_column_sand": {
+      "bcY": 2.0825,
+      "bminY": -2.1165,
+      "bmaxY": 2.1165,
+      "skirtDepth": 0.0339,
+      "footprintX": 3.1617,
+      "footprintZ": 2.3797,
+      "format": "ODOLv73",
+      "pbo": "sga_egypt_structure_sand.pbo",
+      "p3d": "sga_egypt_ruin_column.p3d"
+    },
+    "sga_egypt_ruin_wall_sand": {
+      "bcY": 3.5341,
+      "bminY": -3.8156,
+      "bmaxY": 3.8156,
+      "skirtDepth": 0.2815,
+      "footprintX": 20.2889,
+      "footprintZ": 10.7612,
+      "format": "ODOLv73",
+      "pbo": "sga_egypt_structure_sand.pbo",
+      "p3d": "sga_egypt_ruin_wall.p3d"
+    },
+    "sga_egypt_ruins_gate_sand": {
+      "bcY": 3.8086,
+      "bminY": -8.2081,
+      "bmaxY": 8.2081,
+      "skirtDepth": 4.3995,
+      "footprintX": 18.007,
+      "footprintZ": 39.9875,
+      "format": "ODOLv73",
+      "pbo": "sga_egypt_structure_sand.pbo",
+      "p3d": "sga_egypt_ruins_gate.p3d"
+    },
+    "sga_egypt_temple_stones_sand": {
+      "bcY": -0.4956,
+      "bminY": -0.7317,
+      "bmaxY": 0.7317,
+      "skirtDepth": 1.2273,
+      "footprintX": 23.075,
+      "footprintZ": 18.5441,
+      "format": "ODOLv73",
+      "pbo": "sga_egypt_structure_sand.pbo",
+      "p3d": "sga_egypt_temple_stones.p3d"
+    },
+    "sga_gate_orbital": {
+      "bcY": 3.4771,
+      "bminY": -5.871,
+      "bmaxY": 5.871,
+      "skirtDepth": 2.3939,
+      "footprintX": 12.2921,
+      "footprintZ": 0.4383,
+      "format": "ODOLv73",
+      "pbo": "sga_dhd.pbo",
+      "p3d": "sga_orbital.p3d"
+    },
+    "sga_sgc_base": {
+      "bcY": 0,
+      "bminY": -36.1839,
+      "bmaxY": 35.2039,
+      "skirtDepth": 35.2039,
+      "footprintX": 71.3877,
+      "footprintZ": 71.3877,
+      "format": "ODOLv73",
+      "pbo": "sga_area52.pbo",
+      "p3d": "sga_gateroom.P3D",
+      "originFloorOffset": 1.106
+    },
+    "sga_temple_large_ruin_sand": {
+      "bcY": 10.0989,
+      "bminY": -11.8373,
+      "bmaxY": 11.8373,
+      "skirtDepth": 1.7384,
+      "footprintX": 74.5906,
+      "footprintZ": 46.6985,
+      "format": "ODOLv73",
+      "pbo": "sga_egypt_structure_sand.pbo",
+      "p3d": "sga_temple_large_ruin.p3d"
+    },
+    "wl_lowTent_Brown": {
+      "bcY": 1.1484,
+      "bminY": -0.3239,
+      "bmaxY": 2.6207,
+      "skirtDepth": 0.3239,
+      "footprintX": 9.5571,
+      "footprintZ": 6.8371,
+      "format": "MLOD",
+      "pbo": "sg_map_props.pbo",
+      "p3d": "lowTent_Brown.p3d"
+    }
+  }
+}

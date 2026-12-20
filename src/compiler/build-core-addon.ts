@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { DEFAULT_VAULT_DIR, computeSha256, resolveVaultPath } from '../assets/vault.ts';
 import { resolveFfmpegBinary } from '../tts/audio-transcode.ts';
 import {
@@ -26,6 +26,10 @@ import {
   generateSg2MainMenuConfigCpp,
   type UpcomingEpisodePreview,
 } from './core-addon/main-menu-templates.ts';
+import {
+  generateEdenToolsConfigCpp,
+  generateInitEdenToolsSqf,
+} from './core-addon/eden-tools-templates.ts';
 import { loadEpisodeManifest, type EpisodeManifest } from './manifest-loader.ts';
 import {
   collectEpisodeTileSpecs,
@@ -819,8 +823,44 @@ export async function buildCoreAddon(
   });
   fs.writeFileSync(path.join(addonsDir, 'sg2_main_menu.pbo'), sg2MainMenuPbo);
 
-  // 6. Pack sg2_missions_<epId>.pbo for each target Episode
-  const pbosBuilt = ['addons/sg2_main_menu.pbo'];
+  // 6. Pack sg2_eden_tools.pbo (Cfg3DEN OnMissionLoad + Tools menu + terrain/audit runtime)
+  const edenToolsConfigCpp = generateEdenToolsConfigCpp();
+  const initEdenToolsSqf = generateInitEdenToolsSqf();
+  const repoTerrainPadsSqfPath = path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    'runtime',
+    'functions',
+    'fn_terrainPads.sqf',
+  );
+  const candidateTerrainPadsSqfPath = path.join(
+    rootDir,
+    'src',
+    'runtime',
+    'functions',
+    'fn_terrainPads.sqf',
+  );
+  const terrainPadsSqfPath = fs.existsSync(candidateTerrainPadsSqfPath)
+    ? candidateTerrainPadsSqfPath
+    : repoTerrainPadsSqfPath;
+  const terrainPadsSqf = fs.readFileSync(terrainPadsSqfPath, 'utf8');
+
+  assertCleanSqfOrConfig(edenToolsConfigCpp, 'sg2_eden_tools/config.cpp');
+  assertCleanSqfOrConfig(initEdenToolsSqf, 'sg2_eden_tools/functions/fn_initEdenTools.sqf');
+  assertCleanSqfOrConfig(terrainPadsSqf, 'sg2_eden_tools/functions/fn_terrainPads.sqf');
+
+  const sg2EdenToolsPbo = packPbo({
+    prefix: 'sg2_eden_tools',
+    files: [
+      { relativePath: 'config.cpp', content: edenToolsConfigCpp },
+      { relativePath: 'functions\\fn_initEdenTools.sqf', content: initEdenToolsSqf },
+      { relativePath: 'functions\\fn_terrainPads.sqf', content: terrainPadsSqf },
+    ],
+  });
+  fs.writeFileSync(path.join(addonsDir, 'sg2_eden_tools.pbo'), sg2EdenToolsPbo);
+
+  // 7. Pack sg2_missions_<epId>.pbo for each target Episode
+  const pbosBuilt = ['addons/sg2_main_menu.pbo', 'addons/sg2_eden_tools.pbo'];
   const episodesRegistered: string[] = [];
 
   loadedManifests.forEach((manifest, index) => {

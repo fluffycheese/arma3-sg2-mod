@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateMissionSqmThinContract } from '../../src/compiler/sqf-codegen.ts';
+import { runPlacementAndQuarantineSafeguards } from './placement-audit.mjs';
 import { ROOT_DIR, addViolation } from './shared.mjs';
 
 export function runGate4(ep00Manifest, ep00WiringContent) {
@@ -49,4 +50,6 @@ export function runGate4(ep00Manifest, ep00WiringContent) {
       );
     }
   }
+
+  runPlacementAndQuarantineSafeguards();
 }

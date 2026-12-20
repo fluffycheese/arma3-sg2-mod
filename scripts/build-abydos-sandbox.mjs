@@ -20,10 +20,17 @@ import {
 } from './build-sgc-hub-master.mjs';
 import { validateSqfBracketBalance } from '../src/compiler/sqf-codegen.ts';
 import {
+  applyTerrainPads,
   createFlatFallbackHeightmap,
   loadWrpHeightmapFromPbo,
   resolveGreatDunesPboPath,
+  validateTerrainPads,
 } from './wrp-heightmap.mjs';
+import {
+  getPropBounds,
+  isInfantryOrNonPropClass,
+  loadP3dBoundsCache,
+} from './p3d-bounds.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
@@ -73,29 +80,43 @@ const CAMP_CENTER = [7100, 0, 710];
 const NAGADA_CENTER = [7220, 0, 1070];
 const QUARRY_CENTER = [6740, 0, 530];
 
+// Declarative cosine-feathered Terrain Pads (setTerrainHeight) for flat compound POIs.
+// Max height delta against raw jsp_dunes.wrp terrain is strictly <= 4.0m.
+export const ABYDOS_SANDBOX_TERRAIN_PADS = [
+  { id: 'pad_sgc_hub', center: [390, 170], flatRadius: 48, blendRadius: 20, targetAsl: 79.0 },
+  { id: 'pad_pyramid_gate', center: [7040, 475], flatRadius: 112, blendRadius: 28, targetAsl: 167.5 },
+  { id: 'pad_camp', center: [7100, 710], flatRadius: 34, blendRadius: 18, targetAsl: 170.35 },
+  { id: 'pad_nagada', center: [7220, 1070], flatRadius: 56, blendRadius: 24, targetAsl: 177.7 },
+  { id: 'pad_quarry_vault', center: [6740, 530], flatRadius: 32, blendRadius: 22, targetAsl: 169.2 },
+];
+
 // Per-classname footprint seating and terrain-normal alignment profiles.
-// Wide structures use min terrain height across radius r minus sink so zero corners float.
+// Build step always adds exact P3D boundingCenter.y (+ originFloorOffset) so PositionInfo.position[1]
+// matches Arma 3 Eden getPosWorld.y. Sinks are modest to avoid burying doorways or low props.
 const PROP_ANCHOR_PROFILES = {
-  Land_KN7_Abydos_Pyramid: { mode: 'minRect', r: 65, sink: 0.6 },
-  sga_temple_large_ruin_sand: { mode: 'minRect', r: 22, sink: 0.4 },
-  sga_egypt_ruins_gate_sand: { mode: 'minRect', r: 10, sink: 0.4 },
-  sga_egypt_ruin_wall_sand: { mode: 'minRect', r: 9, sink: 0.35 },
-  Land_jbad_House_1: { mode: 'minRect', r: 7, sink: 0.4 },
-  Land_jbad_House3: { mode: 'minRect', r: 7, sink: 0.4 },
-  Land_jbad_House5: { mode: 'minRect', r: 7, sink: 0.4 },
-  Land_jbad_House6: { mode: 'minRect', r: 7, sink: 0.4 },
-  Land_jbad_Boulder_06_Cave: { mode: 'minRect', r: 7, sink: 0.5 },
-  Land_jbad_Boulder_01: { mode: 'minRect', r: 5, sink: 0.4 },
-  WL_BigTent_Brown: { mode: 'minRect', r: 3.5, sink: 0.15 },
-  wl_lowTent_Brown: { mode: 'minRect', r: 4.5, sink: 0.15 },
-  Tent_carpet1: { mode: 'minRect', r: 4.5, sink: 0.05 },
-  Naquida_Crate_wl: { mode: 'align', sink: 0.02 },
-  Land_jbad_stone_05: { mode: 'align', sink: 0.08 },
-  sga_egypt_temple_stones_sand: { mode: 'align', sink: 0.05 },
+  Land_KN7_Abydos_Pyramid: { mode: 'ground', sink: 0.25 },
+  sga_temple_large_ruin_sand: { mode: 'ground', sink: 0.15 },
+  sga_egypt_ruins_gate_sand: { mode: 'ground', sink: 0.1 },
+  sga_egypt_ruin_wall_sand: { mode: 'ground', sink: 0.1 },
+  Land_jbad_House_1: { mode: 'ground', sink: 0.08 },
+  Land_jbad_House3: { mode: 'ground', sink: 0.08 },
+  Land_jbad_House5: { mode: 'ground', sink: 0.08 },
+  Land_jbad_House6: { mode: 'ground', sink: 0.08 },
+  Land_jbad_Boulder_06_Cave: { mode: 'minRect', r: 6, sink: 0.35 },
+  Land_jbad_Boulder_01: { mode: 'minRect', r: 4.5, sink: 0.3 },
+  WL_BigTent_Brown: { mode: 'ground', sink: 0.05 },
+  wl_lowTent_Brown: { mode: 'ground', sink: 0.05 },
+  Tent_carpet1: { mode: 'ground', sink: 0.01 },
+  Naquida_Crate_wl: { mode: 'align', sink: 0.01 },
+  Land_jbad_stone_05: { mode: 'align', sink: 0.05 },
+  sga_egypt_temple_stones_sand: { mode: 'align', sink: 0.04 },
   SG_DeathGlider_heli: { mode: 'align', sink: 0.0 },
-  sga_egypt_ruin_column_sand: { mode: 'ground', sink: 0.1 },
+  sga_egypt_ruin_column_sand: { mode: 'ground', sink: 0.08 },
   Land_jbad_Boulder_01B: { mode: 'ground', sink: 0.1 },
   Land_jbad_Boulder_01C: { mode: 'ground', sink: 0.1 },
+  Medieval_well: { mode: 'ground', sink: 0.02 },
+  sga_gate_orbital: { mode: 'ground', sink: 0.05 },
+  sga_dhd_simple: { mode: 'ground', sink: 0.02 },
 };
 
 function round4(n) {
@@ -110,7 +131,13 @@ function getBlockClass(block, name) {
   return block.entries.find((e) => e.kind === 'class' && e.name === name)?.block ?? null;
 }
 
-function stampTerrainHeightsOnBlock(block, getTargetAsl, heightmap, useProfiles = true) {
+function stampTerrainHeightsOnBlock(
+  block,
+  getTargetAsl,
+  heightmap,
+  boundsCache,
+  useProfiles = true,
+) {
   if (!block || !Array.isArray(block.entries)) return;
 
   const dataTypeProp = getBlockProp(block, 'dataType');
@@ -122,26 +149,34 @@ function stampTerrainHeightsOnBlock(block, getTargetAsl, heightmap, useProfiles 
     if (posProp && Array.isArray(posProp.value) && posProp.value.length === 3) {
       const [x, localY, z] = posProp.value;
       const typeProp = getBlockProp(block, 'type');
-      const profile = useProfiles && typeProp ? PROP_ANCHOR_PROFILES[typeProp.value] : null;
+      const className = typeProp ? typeProp.value : '';
+      const profile = useProfiles && className ? PROP_ANCHOR_PROFILES[className] : null;
       const groundAsl = heightmap.getHeight(x, z);
-      let aslY;
+      let targetOriginAsl;
 
       if (profile && profile.mode === 'minRect') {
-        aslY = round4(heightmap.getMinHeightInRect(x, z, profile.r, 3) - profile.sink + localY);
+        targetOriginAsl = round4(heightmap.getMinHeightInRect(x, z, profile.r, 3) - profile.sink + localY);
       } else if (profile && profile.mode === 'align') {
-        aslY = round4(groundAsl - profile.sink + localY);
+        targetOriginAsl = round4(groundAsl - profile.sink + localY);
         const anglesProp = getBlockProp(posInfo, 'angles');
         if (anglesProp && Array.isArray(anglesProp.value) && anglesProp.value.length === 3) {
           anglesProp.value = heightmap.getSurfacePitchRoll(x, z, anglesProp.value[1], 2);
         }
       } else if (profile && profile.mode === 'ground') {
-        aslY = round4(groundAsl - profile.sink + localY);
+        targetOriginAsl = round4(groundAsl - profile.sink + localY);
       } else {
-        aslY = round4(getTargetAsl(x, localY, z));
+        targetOriginAsl = round4(getTargetAsl(x, localY, z));
       }
 
-      const atlY = round4(aslY - groundAsl);
-      posProp.value = [x, aslY, z];
+      const bounds =
+        className && !isInfantryOrNonPropClass(className)
+          ? getPropBounds(className, boundsCache)
+          : null;
+      const worldOffset = bounds ? bounds.bcY + (bounds.originFloorOffset ?? 0) : 0;
+      const worldY = round4(targetOriginAsl + worldOffset);
+      const atlY = round4(targetOriginAsl - groundAsl);
+
+      posProp.value = [x, worldY, z];
       const atlProp = getBlockProp(block, 'atlOffset');
       if (atlProp) atlProp.value = atlY;
     }
@@ -164,7 +199,7 @@ function stampTerrainHeightsOnBlock(block, getTargetAsl, heightmap, useProfiles 
 
   for (const entry of block.entries) {
     if (entry.kind === 'class') {
-      stampTerrainHeightsOnBlock(entry.block, getTargetAsl, heightmap, useProfiles);
+      stampTerrainHeightsOnBlock(entry.block, getTargetAsl, heightmap, boundsCache, useProfiles);
     }
   }
 }
@@ -1057,15 +1092,25 @@ export function buildAbydosSandboxMissionSqm() {
   const markerBlocks = markersSpec.map((m, idx) => buildMarkerBlock(m, idx + 1));
 
   const greatDunesPbo = resolveGreatDunesPboPath();
-  const heightmap = greatDunesPbo
+  const rawHeightmap = greatDunesPbo
     ? loadWrpHeightmapFromPbo(greatDunesPbo)
     : createFlatFallbackHeightmap(100);
-  const sgcFloorAsl = Number(
-    (heightmap.getMaxHeightInRect(SGC_BASE_POS[0], SGC_BASE_POS[2], 45, 5) + 1.0).toFixed(3),
-  );
-  const getGroundAsl = (x, z) => heightmap.getHeight(x, z);
+  const padErrors = validateTerrainPads(rawHeightmap, ABYDOS_SANDBOX_TERRAIN_PADS);
+  if (padErrors.length > 0) {
+    throw new Error(`Invalid ABYDOS_SANDBOX_TERRAIN_PADS:\n${padErrors.join('\n')}`);
+  }
+  const heightmap = applyTerrainPads(rawHeightmap, ABYDOS_SANDBOX_TERRAIN_PADS);
+  const boundsCache = loadP3dBoundsCache();
+  const sgcPad = ABYDOS_SANDBOX_TERRAIN_PADS.find((p) => p.id === 'pad_sgc_hub');
+  const sgcFloorAsl = Number(((sgcPad ? sgcPad.targetAsl : 100) + 0.5).toFixed(3));
 
-  stampTerrainHeightsOnBlock(sgcHubLayer, (_x, localY, _z) => sgcFloorAsl + localY, heightmap, false);
+  stampTerrainHeightsOnBlock(
+    sgcHubLayer,
+    (_x, localY, _z) => sgcFloorAsl + localY,
+    heightmap,
+    boundsCache,
+    false,
+  );
   for (const abydosBlock of [
     pyramidLayer,
     campLayer,
@@ -1079,6 +1124,7 @@ export function buildAbydosSandboxMissionSqm() {
       abydosBlock,
       (x, localY, z) => heightmap.getHeight(x, z) + localY,
       heightmap,
+      boundsCache,
       true,
     );
   }
@@ -1643,6 +1689,7 @@ export function buildAbydosSandboxDataSqf() {
     '            player addAction ["[Sandbox] Preview Sterling 2D POV Dialogue", { ["sandbox_sterling_dhd"] call SG2_fnc_openDialogueNode; }, nil, 1.0, false, true];',
     '            player addAction ["[Sandbox] Spawn Circling Death Glider", { [] call SG2_fnc_spawnCirclingDeathGlider; }, nil, 0.95, false, true];',
     '            player addAction ["[Sandbox] Teleport to Abydos Pyramid", { [] call SG2_fnc_teleportSquadToAbydos; }, nil, 0.9, false, true];',
+    '            player addAction ["[Sandbox] Audit Prop Placement", { [] call SG2_fnc_auditPlacement; }, nil, 0.85, false, true];',
     '        };',
     '    };',
     '',
@@ -1652,9 +1699,34 @@ export function buildAbydosSandboxDataSqf() {
   ].join('\n');
 }
 
+export function buildAbydosSandboxTerrainPadsSqf() {
+  const padLines = ABYDOS_SANDBOX_TERRAIN_PADS.map(
+    (p, idx) =>
+      `    ["${p.id}", [${p.center[0]}, ${p.center[1]}], ${p.flatRadius}, ${p.blendRadius}, ${p.targetAsl}]${
+        idx < ABYDOS_SANDBOX_TERRAIN_PADS.length - 1 ? ',' : ''
+      }`,
+  );
+  return [
+    '// Generated by scripts/build-abydos-sandbox.mjs (Cattle, Not Pets)',
+    '// Declarative cosine-feathered Terrain Pads (setTerrainHeight) shared by Eden and runtime.',
+    '',
+    'SG2_TERRAIN_PADS = [',
+    ...padLines,
+    '];',
+    '',
+  ].join('\n');
+}
+
 export function buildAbydosSandboxInitSqf() {
   return [
     '// Generated by scripts/build-abydos-sandbox.mjs (Cattle, Not Pets)',
+    '',
+    'call compile preprocessFileLineNumbers "functions\\fn_terrainPads.sqf";',
+    'call compile preprocessFileLineNumbers "terrain_pads.sqf";',
+    'if (!isNil "SG2_TERRAIN_PADS") then {',
+    '    [SG2_TERRAIN_PADS] call SG2_fnc_applyTerrainPads;',
+    '};',
+    '[] call SG2_fnc_registerTerrainPadSaveHandler;',
     '',
     'call compile preprocessFileLineNumbers "functions\\fn_stagedState.sqf";',
     'call compile preprocessFileLineNumbers "functions\\fn_portraitDialogue.sqf";',
@@ -1713,12 +1785,14 @@ export function buildAbydosSandbox(options = {}) {
   const descriptionExtText = buildAbydosSandboxDescriptionExt();
   const initSqfText = buildAbydosSandboxInitSqf();
   const sandboxDataText = buildAbydosSandboxDataSqf();
+  const terrainPadsSqfText = buildAbydosSandboxTerrainPadsSqf();
 
   const generatedFiles = [
     ['mission.sqm', missionSqmText],
     ['description.ext', descriptionExtText],
     ['init.sqf', initSqfText],
     ['sandbox_data.sqf', sandboxDataText],
+    ['terrain_pads.sqf', terrainPadsSqfText],
   ];
 
   for (const [label, content] of generatedFiles) {
@@ -1741,6 +1815,7 @@ export function buildAbydosSandbox(options = {}) {
   fs.writeFileSync(path.join(outDir, 'description.ext'), descriptionExtText, 'utf8');
   fs.writeFileSync(path.join(outDir, 'init.sqf'), initSqfText, 'utf8');
   fs.writeFileSync(path.join(outDir, 'sandbox_data.sqf'), sandboxDataText, 'utf8');
+  fs.writeFileSync(path.join(outDir, 'terrain_pads.sqf'), terrainPadsSqfText, 'utf8');
 
   const uiCopied = copyRuntimeDir(
     path.join(rootDir, 'src', 'runtime', 'ui'),

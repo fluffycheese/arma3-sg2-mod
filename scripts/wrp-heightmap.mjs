@@ -333,3 +333,188 @@ export function loadWrpHeightmapFromPbo(pboPath) {
   heightmapCache.set(resolved, result);
   return result;
 }
+
+function buildHeightmapApi(mapX, mapY, cellSize, minElev, maxElev, getHeight, extra = {}) {
+  function getMaxHeightInRect(cx, cz, halfRadius, step = 5) {
+    let maxH = -Infinity;
+    for (let dx = -halfRadius; dx <= halfRadius; dx += step) {
+      for (let dz = -halfRadius; dz <= halfRadius; dz += step) {
+        const h = getHeight(cx + dx, cz + dz);
+        if (h > maxH) maxH = h;
+      }
+    }
+    return maxH;
+  }
+
+  function getMinHeightInRect(cx, cz, halfRadius, step = 4) {
+    let minH = Infinity;
+    for (let dx = -halfRadius; dx <= halfRadius; dx += step) {
+      for (let dz = -halfRadius; dz <= halfRadius; dz += step) {
+        const h = getHeight(cx + dx, cz + dz);
+        if (h < minH) minH = h;
+      }
+    }
+    return minH;
+  }
+
+  function getSurfacePitchRoll(x, z, yawRad = 0, sampleDist = 2) {
+    const sinY = Math.sin(yawRad);
+    const cosY = Math.cos(yawRad);
+    const hFwd = getHeight(x + sinY * sampleDist, z + cosY * sampleDist);
+    const hBack = getHeight(x - sinY * sampleDist, z - cosY * sampleDist);
+    const hRight = getHeight(x + cosY * sampleDist, z - sinY * sampleDist);
+    const hLeft = getHeight(x - cosY * sampleDist, z + sinY * sampleDist);
+    const pitchRad = Math.atan2(hFwd - hBack, sampleDist * 2);
+    const rollRad = Math.atan2(hLeft - hRight, sampleDist * 2);
+    return [Number(pitchRad.toFixed(4)), Number(yawRad.toFixed(4)), Number(rollRad.toFixed(4))];
+  }
+
+  return {
+    mapX,
+    mapY,
+    cellSize,
+    minElev,
+    maxElev,
+    getHeight,
+    getMaxHeightInRect,
+    getMinHeightInRect,
+    getSurfacePitchRoll,
+    ...extra,
+  };
+}
+
+/**
+ * Applies declarative cosine-feathered terrain pads onto a heightmap,
+ * matching Arma 3 setTerrainHeight grid quantization.
+ */
+export function applyTerrainPads(heightmap, pads = []) {
+  if (!pads || pads.length === 0 || heightmap.mapX <= 1) {
+    return buildHeightmapApi(
+      heightmap.mapX,
+      heightmap.mapY,
+      heightmap.cellSize,
+      heightmap.minElev,
+      heightmap.maxElev,
+      heightmap.getHeight,
+      { rawHeightmap: heightmap.rawHeightmap ?? heightmap },
+    );
+  }
+
+  const raw = heightmap.rawHeightmap ?? heightmap;
+  const { mapX, mapY, cellSize } = raw;
+  const overrides = new Map();
+  let minElev = raw.minElev;
+  let maxElev = raw.maxElev;
+
+  for (const pad of pads) {
+    const [cx, cz] = pad.center;
+    const flatR = pad.flatRadius;
+    const blendR = pad.blendRadius;
+    const outerR = flatR + blendR;
+    const targetAsl = pad.targetAsl;
+
+    const minGx = Math.max(0, Math.floor((cx - outerR) / cellSize));
+    const maxGx = Math.min(mapX - 1, Math.ceil((cx + outerR) / cellSize));
+    const minGz = Math.max(0, Math.floor((cz - outerR) / cellSize));
+    const maxGz = Math.min(mapY - 1, Math.ceil((cz + outerR) / cellSize));
+
+    for (let gz = minGz; gz <= maxGz; gz += 1) {
+      for (let gx = minGx; gx <= maxGx; gx += 1) {
+        const vx = gx * cellSize;
+        const vz = gz * cellSize;
+        const d = Math.hypot(vx - cx, vz - cz);
+        if (d > outerR) continue;
+
+        const key = `${gx}_${gz}`;
+        const curH = overrides.has(key) ? overrides.get(key) : raw.getHeight(vx, vz);
+        let newH;
+        if (d <= flatR) {
+          newH = targetAsl;
+        } else {
+          const t = (d - flatR) / Math.max(blendR, 0.001);
+          const w = 0.5 * (1 + Math.cos(t * Math.PI));
+          newH = curH + (targetAsl - curH) * w;
+        }
+        overrides.set(key, newH);
+        if (newH < minElev) minElev = newH;
+        if (newH > maxElev) maxElev = newH;
+      }
+    }
+  }
+
+  const sampleGrid = (gx, gz) => {
+    const clampedX = Math.max(0, Math.min(mapX - 1, gx));
+    const clampedZ = Math.max(0, Math.min(mapY - 1, gz));
+    const key = `${clampedX}_${clampedZ}`;
+    if (overrides.has(key)) return overrides.get(key);
+    return raw.getHeight(clampedX * cellSize, clampedZ * cellSize);
+  };
+
+  function getHeight(x, z) {
+    const gx = Math.max(0, Math.min(mapX - 1.001, x / cellSize));
+    const gz = Math.max(0, Math.min(mapY - 1.001, z / cellSize));
+    const x0 = Math.floor(gx);
+    const z0 = Math.floor(gz);
+    const fx = gx - x0;
+    const fz = gz - z0;
+    const h00 = sampleGrid(x0, z0);
+    const h10 = sampleGrid(x0 + 1, z0);
+    const h01 = sampleGrid(x0, z0 + 1);
+    const h11 = sampleGrid(x0 + 1, z0 + 1);
+    return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
+  }
+
+  return buildHeightmapApi(mapX, mapY, cellSize, minElev, maxElev, getHeight, {
+    rawHeightmap: raw,
+    appliedPads: pads,
+  });
+}
+
+/**
+ * Validates declarative Terrain Pads against safety constraints:
+ * minimum flat/blend radii and maximum vertical delta from raw WRP terrain.
+ */
+export function validateTerrainPads(rawHeightmap, pads = [], options = {}) {
+  const maxDeltaM = options.maxDeltaM ?? 4.0;
+  const minBlendM = options.minBlendM ?? 12;
+  const minFlatM = options.minFlatM ?? 5;
+  const errors = [];
+
+  for (const pad of pads) {
+    const label = pad?.id ?? 'unknown_pad';
+    if (!Array.isArray(pad.center) || pad.center.length !== 2) {
+      errors.push(`${label}: center must be [x, z]`);
+      continue;
+    }
+    if (typeof pad.flatRadius !== 'number' || pad.flatRadius < minFlatM) {
+      errors.push(`${label}: flatRadius (${pad.flatRadius}) must be >= ${minFlatM}m`);
+    }
+    if (typeof pad.blendRadius !== 'number' || pad.blendRadius < minBlendM) {
+      errors.push(`${label}: blendRadius (${pad.blendRadius}) must be >= ${minBlendM}m`);
+    }
+    if (typeof pad.targetAsl !== 'number' || !Number.isFinite(pad.targetAsl)) {
+      errors.push(`${label}: targetAsl must be a finite number`);
+      continue;
+    }
+    if (rawHeightmap && rawHeightmap.mapX > 1) {
+      const [cx, cz] = pad.center;
+      const flatR = pad.flatRadius;
+      let maxDelta = 0;
+      const step = Math.max(4, rawHeightmap.cellSize);
+      for (let dx = -flatR; dx <= flatR; dx += step) {
+        for (let dz = -flatR; dz <= flatR; dz += step) {
+          if (Math.hypot(dx, dz) > flatR) continue;
+          const delta = Math.abs(rawHeightmap.getHeight(cx + dx, cz + dz) - pad.targetAsl);
+          if (delta > maxDelta) maxDelta = delta;
+        }
+      }
+      if (maxDelta > maxDeltaM) {
+        errors.push(
+          `${label}: max terrain delta ${maxDelta.toFixed(2)}m exceeds ${maxDeltaM.toFixed(2)}m cap`,
+        );
+      }
+    }
+  }
+
+  return errors;
+}
