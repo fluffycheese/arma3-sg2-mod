@@ -8,6 +8,7 @@
     "build": "node src/compiler/build-episodes.ts",
     "build:core": "node src/compiler/build-core-addon.ts",
     "package:workshop": "node src/compiler/package-workshop.ts",
+    "publish:workshop": "node src/compiler/publish-workshop.ts",
     "preview:dialogue": "node src/preview/dialogue-preview-server.ts",
     "tts:sync": "node src/tts/synthesize-tts.ts --text-only",
     "assets:sync": "node src/assets/vault.ts sync",

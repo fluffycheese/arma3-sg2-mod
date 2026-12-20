@@ -34,8 +34,8 @@ This document captures deferred feature ideas, core mod polish items, and archit
   - **Locked `ep00` Prologue Exception**: Because `ep00` runs on vanilla `VR` with zero **Episode Add-On Modpack** dependencies, `sg2_missions_ep00.pbo` stays bundled inside `@SG2_Core` so subscribers always get a playable entry point. Starting with `ep01`, off-world **Episodes** ship as separate lean `.pbo` Workshop Mod addons (`@SG2_Ep01`, etc.). *(Optional upstream note: clarify this exception in `arma3-sg2-story` `ADR-0006`.)*
   - Enforce at build/gate validation time against [`docs/mod-catalog.json`](mod-catalog.json) (`armoryMustUseSeasonCoreOnly: true`) that **SGC Research Unlocks** and recurring **SG-2** loadouts only reference vanilla Arma 3 or **Season Core Modpack** assets, never disposable **Episode Add-On Modpack** mods, so players can safely unsubscribe from past Episodes without breaking their **Season Dossier**.
 
-### `B-013` · Steam Workshop Playtest & Release Packaging Pipeline (`npm run package:workshop`)
-- **Status**: Implemented (Ready for First Unlisted `steamcmd` Upload; see [`docs/workshop-publishing.md`](workshop-publishing.md))
+### `B-013` · Steam Workshop Playtest & Release Packaging Pipeline (`npm run package:workshop` / `npm run publish:workshop`)
+- **Status**: Verified (Native Linux `steamworks.js` `ISteamUGC` publisher minted `playtest` item `3860024169` with `Mod, Singleplayer, Sci-Fi` tags, 14/14 Required Items via `ISteamUGC::AddDependency`, and Arma 3 Launcher `.html` preset verified; see [`docs/workshop-publishing.md`](workshop-publishing.md))
 - **Target Slice**: `@SG2_Core` Playtest & Public Steam Workshop Release Pipeline
 - **Context & Design**:
   - Dedicated `playtest` (`Stargate SG-2 Core [Playtest]`, **Unlisted**) and `public` (`Stargate SG-2 Core (@SG2_Core)`) Workshop channels tracked in [`docs/workshop-channels.json`](workshop-channels.json).

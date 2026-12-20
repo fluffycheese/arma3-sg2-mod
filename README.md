@@ -53,7 +53,7 @@ arma3-sg2-mod/
 │   ├── episodes/ep00-wiring.md      # Technical Episode 0 wiring spec (<= 220 lines)
 │   ├── mod-catalog.json             # Approved Mod Catalog (Scouted -> Verified Workshop registry)
 │   ├── workshop-channels.json       # Steam Workshop playtest/public channel IDs & metadata
-│   ├── workshop-publishing.md       # Linux steamcmd Workshop publishing runbook
+│   ├── workshop-publishing.md       # Native Linux Steamworks Workshop publishing runbook
 │   └── BACKLOG.md                   # Deferred feature backlog & /grill-with-docs brainstorm log
 ├── src/
 │   ├── assets/                      # Cloudflare R2 Media Asset Vault 3-tier sync & push CLI
@@ -76,7 +76,7 @@ arma3-sg2-mod/
 - [`CONTEXT.md`](CONTEXT.md): Canonical ubiquitous language glossary (byte-for-byte parity with `../arma3-sg2-story/CONTEXT.md`).
 - [`AGENTS.md`](AGENTS.md): Always-loaded core rules, commands, role/skill map, and git workflow (`CLAUDE.md` and `GEMINI.md` symlink here).
 - [`docs/mod-catalog.json`](docs/mod-catalog.json): **Approved Mod Catalog** tracking Season 1 **Season Core Modpack** and **Episode Add-On Modpack** Workshop candidates from `scouted` to `verified` (`ADR-0006`).
-- [`docs/workshop-channels.json`](docs/workshop-channels.json) & [`docs/workshop-publishing.md`](docs/workshop-publishing.md): Dedicated `playtest` / `public` Steam Workshop channel registry and native Linux `steamcmd` publishing runbook.
+- [`docs/workshop-channels.json`](docs/workshop-channels.json) & [`docs/workshop-publishing.md`](docs/workshop-publishing.md): Dedicated `playtest` / `public` Steam Workshop channel registry and native Linux `steamworks.js` (`ISteamUGC`) publishing runbook.
 - [`docs/armory-loadouts.md`](docs/armory-loadouts.md): **SGC Hub** Armory, wardrobe modpack split (`ADR-0006`), squad-wide Deployment Kits, Portrait-to-3D continuity, and `camouflageCoef` consequence spec.
 - [`docs/terrain-and-placement.md`](docs/terrain-and-placement.md): Exact Eden `boundingCenter.y` placement formula, Tiered Terrain Seating (`setTerrainHeight` pads), `@SG2_Core` Eden WYSIWYG tools, P3D bounds cache, and Gate 4 placement safeguards.
 - [`docs/BACKLOG.md`](docs/BACKLOG.md): Deferred feature backlog, brainstorm log, and `/grill-with-docs` session checklist.
@@ -119,6 +119,9 @@ npm run build
 
 # Stage a clean @SG2_Core Steam Workshop folder (playtest|public), preview.jpg, workshop.vdf & Launcher .html preset
 npm run package:workshop -- --channel playtest
+
+# Publish directly to Steam Workshop from native Linux via steamworks.js (ISteamUGC) with Mod tag
+npm run publish:workshop -- --channel playtest
 
 # Launch standalone browser Portrait Dialogue simulator for ep00 pacing & dual-pane QA
 npm run preview:dialogue

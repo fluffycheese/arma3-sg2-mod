@@ -106,7 +106,7 @@ export function loadWorkshopChannelsConfig(configPath: string): WorkshopChannels
   return raw;
 }
 
-function collectVerifiedSeasonCoreMods(catalogPath: string): ArmaPresetModEntry[] {
+export function collectVerifiedSeasonCoreMods(catalogPath: string): ArmaPresetModEntry[] {
   if (!fs.existsSync(catalogPath)) {
     throw new Error(`Approved Mod Catalog not found: ${catalogPath}`);
   }
