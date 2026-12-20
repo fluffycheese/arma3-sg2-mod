@@ -308,10 +308,7 @@ function buildGroupBlock(side, units, waypoints = [], behaviour = 'AWARE', comba
 function buildTriggerBlock(spec) {
   return makeBlock([
     prop('dataType', 'Trigger'),
-    cls('PositionInfo', [
-      prop('position', [...spec.position], true),
-      prop('angles', [...(spec.angles ?? [0, 0, 0])], true),
-    ]),
+    prop('position', [...spec.position], true),
     cls('Attributes', [
       prop('name', spec.name),
       prop('text', spec.text ?? spec.name),
@@ -330,20 +327,38 @@ function buildTriggerBlock(spec) {
 }
 
 function buildMarkerBlock(spec, markerId) {
-  return makeBlock([
+  const isArea = spec.markerType === 'ELLIPSE' || spec.markerType === 'RECTANGLE';
+  const entries = [
     prop('dataType', 'Marker'),
     prop('position', [...spec.position], true),
     prop('name', spec.name),
-    prop('text', spec.text ?? ''),
-    prop('markerType', spec.markerType ?? 'ICON'),
-    prop('type', spec.iconType ?? 'mil_dot'),
-    prop('colorName', spec.colorName ?? 'ColorWEST'),
-    prop('a', spec.a ?? 8),
-    prop('b', spec.b ?? 8),
-    prop('angle', spec.angle ?? 0),
+  ];
+  if (spec.text) {
+    entries.push(prop('text', spec.text));
+  }
+  if (isArea) {
+    entries.push(
+      prop('markerType', spec.markerType),
+      prop('type', spec.markerType === 'RECTANGLE' ? 'rectangle' : 'ellipse'),
+    );
+    if (spec.colorName) {
+      entries.push(prop('colorName', spec.colorName));
+    }
+    entries.push(
+      prop('a', spec.a ?? 8),
+      prop('b', spec.b ?? 8),
+    );
+  } else {
+    entries.push(prop('type', spec.iconType ?? 'Empty'));
+    if (spec.colorName) {
+      entries.push(prop('colorName', spec.colorName));
+    }
+  }
+  entries.push(
     prop('id', markerId),
     prop('atlOffset', 0),
-  ]);
+  );
+  return makeBlock(entries);
 }
 
 function buildLayerBlock(name, blocks) {
@@ -364,7 +379,7 @@ const SG2_SANDBOX_SQUAD = [
   {
     varName: 'sg2_mercer',
     type: 'B_Soldier_TL_F',
-    flags: 5,
+    flags: 7,
     isPlayer: true,
     rank: 'MAJOR',
     position: [238.09, 0.05, 246.5],
@@ -663,25 +678,25 @@ export function buildAbydosSandboxMissionSqm() {
   // 4. Inter-POI Dune Corridor Hard Cover (rocks + sandstone pillars for patrol cover & EMR vaulting)
   const corridorCoverSpecs = [
     // Pyramid <-> Camp corridor
-    { type: 'Land_Jbad_Boulder_01', position: [3865, 0, 3880], angles: [0, 0.5, 0] },
+    { type: 'Land_jbad_Boulder_01', position: [3865, 0, 3880], angles: [0, 0.5, 0] },
     { type: 'sga_egypt_ruin_column_sand', position: [3878, 0, 3888], angles: [0, 1.1, 0] },
-    { type: 'Land_Jbad_Boulder_01B', position: [3920, 0, 3925], angles: [0, 2.3, 0] },
+    { type: 'Land_jbad_Boulder_01B', position: [3920, 0, 3925], angles: [0, 2.3, 0] },
     { type: 'Land_jbad_stone_05', position: [3935, 0, 3940], angles: [0, 0.9, 0] },
     // Pyramid <-> Nagada corridor
-    { type: 'Land_Jbad_Boulder_01C', position: [3745, 0, 3980], angles: [0, 1.7, 0] },
+    { type: 'Land_jbad_Boulder_01C', position: [3745, 0, 3980], angles: [0, 1.7, 0] },
     { type: 'sga_egypt_temple_stones_sand', position: [3725, 0, 4035], angles: [0, 0.4, 0] },
-    { type: 'Land_Jbad_Boulder_01', position: [3685, 0, 4125], angles: [0, 2.8, 0] },
+    { type: 'Land_jbad_Boulder_01', position: [3685, 0, 4125], angles: [0, 2.8, 0] },
     { type: 'sga_egypt_ruin_column_sand', position: [3655, 0, 4210], angles: [0, 1.3, 0] },
     // Camp <-> Nagada corridor
-    { type: 'Land_Jbad_Boulder_01B', position: [3865, 0, 4110], angles: [0, 0.7, 0] },
+    { type: 'Land_jbad_Boulder_01B', position: [3865, 0, 4110], angles: [0, 0.7, 0] },
     { type: 'Land_jbad_stone_05', position: [3790, 0, 4185], angles: [0, 2.1, 0] },
     { type: 'sga_egypt_temple_stones_sand', position: [3715, 0, 4245], angles: [0, 3.0, 0] },
     // Camp <-> Quarry corridor
-    { type: 'Land_Jbad_Boulder_01', position: [4125, 0, 4015], angles: [0, 0.8, 0] },
+    { type: 'Land_jbad_Boulder_01', position: [4125, 0, 4015], angles: [0, 0.8, 0] },
     { type: 'sga_egypt_ruin_column_sand', position: [4195, 0, 4040], angles: [0, 1.9, 0] },
-    { type: 'Land_Jbad_Boulder_01C', position: [4275, 0, 4065], angles: [0, 2.5, 0] },
+    { type: 'Land_jbad_Boulder_01C', position: [4275, 0, 4065], angles: [0, 2.5, 0] },
     { type: 'Land_jbad_stone_05', position: [4350, 0, 4085], angles: [0, 1.2, 0] },
-    { type: 'Land_Jbad_Boulder_01B', position: [4430, 0, 4108], angles: [0, 3.4, 0] },
+    { type: 'Land_jbad_Boulder_01B', position: [4430, 0, 4108], angles: [0, 3.4, 0] },
     { type: 'sga_egypt_temple_stones_sand', position: [4495, 0, 4124], angles: [0, 0.3, 0] },
   ];
   const corridorLayer = buildLayerBlock(
@@ -763,7 +778,7 @@ export function buildAbydosSandboxMissionSqm() {
       'BLUE',
     ),
     buildGroupBlock(
-      'West',
+      'Civilian',
       [
         {
           varName: 'sg2_talia',
@@ -807,22 +822,22 @@ export function buildAbydosSandboxMissionSqm() {
       disableSimulation: true,
     }),
     // Canyon walls framing box canyon around [4555..4625, 4110..4180]
-    buildPropBlock({ type: 'Land_Jbad_Boulder_06_Cave', position: [4575, 0, 4172], angles: [0, 0.2, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_Jbad_Boulder_06_Cave', position: [4615, 0, 4168], angles: [0, 5.8, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_Jbad_Boulder_06_Cave', position: [4625, 0, 4142], angles: [0, 4.7, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_Jbad_Boulder_06_Cave', position: [4612, 0, 4115], angles: [0, 3.2, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_Jbad_Boulder_01', position: [4575, 0, 4115], angles: [0, 1.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_Jbad_Boulder_01B', position: [4555, 0, 4122], angles: [0, 0.8, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_Jbad_Boulder_01C', position: [4555, 0, 4158], angles: [0, 2.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [4575, 0, 4172], angles: [0, 0.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [4615, 0, 4168], angles: [0, 5.8, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [4625, 0, 4142], angles: [0, 4.7, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [4612, 0, 4115], angles: [0, 3.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01', position: [4575, 0, 4115], angles: [0, 1.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01B', position: [4555, 0, 4122], angles: [0, 0.8, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [4555, 0, 4158], angles: [0, 2.2, 0], disableSimulation: true }),
     // EMR-climbable Stealth Fissure stepped ledge along South-West rim
     buildPropBlock({ type: 'Land_jbad_stone_05', position: [4550, 0, 4128], angles: [0, 0.5, 0], disableSimulation: true }),
     buildPropBlock({ type: 'sga_egypt_temple_stones_sand', position: [4554, 0.9, 4126], angles: [0, 0.9, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_Jbad_Boulder_01C', position: [4560, 1.6, 4124], angles: [0, 1.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [4560, 1.6, 4124], angles: [0, 1.4, 0], disableSimulation: true }),
     buildPropBlock({ type: 'sga_egypt_temple_stones_sand', position: [4566, 0.8, 4124], angles: [0, 2.0, 0], disableSimulation: true }),
     // Pre-placed hidden rockfall boulders (revealed by SG2_fnc_triggerQuarryRockfall)
     buildPropBlock({
       name: 'sg2_rockfall_1',
-      type: 'Land_Jbad_Boulder_01',
+      type: 'Land_jbad_Boulder_01',
       position: [4558, 0, 4140],
       angles: [0, 0.4, 0],
       disableSimulation: true,
@@ -830,7 +845,7 @@ export function buildAbydosSandboxMissionSqm() {
     }),
     buildPropBlock({
       name: 'sg2_rockfall_2',
-      type: 'Land_Jbad_Boulder_01B',
+      type: 'Land_jbad_Boulder_01B',
       position: [4560, 0, 4143],
       angles: [0, 1.9, 0],
       disableSimulation: true,
@@ -838,7 +853,7 @@ export function buildAbydosSandboxMissionSqm() {
     }),
     buildPropBlock({
       name: 'sg2_rockfall_3',
-      type: 'Land_Jbad_Boulder_01C',
+      type: 'Land_jbad_Boulder_01C',
       position: [4557, 0, 4137],
       angles: [0, 2.7, 0],
       disableSimulation: true,
@@ -925,32 +940,16 @@ export function buildAbydosSandboxMissionSqm() {
 
   // 8. Map Markers & Anchors
   const markersSpec = [
-    { name: 'zone_sgc_hub', text: 'SGC Hub (Isolated Corner)', position: SGC_BASE_POS, colorName: 'ColorBLUFOR', a: 25, b: 25 },
-    { name: 'zone_abydos_gate', text: 'Abydos Pyramid & Stargate', position: OFFWORLD_GATE_POS, colorName: 'ColorBLUFOR', a: 25, b: 25 },
-    { name: 'zone_abydos_camp', text: 'POI #1: Canopy Mine Camp', position: CAMP_CENTER, colorName: 'ColorCIV', a: 25, b: 25 },
-    { name: 'zone_abydos_nagada', text: 'POI #2: Nagada Walled Village', position: NAGADA_CENTER, colorName: 'ColorCIV', a: 35, b: 35 },
-    { name: 'zone_abydos_quarry', text: 'POI #3: Quarry Box-Canyon & Vault', position: QUARRY_CENTER, colorName: 'ColorOPFOR', a: 35, b: 35 },
-    { name: 'sg2_sterling_dhd_anchor', text: '', position: [3803, 0, 3843], markerType: 'ICON', iconType: 'Empty', a: 1, b: 1 },
-    { name: 'sg2_talia_swap_anchor', text: '', position: [4586, 0, 4142], markerType: 'ICON', iconType: 'Empty', a: 1, b: 1 },
+    { name: 'zone_sgc_hub', text: 'SGC Hub (Isolated Corner)', position: SGC_BASE_POS, markerType: 'ELLIPSE', colorName: 'ColorBLUFOR', a: 25, b: 25 },
+    { name: 'zone_abydos_gate', text: 'Abydos Pyramid & Stargate', position: OFFWORLD_GATE_POS, markerType: 'ELLIPSE', colorName: 'ColorBLUFOR', a: 25, b: 25 },
+    { name: 'zone_abydos_camp', text: 'POI #1: Canopy Mine Camp', position: CAMP_CENTER, markerType: 'ELLIPSE', colorName: 'ColorCIV', a: 25, b: 25 },
+    { name: 'zone_abydos_nagada', text: 'POI #2: Nagada Walled Village', position: NAGADA_CENTER, markerType: 'ELLIPSE', colorName: 'ColorCIV', a: 35, b: 35 },
+    { name: 'zone_abydos_quarry', text: 'POI #3: Quarry Box-Canyon & Vault', position: QUARRY_CENTER, markerType: 'ELLIPSE', colorName: 'ColorOPFOR', a: 35, b: 35 },
+    { name: 'sg2_sterling_dhd_anchor', text: '', position: [3803, 0, 3843], iconType: 'Empty' },
+    { name: 'sg2_talia_swap_anchor', text: '', position: [4586, 0, 4142], iconType: 'Empty' },
   ];
   const markerBlocks = markersSpec.map((m, idx) => buildMarkerBlock(m, idx + 1));
 
-  const missionEntities = makeBlock([
-    prop('items', 8 + markerBlocks.length),
-    { kind: 'class', name: 'Item0', block: sgcHubLayer },
-    { kind: 'class', name: 'Item1', block: pyramidLayer },
-    { kind: 'class', name: 'Item2', block: campLayer },
-    { kind: 'class', name: 'Item3', block: corridorLayer },
-    { kind: 'class', name: 'Item4', block: nagadaLayer },
-    { kind: 'class', name: 'Item5', block: quarryLayer },
-    { kind: 'class', name: 'Item6', block: combatFxLayer },
-    ...markerBlocks.map((mb, idx) => ({
-      kind: 'class',
-      name: `Item${7 + idx}`,
-      block: mb,
-    })),
-  ]);
-  // Wait: recount items accurately via setEntityItems pattern
   const allTopEntities = [
     sgcHubLayer,
     pyramidLayer,
@@ -961,10 +960,10 @@ export function buildAbydosSandboxMissionSqm() {
     combatFxLayer,
     ...markerBlocks,
   ];
-  missionEntities.entries = [
+  const missionEntities = makeBlock([
     prop('items', allTopEntities.length),
     ...allTopEntities.map((b, idx) => ({ kind: 'class', name: `Item${idx}`, block: b })),
-  ];
+  ]);
 
   const maxId = reindexEntitiesAndIds(missionEntities, { nextId: 1 });
 
