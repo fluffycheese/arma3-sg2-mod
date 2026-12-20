@@ -17,6 +17,10 @@ SG2_fnc_executeGateTransit = {
 
     cutText ["", "BLACK OUT", 0.6];
 
+    if (!isNil "SG2_fnc_applyInteriorClockForPos") then {
+        [AGLToASL _targetPos] call SG2_fnc_applyInteriorClockForPos;
+    };
+
     private _destInSgc = false;
     if (!isNil "SG2_fnc_findSgcBase") then {
         private _destBase = [_targetPos, 95, true] call SG2_fnc_findSgcBase;

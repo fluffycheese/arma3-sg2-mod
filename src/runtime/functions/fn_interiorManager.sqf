@@ -70,10 +70,34 @@ SG2_fnc_resolveInteriorAnchor = {
 
     if (isNull _anchorObj) then {
         private _anchorClass = _zone getOrDefault ["anchorClass", ""];
-        if (_anchorClass != "") then {
-            private _ents = entities _anchorClass;
-            if (count _ents > 0) then {
-                _anchorObj = _ents select 0;
+        private _nextScanAt = _zone getOrDefault ["nextAnchorScanAt", -1];
+        if (_anchorClass != "" && {diag_tickTime >= _nextScanAt}) then {
+            // Static House/Building objects (e.g. sga_sgc_base) are not returned by `entities`.
+            private _missionObjs = allMissionObjects _anchorClass;
+            if (count _missionObjs > 0) then {
+                _anchorObj = _missionObjs select 0;
+            };
+            if (isNull _anchorObj) then {
+                private _ents = entities _anchorClass;
+                if (count _ents > 0) then {
+                    _anchorObj = _ents select 0;
+                };
+            };
+            if (isNull _anchorObj && {hasInterface} && {!isNull player}) then {
+                _anchorObj = nearestObject [player, _anchorClass];
+                if (isNull _anchorObj) then {
+                    private _near = nearestObjects [player, [_anchorClass], 250];
+                    if (count _near > 0) then {
+                        _anchorObj = _near select 0;
+                    };
+                };
+            };
+            if (isNull _anchorObj) then {
+                _zone set ["nextAnchorScanAt", diag_tickTime + 5.0];
+                if !(_zone getOrDefault ["loggedAnchorMiss", false]) then {
+                    _zone set ["loggedAnchorMiss", true];
+                    diag_log format ["[SG2] WARNING: Interior zone %1 failed to resolve anchor (class=%2)", _zone getOrDefault ["id", "?"], _anchorClass];
+                };
             };
         };
     };
@@ -82,6 +106,7 @@ SG2_fnc_resolveInteriorAnchor = {
     if (!isNull _anchorObj) then {
         if (isNull (_zone getOrDefault ["anchorObject", objNull])) then {
             _zone set ["anchorObject", _anchorObj];
+            _zone set ["loggedAnchorMiss", false];
             diag_log format ["[SG2] Interior zone %1 anchor resolved (%2)", _zone getOrDefault ["id", "?"], typeOf _anchorObj];
         };
         _frame = [_anchorObj, getPosASL _anchorObj, vectorDir _anchorObj, vectorUp _anchorObj];
@@ -220,6 +245,110 @@ SG2_fnc_applyInteriorRenderClamp = {
     true
 };
 
+SG2_fnc_captureExteriorDate = {
+    if (missionNamespace getVariable ["sg2_int_exterior_date_captured", false]) exitWith {true};
+    missionNamespace setVariable ["sg2_int_exterior_date", +date];
+    missionNamespace setVariable ["sg2_int_exterior_date_captured", true];
+    true
+};
+
+SG2_fnc_applyInteriorClock = {
+    params [["_zone", createHashMap, [createHashMap]]];
+    if (!isServer) exitWith {false};
+
+    private _interiorHour = _zone getOrDefault ["interiorHour", -1];
+    if (_interiorHour < 0) exitWith {false};
+
+    [] call SG2_fnc_captureExteriorDate;
+
+    // Snapshot current exterior date when transitioning from un-overridden time so elapsed off-world time is preserved.
+    if !(missionNamespace getVariable ["sg2_int_clock_overridden", false]) then {
+        missionNamespace setVariable ["sg2_int_exterior_date", +date];
+    };
+
+    private _ext = missionNamespace getVariable ["sg2_int_exterior_date", +date];
+    private _interiorMinute = _zone getOrDefault ["interiorMinute", 0];
+    private _targetDate = [_ext select 0, _ext select 1, _ext select 2, _interiorHour, _interiorMinute];
+    if ((date select 3) != _interiorHour || {(date select 4) != _interiorMinute}) then {
+        setDate _targetDate;
+        diag_log format ["[SG2] Interior zone %1 clock set to %2:%3", _zone getOrDefault ["id", "?"], _interiorHour, _interiorMinute];
+    };
+
+    missionNamespace setVariable ["sg2_int_clock_overridden", true];
+    missionNamespace setVariable ["sg2_int_clock_zone_id", _zone getOrDefault ["id", ""]];
+    true
+};
+
+SG2_fnc_restoreExteriorClock = {
+    if (!isServer) exitWith {false};
+    if !(missionNamespace getVariable ["sg2_int_clock_overridden", false]) exitWith {false};
+
+    private _extDate = missionNamespace getVariable ["sg2_int_exterior_date", []];
+    if (count _extDate == 5) then {
+        setDate _extDate;
+        diag_log "[SG2] Restored exterior episode clock";
+    };
+
+    missionNamespace setVariable ["sg2_int_clock_overridden", false];
+    missionNamespace setVariable ["sg2_int_clock_zone_id", ""];
+    true
+};
+
+SG2_fnc_applyInteriorClockForPos = {
+    params [["_posASL", [], [[]]]];
+    if (count _posASL != 3) exitWith {false};
+
+    private _zones = missionNamespace getVariable ["SG2_INTERIOR_ZONES", createHashMap];
+    private _matched = false;
+    {
+        private _zone = _zones get _x;
+        if ((_zone getOrDefault ["interiorHour", -1]) < 0) then {continue};
+
+        private _frame = [_zone] call SG2_fnc_resolveInteriorAnchor;
+        if (count (_frame select 1) != 3) then {continue};
+
+        private _localPos = [_frame, _posASL] call SG2_fnc_interiorWorldASLToLocal;
+        private _inSealed = [_localPos, _zone getOrDefault ["sealedBounds", []]] call SG2_fnc_isLocalPointInBox;
+        private _inThresh = [_localPos, _zone getOrDefault ["thresholdBounds", []]] call SG2_fnc_isLocalPointInBox;
+        if (_inSealed || {_inThresh}) exitWith {
+            [_zone] call SG2_fnc_applyInteriorClock;
+            _matched = true;
+        };
+    } forEach (keys _zones);
+
+    if (!_matched) then {
+        [] call SG2_fnc_restoreExteriorClock;
+    };
+    _matched
+};
+
+SG2_fnc_transitionInterior = {
+    params [
+        ["_targetPosASL", [], [[]]],
+        ["_targetDir", -1, [0]],
+        ["_fadeOutSec", 0.4, [0]],
+        ["_fadeInSec", 0.6, [0]],
+        ["_caption", "", [""]]
+    ];
+
+    if (hasInterface) then {
+        cutText [_caption, "BLACK OUT", _fadeOutSec];
+    };
+    if (count _targetPosASL == 3) then {
+        [_targetPosASL] call SG2_fnc_applyInteriorClockForPos;
+        if (!isNull player) then {
+            player setPosASL _targetPosASL;
+            if (_targetDir >= 0) then {
+                player setDir _targetDir;
+            };
+        };
+    };
+    if (hasInterface) then {
+        cutText ["", "BLACK IN", _fadeInSec];
+    };
+    true
+};
+
 SG2_fnc_restoreExteriorRenderState = {
     if (!hasInterface) exitWith {false};
 
@@ -299,7 +428,7 @@ SG2_fnc_updateZoneLightingPool = {
     private _scale = ((missionNamespace getVariable ["SG2_SGC_LIGHT_SCALE", 1.0]) max 0.1) * ((missionNamespace getVariable ["SG2_INT_lightScale", 1.0]) max 0.1);
     private _isDay = (sunOrMoon > 0.25);
     private _mult = (if (_isDay) then {1.8} else {1.0}) * _scale;
-    private _maxLights = (round (missionNamespace getVariable ["SG2_INT_maxActiveLights", 10])) max 1;
+    private _maxLights = (round (missionNamespace getVariable ["SG2_INT_maxActiveLights", 14])) max 1;
     private _atriumIds = _zone getOrDefault ["atriumLightIds", []];
     private _playerASL = getPosASL player;
     private _playerRefASL = _playerASL vectorAdd [0, 0, 1.5];
@@ -676,6 +805,9 @@ SG2_fnc_startInteriorManager = {
         missionNamespace setVariable ["sg2_int_lifecycle_eh_added", true];
         addMissionEventHandler ["Ended", {
             [] call SG2_fnc_restoreExteriorRenderState;
+            if (isServer) then {
+                [] call SG2_fnc_restoreExteriorClock;
+            };
         }];
         addMissionEventHandler ["Loaded", {
             missionNamespace setVariable ["sg2_int_clamp_active", false];
@@ -686,9 +818,12 @@ SG2_fnc_startInteriorManager = {
     [] spawn {
         waitUntil {
             sleep 0.1;
-            time > 0.1 && {(!hasInterface) || {!isNull player}}
+            time > 0 && {(!hasInterface) || {!isNull player}}
         };
 
+        if (isServer) then {
+            [] call SG2_fnc_captureExteriorDate;
+        };
         if (hasInterface) then {
             [] call SG2_fnc_captureExteriorBaseline;
         };
@@ -708,6 +843,26 @@ SG2_fnc_startInteriorManager = {
                     private _pLocal = [_frame, getPosASL player] call SG2_fnc_interiorWorldASLToLocal;
                     private _inSealed = [_pLocal, _zone getOrDefault ["sealedBounds", []]] call SG2_fnc_isLocalPointInBox;
                     private _inThreshold = [_pLocal, _zone getOrDefault ["thresholdBounds", []]] call SG2_fnc_isLocalPointInBox;
+
+                    private _interiorHour = _zone getOrDefault ["interiorHour", -1];
+                    if !(_zone getOrDefault ["startupClockChecked", false]) then {
+                        _zone set ["startupClockChecked", true];
+                        if (isServer && {_inSealed} && {_interiorHour >= 0}) then {
+                            [_zone] call SG2_fnc_applyInteriorClock;
+                        };
+                    } else {
+                        if (isServer && {_interiorHour >= 0} && {(_zone getOrDefault ["clockMode", "transition_only"]) == "sealed_auto"}) then {
+                            if (_inSealed) then {
+                                if !(missionNamespace getVariable ["sg2_int_clock_overridden", false]) then {
+                                    [_zone] call SG2_fnc_applyInteriorClock;
+                                };
+                            } else {
+                                if (!_inThreshold && {(missionNamespace getVariable ["sg2_int_clock_zone_id", ""]) == (_zone getOrDefault ["id", ""])}) then {
+                                    [] call SG2_fnc_restoreExteriorClock;
+                                };
+                            };
+                        };
+                    };
 
                     if (_inSealed) then {
                         _sealedZoneSpec = _zone;

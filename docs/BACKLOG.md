@@ -88,6 +88,7 @@ This document captures deferred feature ideas, core mod polish items, and archit
 - **Target Slice**: `@SG2_Core` Large-Interior Runtime (`ep00+`)
 - **Context & Design**:
   - Data-driven helper `SG2_fnc_registerInteriorZone` supports Two-Zone `Threshold` (outer doorway waking interior entrance while keeping outdoor terrain/exposure) + `Sealed Core` (inner occlusion volume enforcing save-safe `setViewDistance 200`, `setObjectViewDistance [100, 28]`, `setTerrainGrid 50`, daytime `setApertureNew` HDR lock, floor-aware top-`N` `#lightpoint` pooling capped by live CBA sliders under `"Stargate SG-2"`, one-time `allSimpleObjects` room/floor prop culling with coupled atrium volumes, and bidirectional interior/exterior AI hibernation).
+  - Resolves static `House` anchors via `allMissionObjects` -> `entities` -> `nearestObject`/`nearestObjects` (with retry cooldown and one-time RPT `WARNING` on miss), and supports opt-in clock isolation via `interiorHour` + `clockMode` (`"transition_only"` default for **Gate Transit** / `SG2_fnc_transitionInterior` RPG fade-doors / **Portrait Dialogue** veils, or `"sealed_auto"` for sightline-sealed airlocks), preserving elapsed off-world time on round-trip **Gate Transit**.
   - Exterior render distances, terrain grid, and HDR auto-exposure restore cleanly via `SG2_fnc_restoreExteriorRenderState` on exterior exit, **Gate Transit**, mission end, or when disabled via CBA Addon Options.
 
 ---

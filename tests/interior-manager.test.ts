@@ -42,6 +42,11 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
       'SG2_fnc_isLocalPointInBox',
       'SG2_fnc_applyInteriorRenderClamp',
       'SG2_fnc_restoreExteriorRenderState',
+      'SG2_fnc_captureExteriorDate',
+      'SG2_fnc_applyInteriorClock',
+      'SG2_fnc_restoreExteriorClock',
+      'SG2_fnc_applyInteriorClockForPos',
+      'SG2_fnc_transitionInterior',
       'SG2_fnc_updateZoneLightingPool',
       'SG2_fnc_indexZoneProps',
       'SG2_fnc_updateZonePropCulling',
@@ -61,6 +66,8 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
       'setObjectViewDistance',
       'setTerrainGrid',
       'setApertureNew',
+      'setDate',
+      'allMissionObjects',
       'allSimpleObjects',
       'hideObject',
     ]) {
@@ -80,6 +87,12 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
       '"sgc_hub"',
       '"coupledVolumes"',
       '"exemptPropClasses"',
+      'SGC_xtra_wl',
+      'sga_ironstairs',
+      'Land_ConcreteWall_01_l_4m_F',
+      'DrainageDeck_01_F',
+      '"interiorHour"',
+      '"clockMode"',
       'Land_BackAlley_01_l_gate_F',
       'sga_gate_orbital',
     ]) {
@@ -90,6 +103,7 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
     assert.ok(hubSqf.includes('sg2_cached_best_hub_at'));
     assert.ok(hubSqf.includes('[player, true] call SG2_fnc_findBestHubActionIndex'));
     assert.ok(transitSqf.includes('SG2_fnc_restoreExteriorRenderState'));
+    assert.ok(transitSqf.includes('SG2_fnc_applyInteriorClockForPos'));
   });
 
   it('LOOK LOCK: pins the user-approved SGC lighting calibration (change only after in-game sign-off)', () => {
@@ -116,13 +130,23 @@ describe('B-006 Large-Interior Performance & Lighting Manager', () => {
     assert.ok(/hour=22;/.test(sqm));
   });
 
-  it('resolveInteriorAnchor returns a real frame (no nested exitWith that silently falls through)', () => {
+  it('resolveInteriorAnchor resolves static House anchors via allMissionObjects with nearestObject fallback and no nested exitWith', () => {
     const managerSqf = readRuntimeSqf('fn_interiorManager.sqf');
     const body = managerSqf.match(/SG2_fnc_resolveInteriorAnchor = \{[\s\S]*?\n\};/)?.[0] ?? '';
     assert.ok(body.length > 0);
     assert.equal(/\bexitWith\b/.test(body.replace(/\/\/.*$/gm, '')), false);
-    assert.ok(body.includes('entities _anchorClass'));
+    assert.ok(body.includes('allMissionObjects _anchorClass'));
+    assert.ok(body.includes('nearestObject'));
+    assert.ok(body.includes('loggedAnchorMiss'));
+    assert.ok(body.includes('WARNING'));
     assert.ok(managerSqf.includes('lighting live'));
+  });
+
+  it('SG2_fnc_findSgcBase resolves sga_sgc_base via allMissionObjects regardless of terrain offset', () => {
+    const ambientSqf = readRuntimeSqf('fn_sgcAmbientCrew.sqf');
+    const body = ambientSqf.match(/SG2_fnc_findSgcBase = \{[\s\S]*?\n\};/)?.[0] ?? '';
+    assert.ok(body.length > 0);
+    assert.ok(body.includes('allMissionObjects "sga_sgc_base"'));
   });
 
   it('stamps ep00.VR at calibrated hour=22 and disables simulation on static chairs while keeping doors and Stargate simulated', () => {

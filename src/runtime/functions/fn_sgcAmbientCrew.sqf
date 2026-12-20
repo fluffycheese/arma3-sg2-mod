@@ -533,6 +533,12 @@ SG2_fnc_findSgcBase = {
         };
     };
     if (isNull _base) then {
+        private _missionObjs = allMissionObjects "sga_sgc_base";
+        if (count _missionObjs > 0) then {
+            _base = _missionObjs select 0;
+        };
+    };
+    if (isNull _base) then {
         private _ents = entities "sga_sgc_base";
         if (count _ents > 0) then {
             _base = _ents select 0;
@@ -586,13 +592,15 @@ SG2_fnc_buildSgcInteriorZoneSpec = {
         ["sealedBounds", [-26, -24, -3, 32, 95, 16]],
         ["coupledVolumes", [[-20.0, -13.5, -1.5, -2.0, 19.5, 10.8]]],
         ["atriumLightIds", ["gateroom_stargate", "gateroom_center", "gateroom_north", "control_room"]],
-        ["exemptPropClasses", ["sga_sgc_base", "SGC_no_rain", "sga_gate_orbital", "sga_sgc_gate_computer", "Land_BackAlley_01_l_gate_F", "Land_HelipadEmpty_F", "#lightpoint"]],
+        ["exemptPropClasses", ["sga_sgc_base", "SGC_no_rain", "SGC_xtra_wl", "sga_ironstairs", "Land_ConcreteWall_01_l_4m_F", "DrainageDeck_01_F", "sga_gate_orbital", "sga_sgc_gate_computer", "Land_BackAlley_01_l_gate_F", "Land_HelipadEmpty_F", "#lightpoint"]],
         ["interiorUnitPrefixes", ["sgc_"]],
         ["indexRadius", 105],
         ["viewDistance", 200],
         ["objectViewDistance", 100],
         ["shadowDistance", 28],
         ["terrainGrid", 50],
+        ["interiorHour", 22],
+        ["clockMode", "transition_only"],
         ["exteriorWakeRadius", 120],
         ["fixtures", [] call SG2_fnc_getSgcLightingFixtures]
     ]
