@@ -30,6 +30,7 @@ SG2_fnc_setSandstormActive = {
         private _alreadyActive = missionNamespace getVariable ["sg2_sandstorm_active", false];
         if (!_alreadyActive) then {
             missionNamespace setVariable ["sg2_sandstorm_saved_fog", fogParams];
+            missionNamespace setVariable ["sg2_sandstorm_saved_wind", wind];
             missionNamespace setVariable [
                 "sg2_sandstorm_saved_spot_setting",
                 missionNamespace getVariable ["SG2_CF_enemySpotDistance", 0.30]
@@ -45,17 +46,19 @@ SG2_fnc_setSandstormActive = {
                 ) then {
                     _savedSpots pushBack [_x, _x skill "spotDistance"];
                     if (local _x) then {
-                        _x setSkill ["spotDistance", 0.14];
+                        _x setSkill ["spotDistance", 0.08];
                     };
                 };
             } forEach allUnits;
             missionNamespace setVariable ["sg2_sandstorm_saved_unit_spots", _savedSpots];
         };
 
-        missionNamespace setVariable ["SG2_CF_enemySpotDistance", 0.14];
+        missionNamespace setVariable ["SG2_CF_enemySpotDistance", 0.08];
         missionNamespace setVariable ["sg2_sandstorm_active", true];
 
-        _transitionSec setFog [0.45, 0.04, 15];
+        // Zero altitude decay so Great Dunes (165m-410m ASL) holds a uniform ~90-110m wall of dust.
+        _transitionSec setFog [0.92, 0.0, 0];
+        setWind [18, 9, true];
 
         if (hasInterface) then {
             private _pp = missionNamespace getVariable ["sg2_sandstorm_pp", -1];
@@ -65,40 +68,53 @@ SG2_fnc_setSandstormActive = {
             };
             _pp ppEffectEnable true;
             _pp ppEffectAdjust [
-                1.02,
-                0.96,
-                0.02,
-                [0.18, 0.10, 0.02, 0.22],
-                [1.08, 0.92, 0.72, 0.88],
+                0.98,
+                0.90,
+                0.04,
+                [0.24, 0.14, 0.03, 0.34],
+                [1.10, 0.90, 0.64, 0.78],
                 [0.299, 0.587, 0.114, 0.0]
             ];
             _pp ppEffectCommit (_transitionSec max 0.5);
+
+            private _grain = missionNamespace getVariable ["sg2_sandstorm_grain", -1];
+            if (_grain < 0) then {
+                _grain = ppEffectCreate ["FilmGrain", 2005];
+                missionNamespace setVariable ["sg2_sandstorm_grain", _grain];
+            };
+            _grain ppEffectEnable true;
+            _grain ppEffectAdjust [0.06, 1.4, 1.8, 0.35, 1.0, false];
+            _grain ppEffectCommit (_transitionSec max 0.5);
 
             private _oldEmitter = missionNamespace getVariable ["sg2_sandstorm_emitter", objNull];
             if (!isNull _oldEmitter) then {
                 deleteVehicle _oldEmitter;
             };
+            private _oldNearEmitter = missionNamespace getVariable ["sg2_sandstorm_emitter_near", objNull];
+            if (!isNull _oldNearEmitter) then {
+                deleteVehicle _oldNearEmitter;
+            };
             if (!isNull player) then {
                 private _emitter = "#particlesource" createVehicleLocal (getPosATL player);
-                _emitter setParticleCircle [8, [2.5, 0.8, 0.0]];
-                _emitter setParticleRandom [1.2, [6.0, 6.0, 1.5], [3.5, 1.5, 0.4], 0, 0.4, [0, 0, 0, 0.05], 0, 0];
+                _emitter setParticleCircle [20, [5.0, 1.8, 0.0]];
+                _emitter setParticleRandom [1.5, [12.0, 12.0, 2.5], [4.5, 2.0, 0.5], 0, 0.5, [0, 0, 0, 0.08], 0, 0];
                 _emitter setParticleParams [
                     ["\A3\data_f\ParticleEffects\Universal\Universal", 16, 12, 8, 0],
                     "",
                     "Billboard",
                     1,
-                    3.2,
-                    [0, 0, 0.5],
-                    [7.5, 2.2, 0.1],
+                    3.6,
+                    [0, 0, 1.0],
+                    [14.0, 5.0, 0.3],
                     0,
                     1.275,
                     1.0,
                     0.05,
-                    [2.8, 5.2, 7.6],
+                    [6.0, 12.0, 18.0],
                     [
-                        [0.76, 0.62, 0.42, 0.0],
-                        [0.76, 0.62, 0.42, 0.20],
-                        [0.72, 0.58, 0.39, 0.0]
+                        [0.78, 0.62, 0.40, 0.0],
+                        [0.76, 0.58, 0.36, 0.38],
+                        [0.70, 0.54, 0.34, 0.0]
                     ],
                     [0.08],
                     1,
@@ -107,9 +123,41 @@ SG2_fnc_setSandstormActive = {
                     "",
                     _emitter
                 ];
-                _emitter setDropInterval 0.08;
-                _emitter attachTo [player, [0, 5.0, 0.8]];
+                _emitter setDropInterval 0.05;
+                _emitter attachTo [player, [0, 8.0, 1.5]];
                 missionNamespace setVariable ["sg2_sandstorm_emitter", _emitter];
+
+                private _nearEmitter = "#particlesource" createVehicleLocal (getPosATL player);
+                _nearEmitter setParticleCircle [7, [3.0, 1.2, 0.0]];
+                _nearEmitter setParticleRandom [0.8, [4.0, 4.0, 1.2], [4.0, 1.8, 0.4], 0, 0.4, [0, 0, 0, 0.06], 0, 0];
+                _nearEmitter setParticleParams [
+                    ["\A3\data_f\ParticleEffects\Universal\Universal", 16, 12, 8, 0],
+                    "",
+                    "Billboard",
+                    1,
+                    1.8,
+                    [0, 0, 0.8],
+                    [16.0, 6.0, -0.2],
+                    0,
+                    1.275,
+                    1.0,
+                    0.04,
+                    [1.5, 3.0, 4.5],
+                    [
+                        [0.80, 0.64, 0.42, 0.0],
+                        [0.78, 0.60, 0.38, 0.26],
+                        [0.72, 0.56, 0.36, 0.0]
+                    ],
+                    [0.08],
+                    1,
+                    0,
+                    "",
+                    "",
+                    _nearEmitter
+                ];
+                _nearEmitter setDropInterval 0.04;
+                _nearEmitter attachTo [player, [0, 3.5, 1.0]];
+                missionNamespace setVariable ["sg2_sandstorm_emitter_near", _nearEmitter];
             };
 
             private _oldWind = missionNamespace getVariable ["sg2_sandstorm_wind_handle", -1];
@@ -132,6 +180,10 @@ SG2_fnc_setSandstormActive = {
 
     private _savedFog = missionNamespace getVariable ["sg2_sandstorm_saved_fog", [0.0, 0.0, 0.0]];
     _transitionSec setFog _savedFog;
+    private _sw = missionNamespace getVariable ["sg2_sandstorm_saved_wind", [0, 0, true]];
+    if (count _sw >= 2) then {
+        setWind [_sw select 0, _sw select 1, true];
+    };
 
     if (hasInterface) then {
         private _pp = missionNamespace getVariable ["sg2_sandstorm_pp", -1];
@@ -141,10 +193,23 @@ SG2_fnc_setSandstormActive = {
             missionNamespace setVariable ["sg2_sandstorm_pp", -1];
         };
 
+        private _grain = missionNamespace getVariable ["sg2_sandstorm_grain", -1];
+        if (_grain >= 0) then {
+            _grain ppEffectEnable false;
+            ppEffectDestroy _grain;
+            missionNamespace setVariable ["sg2_sandstorm_grain", -1];
+        };
+
         private _emitter = missionNamespace getVariable ["sg2_sandstorm_emitter", objNull];
         if (!isNull _emitter) then {
             deleteVehicle _emitter;
             missionNamespace setVariable ["sg2_sandstorm_emitter", objNull];
+        };
+
+        private _nearEmitter = missionNamespace getVariable ["sg2_sandstorm_emitter_near", objNull];
+        if (!isNull _nearEmitter) then {
+            deleteVehicle _nearEmitter;
+            missionNamespace setVariable ["sg2_sandstorm_emitter_near", objNull];
         };
 
         private _windHandle = missionNamespace getVariable ["sg2_sandstorm_wind_handle", -1];
@@ -330,5 +395,26 @@ SG2_fnc_swapSlot4SterlingToTalia = {
     missionNamespace setVariable ["SG2_EP_SQUAD_ROSTER", _roster];
 
     missionNamespace setVariable ["sg2_slot4_swapped_to_talia", true, true];
+    true
+};
+
+SG2_fnc_anchorPropToSurface = {
+    params [
+        ["_obj", objNull, [objNull]],
+        ["_alignToNormal", false, [true]],
+        ["_sinkMeters", 0.0, [0]]
+    ];
+    if (isNull _obj) exitWith {false};
+
+    private _pos = getPosASL _obj;
+    private _terrainZ = getTerrainHeightASL _pos;
+    private _bb = boundingBoxReal _obj;
+    private _minY = (_bb select 0) select 2;
+    private _targetZ = _terrainZ - _minY - _sinkMeters;
+
+    _obj setPosASL [_pos select 0, _pos select 1, _targetZ];
+    if (_alignToNormal) then {
+        _obj setVectorUp (surfaceNormal _pos);
+    };
     true
 };

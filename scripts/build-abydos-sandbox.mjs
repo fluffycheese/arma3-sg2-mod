@@ -64,13 +64,39 @@ const SGC_BASE_POS = [390, 0, 170];
 const SGC_GATE_POS = [SGC_BASE_POS[0] - 11.91, 0.01, SGC_BASE_POS[2] - 11.09];
 const SGC_CONSOLE_POS = [SGC_BASE_POS[0] - 9.5, 0.05, SGC_BASE_POS[2] - 3.5];
 
-const PYRAMID_POS = [3800, 0, 3800];
-const OFFWORLD_GATE_POS = [3800, 0, 3835];
-const ABYDOS_DHD_POS = [3804, 0, 3844];
+// Flat SE desert basin cluster on Great Dunes (span 1.8m..6.3m instead of 18 deg dunes)
+const PYRAMID_POS = [7040, 0, 410];
+const OFFWORLD_GATE_POS = [PYRAMID_POS[0], 0, PYRAMID_POS[2] + 135];
+const ABYDOS_DHD_POS = [OFFWORLD_GATE_POS[0] + 4, 0, OFFWORLD_GATE_POS[2] + 9];
 
-const CAMP_CENTER = [3980, 0, 3980];
-const NAGADA_CENTER = [3620, 0, 4320];
-const QUARRY_CENTER = [4580, 0, 4140];
+const CAMP_CENTER = [7100, 0, 710];
+const NAGADA_CENTER = [7220, 0, 1070];
+const QUARRY_CENTER = [6740, 0, 530];
+
+// Per-classname footprint seating and terrain-normal alignment profiles.
+// Wide structures use min terrain height across radius r minus sink so zero corners float.
+const PROP_ANCHOR_PROFILES = {
+  Land_KN7_Abydos_Pyramid: { mode: 'minRect', r: 65, sink: 0.6 },
+  sga_temple_large_ruin_sand: { mode: 'minRect', r: 22, sink: 0.4 },
+  sga_egypt_ruins_gate_sand: { mode: 'minRect', r: 10, sink: 0.4 },
+  sga_egypt_ruin_wall_sand: { mode: 'minRect', r: 9, sink: 0.35 },
+  Land_jbad_House_1: { mode: 'minRect', r: 7, sink: 0.4 },
+  Land_jbad_House3: { mode: 'minRect', r: 7, sink: 0.4 },
+  Land_jbad_House5: { mode: 'minRect', r: 7, sink: 0.4 },
+  Land_jbad_House6: { mode: 'minRect', r: 7, sink: 0.4 },
+  Land_jbad_Boulder_06_Cave: { mode: 'minRect', r: 7, sink: 0.5 },
+  Land_jbad_Boulder_01: { mode: 'minRect', r: 5, sink: 0.4 },
+  WL_BigTent_Brown: { mode: 'minRect', r: 3.5, sink: 0.15 },
+  wl_lowTent_Brown: { mode: 'minRect', r: 4.5, sink: 0.15 },
+  Tent_carpet1: { mode: 'minRect', r: 4.5, sink: 0.05 },
+  Naquida_Crate_wl: { mode: 'align', sink: 0.02 },
+  Land_jbad_stone_05: { mode: 'align', sink: 0.08 },
+  sga_egypt_temple_stones_sand: { mode: 'align', sink: 0.05 },
+  SG_DeathGlider_heli: { mode: 'align', sink: 0.0 },
+  sga_egypt_ruin_column_sand: { mode: 'ground', sink: 0.1 },
+  Land_jbad_Boulder_01B: { mode: 'ground', sink: 0.1 },
+  Land_jbad_Boulder_01C: { mode: 'ground', sink: 0.1 },
+};
 
 function round4(n) {
   return Number(n.toFixed(4));
@@ -84,7 +110,7 @@ function getBlockClass(block, name) {
   return block.entries.find((e) => e.kind === 'class' && e.name === name)?.block ?? null;
 }
 
-function stampTerrainHeightsOnBlock(block, getTargetAsl, getGroundAsl) {
+function stampTerrainHeightsOnBlock(block, getTargetAsl, heightmap, useProfiles = true) {
   if (!block || !Array.isArray(block.entries)) return;
 
   const dataTypeProp = getBlockProp(block, 'dataType');
@@ -95,8 +121,26 @@ function stampTerrainHeightsOnBlock(block, getTargetAsl, getGroundAsl) {
     const posProp = posInfo ? getBlockProp(posInfo, 'position') : null;
     if (posProp && Array.isArray(posProp.value) && posProp.value.length === 3) {
       const [x, localY, z] = posProp.value;
-      const aslY = round4(getTargetAsl(x, localY, z));
-      const atlY = round4(aslY - getGroundAsl(x, z));
+      const typeProp = getBlockProp(block, 'type');
+      const profile = useProfiles && typeProp ? PROP_ANCHOR_PROFILES[typeProp.value] : null;
+      const groundAsl = heightmap.getHeight(x, z);
+      let aslY;
+
+      if (profile && profile.mode === 'minRect') {
+        aslY = round4(heightmap.getMinHeightInRect(x, z, profile.r, 3) - profile.sink + localY);
+      } else if (profile && profile.mode === 'align') {
+        aslY = round4(groundAsl - profile.sink + localY);
+        const anglesProp = getBlockProp(posInfo, 'angles');
+        if (anglesProp && Array.isArray(anglesProp.value) && anglesProp.value.length === 3) {
+          anglesProp.value = heightmap.getSurfacePitchRoll(x, z, anglesProp.value[1], 2);
+        }
+      } else if (profile && profile.mode === 'ground') {
+        aslY = round4(groundAsl - profile.sink + localY);
+      } else {
+        aslY = round4(getTargetAsl(x, localY, z));
+      }
+
+      const atlY = round4(aslY - groundAsl);
       posProp.value = [x, aslY, z];
       const atlProp = getBlockProp(block, 'atlOffset');
       if (atlProp) atlProp.value = atlY;
@@ -108,8 +152,9 @@ function stampTerrainHeightsOnBlock(block, getTargetAsl, getGroundAsl) {
     const posProp = getBlockProp(block, 'position');
     if (posProp && Array.isArray(posProp.value) && posProp.value.length === 3) {
       const [x, localY, z] = posProp.value;
+      const groundAsl = heightmap.getHeight(x, z);
       const aslY = round4(getTargetAsl(x, localY, z));
-      const atlY = round4(aslY - getGroundAsl(x, z));
+      const atlY = round4(aslY - groundAsl);
       posProp.value = [x, aslY, z];
       const atlProp = getBlockProp(block, 'atlOffset');
       if (atlProp) atlProp.value = atlY;
@@ -119,7 +164,7 @@ function stampTerrainHeightsOnBlock(block, getTargetAsl, getGroundAsl) {
 
   for (const entry of block.entries) {
     if (entry.kind === 'class') {
-      stampTerrainHeightsOnBlock(entry.block, getTargetAsl, getGroundAsl);
+      stampTerrainHeightsOnBlock(entry.block, getTargetAsl, heightmap, useProfiles);
     }
   }
 }
@@ -670,7 +715,7 @@ export function buildAbydosSandboxMissionSqm() {
           varName: 'npc_baken',
           type: 'sga_jaffa_red_leader',
           rank: 'LIEUTENANT',
-          position: [3809, 0, 3845],
+          position: [ABYDOS_DHD_POS[0] + 5, 0, ABYDOS_DHD_POS[2] + 1],
           angles: [0, 4.4, 0],
           init: "this setName ['Baken','Baken','']; this setCaptive true; this allowDamage false; this disableAI 'MOVE'; this disableAI 'TARGET'; this disableAI 'AUTOTARGET';",
         },
@@ -691,8 +736,8 @@ export function buildAbydosSandboxMissionSqm() {
     }),
     buildTriggerBlock({
       name: 'trig_sterling_dhd_preview',
-      text: 'Sterling DHD POV Vignette Preview',
-      position: [3808, 0, 3844],
+      text: 'Sterling DHD 2D POV Preview',
+      position: [ABYDOS_DHD_POS[0] + 4, 0, ABYDOS_DHD_POS[2]],
       a: 4.5,
       b: 4.5,
       c: 4,
@@ -701,18 +746,19 @@ export function buildAbydosSandboxMissionSqm() {
     }),
   ]);
 
-  // 3. POI #1 Canopy Mine Camp (~250m NE of Pyramid)
+  // 3. POI #1 Canopy Mine Camp (~175m NNE of Gate on flat SE basin)
+  const [cx, , cz] = CAMP_CENTER;
   const campLayer = buildLayerBlock('POI1_Canopy_Mine_Camp', [
-    buildPropBlock({ type: 'WL_BigTent_Brown', position: [3980, 0, 3980], angles: [0, 0.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'wl_lowTent_Brown', position: [3992, 0, 3976], angles: [0, 1.9, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'wl_lowTent_Brown', position: [3968, 0, 3986], angles: [0, 5.1, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Tent_carpet1', position: [3980, 0, 3978], angles: [0, 0.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Tent_carpet1', position: [3992, 0, 3976], angles: [0, 1.9, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Medieval_well', position: [3973, 0, 3972], angles: [0, 0.2, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Single_block_nq_wl', position: [3986, 0, 3988], angles: [0, 0.8, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Single_block_nq_wl', position: [3988, 0, 3989], angles: [0, 1.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Naquida_Crate_wl', position: [3983, 0, 3986], angles: [0, 0.2, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Naquida_Crate_wl', position: [3984, 0, 3984], angles: [0, 1.1, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'WL_BigTent_Brown', position: [cx, 0, cz], angles: [0, 0.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'wl_lowTent_Brown', position: [cx + 12, 0, cz - 4], angles: [0, 1.9, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'wl_lowTent_Brown', position: [cx - 12, 0, cz + 6], angles: [0, 5.1, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Tent_carpet1', position: [cx, 0, cz - 2], angles: [0, 0.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Tent_carpet1', position: [cx + 12, 0, cz - 4], angles: [0, 1.9, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Medieval_well', position: [cx - 7, 0, cz - 8], angles: [0, 0.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 6, 0, cz + 8], angles: [0, 0.8, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 8, 0, cz + 9], angles: [0, 1.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 3, 0, cz + 6], angles: [0, 0.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Naquida_Crate_wl', position: [cx + 4, 0, cz + 4], angles: [0, 1.1, 0], disableSimulation: true }),
     buildGroupBlock(
       'Civilian',
       [
@@ -720,7 +766,7 @@ export function buildAbydosSandboxMissionSqm() {
           varName: 'npc_abydos_greeter',
           type: 'C_man_1',
           rank: 'PRIVATE',
-          position: [3976, 0, 3976],
+          position: [cx - 4, 0, cz - 4],
           angles: [0, 3.8, 0],
           init: "this setName ['Abydonian Elder','Elder','']; this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: {
@@ -736,54 +782,54 @@ export function buildAbydosSandboxMissionSqm() {
 
   // 4. Inter-POI Dune Corridor Hard Cover (rocks + sandstone pillars for patrol cover & EMR vaulting)
   const corridorCoverSpecs = [
-    // Pyramid <-> Camp corridor
-    { type: 'Land_jbad_Boulder_01', position: [3865, 0, 3880], angles: [0, 0.5, 0] },
-    { type: 'sga_egypt_ruin_column_sand', position: [3878, 0, 3888], angles: [0, 1.1, 0] },
-    { type: 'Land_jbad_Boulder_01B', position: [3920, 0, 3925], angles: [0, 2.3, 0] },
-    { type: 'Land_jbad_stone_05', position: [3935, 0, 3940], angles: [0, 0.9, 0] },
-    // Pyramid <-> Nagada corridor
-    { type: 'Land_jbad_Boulder_01C', position: [3745, 0, 3980], angles: [0, 1.7, 0] },
-    { type: 'sga_egypt_temple_stones_sand', position: [3725, 0, 4035], angles: [0, 0.4, 0] },
-    { type: 'Land_jbad_Boulder_01', position: [3685, 0, 4125], angles: [0, 2.8, 0] },
-    { type: 'sga_egypt_ruin_column_sand', position: [3655, 0, 4210], angles: [0, 1.3, 0] },
+    // Gate <-> Camp corridor
+    { type: 'Land_jbad_Boulder_01', position: [7058, 0, 595], angles: [0, 0.5, 0] },
+    { type: 'sga_egypt_ruin_column_sand', position: [7070, 0, 622], angles: [0, 1.1, 0] },
+    { type: 'Land_jbad_Boulder_01B', position: [7082, 0, 650], angles: [0, 2.3, 0] },
+    { type: 'Land_jbad_stone_05', position: [7092, 0, 675], angles: [0, 0.9, 0] },
     // Camp <-> Nagada corridor
-    { type: 'Land_jbad_Boulder_01B', position: [3865, 0, 4110], angles: [0, 0.7, 0] },
-    { type: 'Land_jbad_stone_05', position: [3790, 0, 4185], angles: [0, 2.1, 0] },
-    { type: 'sga_egypt_temple_stones_sand', position: [3715, 0, 4245], angles: [0, 3.0, 0] },
+    { type: 'Land_jbad_Boulder_01C', position: [7130, 0, 795], angles: [0, 1.7, 0] },
+    { type: 'sga_egypt_temple_stones_sand', position: [7155, 0, 865], angles: [0, 0.4, 0] },
+    { type: 'Land_jbad_Boulder_01', position: [7180, 0, 935], angles: [0, 2.8, 0] },
+    { type: 'sga_egypt_ruin_column_sand', position: [7200, 0, 995], angles: [0, 1.3, 0] },
+    // Gate <-> Quarry corridor
+    { type: 'Land_jbad_Boulder_01B', position: [6970, 0, 540], angles: [0, 0.7, 0] },
+    { type: 'Land_jbad_stone_05', position: [6915, 0, 536], angles: [0, 2.1, 0] },
+    { type: 'sga_egypt_temple_stones_sand', position: [6860, 0, 532], angles: [0, 3.0, 0] },
     // Camp <-> Quarry corridor
-    { type: 'Land_jbad_Boulder_01', position: [4125, 0, 4015], angles: [0, 0.8, 0] },
-    { type: 'sga_egypt_ruin_column_sand', position: [4195, 0, 4040], angles: [0, 1.9, 0] },
-    { type: 'Land_jbad_Boulder_01C', position: [4275, 0, 4065], angles: [0, 2.5, 0] },
-    { type: 'Land_jbad_stone_05', position: [4350, 0, 4085], angles: [0, 1.2, 0] },
-    { type: 'Land_jbad_Boulder_01B', position: [4430, 0, 4108], angles: [0, 3.4, 0] },
-    { type: 'sga_egypt_temple_stones_sand', position: [4495, 0, 4124], angles: [0, 0.3, 0] },
+    { type: 'Land_jbad_Boulder_01', position: [7020, 0, 670], angles: [0, 0.8, 0] },
+    { type: 'sga_egypt_ruin_column_sand', position: [6950, 0, 635], angles: [0, 1.9, 0] },
+    { type: 'Land_jbad_Boulder_01C', position: [6890, 0, 605], angles: [0, 2.5, 0] },
+    { type: 'Land_jbad_stone_05', position: [6835, 0, 575], angles: [0, 1.2, 0] },
+    { type: 'Land_jbad_Boulder_01B', position: [6795, 0, 555], angles: [0, 3.4, 0] },
   ];
   const corridorLayer = buildLayerBlock(
     'Inter_POI_Corridor_Cover',
     corridorCoverSpecs.map((spec) => buildPropBlock({ ...spec, disableSimulation: true })),
   );
 
-  // 5. Nagada Walled Village Block (~550m NNW of Pyramid)
+  // 5. Nagada Walled Village Block (flat SE basin)
+  const [nx, , nz] = NAGADA_CENTER;
   const nagadaLayer = buildLayerBlock('Nagada_Walled_Village', [
     // Perimeter ring of sga_egypt_ruin_wall_sand + South entry sga_egypt_ruins_gate_sand
-    buildPropBlock({ type: 'sga_egypt_ruins_gate_sand', position: [3620, 0, 4285], angles: [0, 0, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3602, 0, 4285], angles: [0, 0, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3638, 0, 4285], angles: [0, 0, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3602, 0, 4355], angles: [0, 3.14159, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3620, 0, 4355], angles: [0, 3.14159, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3638, 0, 4355], angles: [0, 3.14159, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3586, 0, 4302], angles: [0, 1.5708, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3586, 0, 4320], angles: [0, 1.5708, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3586, 0, 4338], angles: [0, 1.5708, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3654, 0, 4302], angles: [0, 4.7124, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3654, 0, 4320], angles: [0, 4.7124, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [3654, 0, 4338], angles: [0, 4.7124, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruins_gate_sand', position: [nx, 0, nz - 35], angles: [0, 0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx - 18, 0, nz - 35], angles: [0, 0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx + 18, 0, nz - 35], angles: [0, 0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx - 18, 0, nz + 35], angles: [0, 3.14159, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx, 0, nz + 35], angles: [0, 3.14159, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx + 18, 0, nz + 35], angles: [0, 3.14159, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx - 34, 0, nz - 18], angles: [0, 1.5708, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx - 34, 0, nz], angles: [0, 1.5708, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx - 34, 0, nz + 18], angles: [0, 1.5708, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx + 34, 0, nz - 18], angles: [0, 4.7124, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx + 34, 0, nz], angles: [0, 4.7124, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_ruin_wall_sand', position: [nx + 34, 0, nz + 18], angles: [0, 4.7124, 0], disableSimulation: true }),
     // JBAD Mudbrick Houses
-    buildPropBlock({ type: 'Land_jbad_House_1', position: [3605, 0, 4325], angles: [0, 1.57, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_House3', position: [3635, 0, 4328], angles: [0, 3.14, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_House5', position: [3608, 0, 4305], angles: [0, 0, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_House6', position: [3634, 0, 4304], angles: [0, 4.71, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Medieval_well', position: [3620, 0, 4312], angles: [0, 0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_House_1', position: [nx - 15, 0, nz + 5], angles: [0, 1.57, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_House3', position: [nx + 15, 0, nz + 8], angles: [0, 3.14, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_House5', position: [nx - 12, 0, nz - 15], angles: [0, 0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_House6', position: [nx + 14, 0, nz - 16], angles: [0, 4.71, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Medieval_well', position: [nx, 0, nz - 8], angles: [0, 0, 0], disableSimulation: true }),
     // Villagers (TRYK_U_taki_*)
     buildGroupBlock(
       'Civilian',
@@ -791,7 +837,7 @@ export function buildAbydosSandboxMissionSqm() {
         {
           varName: 'npc_nagada_villager_1',
           type: 'C_man_1',
-          position: [3617, 0, 4315],
+          position: [nx - 3, 0, nz - 5],
           angles: [0, 1.2, 0],
           init: "this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: { uniform: { typeName: 'TRYK_U_taki_BL' } },
@@ -799,7 +845,7 @@ export function buildAbydosSandboxMissionSqm() {
         {
           varName: 'npc_nagada_villager_2',
           type: 'C_man_1',
-          position: [3624, 0, 4315],
+          position: [nx + 4, 0, nz - 5],
           angles: [0, 4.2, 0],
           init: "this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: { uniform: { typeName: 'TRYK_U_taki_BLK' } },
@@ -807,7 +853,7 @@ export function buildAbydosSandboxMissionSqm() {
         {
           varName: 'npc_nagada_villager_3',
           type: 'C_man_1',
-          position: [3615, 0, 4321],
+          position: [nx - 5, 0, nz + 1],
           angles: [0, 2.4, 0],
           init: "this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: { uniform: { typeName: 'TRYK_U_taki_wh' } },
@@ -824,7 +870,7 @@ export function buildAbydosSandboxMissionSqm() {
         {
           varName: 'npc_nagada_villager_4',
           type: 'C_man_1',
-          position: [3626, 0, 4322],
+          position: [nx + 6, 0, nz + 2],
           angles: [0, 3.6, 0],
           init: "this setCaptive true; this allowDamage false; this disableAI 'MOVE';",
           inventory: {
@@ -843,7 +889,7 @@ export function buildAbydosSandboxMissionSqm() {
           varName: 'sg2_talia',
           type: 'xs_female',
           rank: 'CORPORAL',
-          position: [3620, 0, 4318],
+          position: [nx, 0, nz - 2],
           angles: [0, 3.14, 0],
           description: 'Talia of Abydos (SG-2 Linguist)',
           init: "this setName ['Talia of Abydos','Talia','of Abydos']; this setCaptive true; this disableAI 'MOVE';",
@@ -870,34 +916,35 @@ export function buildAbydosSandboxMissionSqm() {
     ),
   ]);
 
-  // 6. Quarry Box-Canyon & Inner Vault (~850m ENE of Pyramid)
+  // 6. Quarry Box-Canyon & Inner Vault (canyon ring at r=45..52m clear of 74.6x46.7m temple ruin)
+  const [qx, , qz] = QUARRY_CENTER;
   const quarryLayer = buildLayerBlock('Quarry_Box_Canyon_Vault', [
     buildPropBlock({
       name: 'sg2_quarry_vault',
       type: 'sga_temple_large_ruin_sand',
-      position: [4595, 0, 4145],
+      position: [qx + 15, 0, qz],
       angles: [0, 4.7124, 0],
       flags: 5,
       disableSimulation: true,
     }),
-    // Canyon walls framing box canyon around [4555..4625, 4110..4180]
-    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [4575, 0, 4172], angles: [0, 0.2, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [4615, 0, 4168], angles: [0, 5.8, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [4625, 0, 4142], angles: [0, 4.7, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [4612, 0, 4115], angles: [0, 3.2, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_01', position: [4575, 0, 4115], angles: [0, 1.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_01B', position: [4555, 0, 4122], angles: [0, 0.8, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [4555, 0, 4158], angles: [0, 2.2, 0], disableSimulation: true }),
+    // Canyon walls framing box canyon around QUARRY_CENTER at r=45..52m
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx - 10, 0, qz + 46], angles: [0, 0.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx + 38, 0, qz + 48], angles: [0, 5.8, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx + 58, 0, qz], angles: [0, 4.7, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_06_Cave', position: [qx + 38, 0, qz - 48], angles: [0, 3.2, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01', position: [qx - 12, 0, qz - 46], angles: [0, 1.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01B', position: [qx - 38, 0, qz - 28], angles: [0, 0.8, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [qx - 38, 0, qz + 28], angles: [0, 2.2, 0], disableSimulation: true }),
     // EMR-climbable Stealth Fissure stepped ledge along South-West rim
-    buildPropBlock({ type: 'Land_jbad_stone_05', position: [4550, 0, 4128], angles: [0, 0.5, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_temple_stones_sand', position: [4554, 0.9, 4126], angles: [0, 0.9, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [4560, 1.6, 4124], angles: [0, 1.4, 0], disableSimulation: true }),
-    buildPropBlock({ type: 'sga_egypt_temple_stones_sand', position: [4566, 0.8, 4124], angles: [0, 2.0, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_stone_05', position: [qx - 44, 0, qz - 16], angles: [0, 0.5, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_temple_stones_sand', position: [qx - 38, 0.9, qz - 18], angles: [0, 0.9, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'Land_jbad_Boulder_01C', position: [qx - 32, 1.6, qz - 20], angles: [0, 1.4, 0], disableSimulation: true }),
+    buildPropBlock({ type: 'sga_egypt_temple_stones_sand', position: [qx - 26, 0.8, qz - 20], angles: [0, 2.0, 0], disableSimulation: true }),
     // Pre-placed hidden rockfall boulders (revealed by SG2_fnc_triggerQuarryRockfall)
     buildPropBlock({
       name: 'sg2_rockfall_1',
       type: 'Land_jbad_Boulder_01',
-      position: [4558, 0, 4140],
+      position: [qx - 34, 0, qz],
       angles: [0, 0.4, 0],
       disableSimulation: true,
       init: 'if (isServer) then { this hideObjectGlobal true; };',
@@ -905,7 +952,7 @@ export function buildAbydosSandboxMissionSqm() {
     buildPropBlock({
       name: 'sg2_rockfall_2',
       type: 'Land_jbad_Boulder_01B',
-      position: [4560, 0, 4143],
+      position: [qx - 32, 0, qz + 4],
       angles: [0, 1.9, 0],
       disableSimulation: true,
       init: 'if (isServer) then { this hideObjectGlobal true; };',
@@ -913,7 +960,7 @@ export function buildAbydosSandboxMissionSqm() {
     buildPropBlock({
       name: 'sg2_rockfall_3',
       type: 'Land_jbad_Boulder_01C',
-      position: [4557, 0, 4137],
+      position: [qx - 35, 0, qz - 4],
       angles: [0, 2.7, 0],
       disableSimulation: true,
       init: 'if (isServer) then { this hideObjectGlobal true; };',
@@ -921,7 +968,7 @@ export function buildAbydosSandboxMissionSqm() {
     buildPropBlock({
       name: 'sg2_quarry_console',
       type: 'Naquida_Crate_wl',
-      position: [4590, 0, 4142],
+      position: [qx - 18, 0, qz - 4],
       angles: [0, 1.5, 0],
       disableSimulation: true,
       allowDamageZero: true,
@@ -938,18 +985,18 @@ export function buildAbydosSandboxMissionSqm() {
           varName: 'sg2_patrol_1_leader',
           type: 'sga_jaffa_red_leader',
           rank: 'SERGEANT',
-          position: [4140, 0, 4010],
+          position: [7035, 0, 665],
           init: "this setName ['Jaffa Patrol Leader','Patrol','Leader'];",
         },
-        { varName: 'sg2_patrol_1_a', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [4136, 0, 4013] },
-        { varName: 'sg2_patrol_1_b', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [4144, 0, 4013] },
-        { varName: 'sg2_patrol_1_c', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [4140, 0, 4016] },
+        { varName: 'sg2_patrol_1_a', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [7031, 0, 668] },
+        { varName: 'sg2_patrol_1_b', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [7039, 0, 668] },
+        { varName: 'sg2_patrol_1_c', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [7035, 0, 671] },
       ],
       [
-        [4140, 0, 4010],
-        [4240, 0, 4035],
-        [4210, 0, 3955],
-        [4105, 0, 3950],
+        [7035, 0, 665],
+        [7135, 0, 775],
+        [7090, 0, 825],
+        [6985, 0, 710],
       ],
       'SAFE',
       'YELLOW',
@@ -962,16 +1009,16 @@ export function buildAbydosSandboxMissionSqm() {
           varName: 'npc_sandbox_yield_leader',
           type: 'sga_jaffa_red_leader',
           rank: 'SERGEANT',
-          position: [4360, 0, 4090],
+          position: [6905, 0, 565],
           init: "this setName ['Ram-Guard Sergeant','Ram-Guard','Sergeant'];",
         },
-        { varName: 'sg2_yield_escort_1', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [4356, 0, 4093] },
-        { varName: 'sg2_yield_escort_2', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [4364, 0, 4093] },
-        { varName: 'sg2_yield_escort_3', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [4360, 0, 4096] },
+        { varName: 'sg2_yield_escort_1', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [6901, 0, 568] },
+        { varName: 'sg2_yield_escort_2', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [6909, 0, 568] },
+        { varName: 'sg2_yield_escort_3', type: 'sga_jaffa_red', rank: 'PRIVATE', position: [6905, 0, 571] },
       ],
       [
-        [4360, 0, 4090],
-        [4395, 0, 4110],
+        [6905, 0, 565],
+        [6945, 0, 595],
       ],
       'SAFE',
       'YELLOW',
@@ -981,14 +1028,14 @@ export function buildAbydosSandboxMissionSqm() {
       name: 'sg2_parked_glider',
       type: 'SG_DeathGlider_heli',
       side: 'Empty',
-      position: [3855, 0, 3815],
+      position: [OFFWORLD_GATE_POS[0] + 55, 0, OFFWORLD_GATE_POS[2] - 15],
       angles: [0, 2.3, 0],
       allowDamageZero: true,
     }),
     buildTriggerBlock({
       name: 'trig_parked_glider',
       text: 'Parked Death Glider Banter',
-      position: [3855, 0, 3815],
+      position: [OFFWORLD_GATE_POS[0] + 55, 0, OFFWORLD_GATE_POS[2] - 15],
       a: 24,
       b: 24,
       c: 10,
@@ -1004,8 +1051,8 @@ export function buildAbydosSandboxMissionSqm() {
     { name: 'zone_abydos_camp', text: 'POI #1: Canopy Mine Camp', position: CAMP_CENTER, markerType: 'ELLIPSE', colorName: 'ColorCIV', a: 25, b: 25 },
     { name: 'zone_abydos_nagada', text: 'POI #2: Nagada Walled Village', position: NAGADA_CENTER, markerType: 'ELLIPSE', colorName: 'ColorCIV', a: 35, b: 35 },
     { name: 'zone_abydos_quarry', text: 'POI #3: Quarry Box-Canyon & Vault', position: QUARRY_CENTER, markerType: 'ELLIPSE', colorName: 'ColorOPFOR', a: 35, b: 35 },
-    { name: 'sg2_sterling_dhd_anchor', text: '', position: [3803, 0, 3843], iconType: 'Empty' },
-    { name: 'sg2_talia_swap_anchor', text: '', position: [4586, 0, 4142], iconType: 'Empty' },
+    { name: 'sg2_sterling_dhd_anchor', text: '', position: [ABYDOS_DHD_POS[0] - 1, 0, ABYDOS_DHD_POS[2] - 1], iconType: 'Empty' },
+    { name: 'sg2_talia_swap_anchor', text: '', position: [qx - 14, 0, qz - 2], iconType: 'Empty' },
   ];
   const markerBlocks = markersSpec.map((m, idx) => buildMarkerBlock(m, idx + 1));
 
@@ -1018,7 +1065,7 @@ export function buildAbydosSandboxMissionSqm() {
   );
   const getGroundAsl = (x, z) => heightmap.getHeight(x, z);
 
-  stampTerrainHeightsOnBlock(sgcHubLayer, (_x, localY, _z) => sgcFloorAsl + localY, getGroundAsl);
+  stampTerrainHeightsOnBlock(sgcHubLayer, (_x, localY, _z) => sgcFloorAsl + localY, heightmap, false);
   for (const abydosBlock of [
     pyramidLayer,
     campLayer,
@@ -1031,7 +1078,8 @@ export function buildAbydosSandboxMissionSqm() {
     stampTerrainHeightsOnBlock(
       abydosBlock,
       (x, localY, z) => heightmap.getHeight(x, z) + localY,
-      getGroundAsl,
+      heightmap,
+      true,
     );
   }
 
@@ -1051,7 +1099,9 @@ export function buildAbydosSandboxMissionSqm() {
   ]);
 
   const maxId = reindexEntitiesAndIds(missionEntities, { nextId: 1 });
-  const cameraAslY = Number((heightmap.getHeight(3800, 3875) + 45).toFixed(3));
+  const cameraX = OFFWORLD_GATE_POS[0];
+  const cameraZ = OFFWORLD_GATE_POS[2] + 55;
+  const cameraAslY = Number((heightmap.getHeight(cameraX, cameraZ) + 45).toFixed(3));
 
   const missionSqmAst = makeBlock([
     prop('version', 54),
@@ -1064,7 +1114,7 @@ export function buildAbydosSandboxMissionSqm() {
       cls('ItemIDProvider', [prop('nextID', maxId + 1)]),
       cls('MarkerIDProvider', [prop('nextID', markerBlocks.length + 1)]),
       cls('Camera', [
-        prop('pos', [3800, cameraAslY, 3875], true),
+        prop('pos', [cameraX, cameraAslY, cameraZ], true),
         prop('dir', [0, -0.447214, -0.894427], true),
         prop('up', [0, 0.894427, -0.447214], true),
         prop('aside', [-1, 0, 0], true),
@@ -1590,7 +1640,7 @@ export function buildAbydosSandboxDataSqf() {
     '            player addAction ["[Sandbox] Play Field Banter", { [] call SG2_fnc_cycleSandboxBanter; }, nil, 1.3, false, true];',
     '            player addAction ["[Sandbox] Trigger Quarry Rockfall", { [["sg2_rockfall_1", "sg2_rockfall_2", "sg2_rockfall_3"], "sg2_rockfall_1"] call SG2_fnc_triggerQuarryRockfall; }, nil, 1.2, false, true];',
     '            player addAction ["[Sandbox] Swap Slot 4 -> Talia", { ["sg2_sterling_dhd_anchor", "sg2_talia_swap_anchor"] call SG2_fnc_swapSlot4SterlingToTalia; }, nil, 1.1, false, true];',
-    '            player addAction ["[Sandbox] Preview Sterling DHD POV", { ["sandbox_sterling_dhd"] call SG2_fnc_openDialogueNode; }, nil, 1.0, false, true];',
+    '            player addAction ["[Sandbox] Preview Sterling 2D POV Dialogue", { ["sandbox_sterling_dhd"] call SG2_fnc_openDialogueNode; }, nil, 1.0, false, true];',
     '            player addAction ["[Sandbox] Spawn Circling Death Glider", { [] call SG2_fnc_spawnCirclingDeathGlider; }, nil, 0.95, false, true];',
     '            player addAction ["[Sandbox] Teleport to Abydos Pyramid", { [] call SG2_fnc_teleportSquadToAbydos; }, nil, 0.9, false, true];',
     '        };',

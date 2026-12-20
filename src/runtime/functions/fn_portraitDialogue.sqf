@@ -149,101 +149,34 @@ SG2_fnc_resolvePovContextLabel = {
     format ["POV: %1 - %2", _povName, _zoneLabel]
 };
 
-SG2_fnc_startPovCamera = {
+SG2_fnc_startPovMode = {
     params [
         ["_povUnitId", "", [""]],
         ["_speakerUnitId", "", [""]]
     ];
     if (_povUnitId == "") exitWith {false};
 
-    private _prevCam = missionNamespace getVariable ["sg2_pov_camera", objNull];
-    if (!isNull _prevCam) then {
-        _prevCam cameraEffect ["terminate", "back"];
-        camDestroy _prevCam;
-        missionNamespace setVariable ["sg2_pov_camera", objNull];
-    };
-
     missionNamespace setVariable ["sg2_pov_unit_id", _povUnitId];
     missionNamespace setVariable ["sg2_pov_speaker_id", _speakerUnitId];
     missionNamespace setVariable ["sg2_pov_active", true];
-    missionNamespace setVariable ["sg2_pov_ending", false];
-    missionNamespace setVariable ["sg2_pov_end_token", (missionNamespace getVariable ["sg2_pov_end_token", 0]) + 1];
 
     [true] call SG2_fnc_setDialogueCeasefire;
     [true] call SG2_fnc_setPovCombatFreeze;
-
-    if (hasInterface) then {
-        private _povUnit = missionNamespace getVariable [_povUnitId, objNull];
-        private _speakerUnit = missionNamespace getVariable [_speakerUnitId, objNull];
-        if (!isNull _povUnit) then {
-            private _povPos = getPosATL _povUnit;
-            private _speakerPos = if (!isNull _speakerUnit && {_speakerUnit != _povUnit}) then {
-                getPosATL _speakerUnit
-            } else {
-                _povUnit getPos [2.8, getDir _povUnit]
-            };
-            private _midPos = [
-                ((_povPos select 0) + (_speakerPos select 0)) * 0.5,
-                ((_povPos select 1) + (_speakerPos select 1)) * 0.5,
-                ((_povPos select 2) max (_speakerPos select 2)) + 1.35
-            ];
-            private _dirToSpeaker = _povPos getDir _speakerPos;
-            private _camPos = _midPos getPos [3.4, _dirToSpeaker + 72];
-            _camPos set [2, (_midPos select 2) + 0.25];
-
-            private _cam = "camera" camCreate _camPos;
-            _cam camPrepareTarget _midPos;
-            _cam camPrepareFOV 0.58;
-            _cam camCommitPrepared 0;
-            _cam cameraEffect ["internal", "back"];
-            missionNamespace setVariable ["sg2_pov_camera", _cam];
-        };
-    };
-
     true
 };
 
-SG2_fnc_endPovCamera = {
-    params [["_skipExitBeat", false, [true]]];
+SG2_fnc_endPovMode = {
     if !(missionNamespace getVariable ["sg2_pov_active", false]) exitWith {false};
 
-    private _finishTeardown = {
-        private _cam = missionNamespace getVariable ["sg2_pov_camera", objNull];
-        if (!isNull _cam) then {
-            _cam cameraEffect ["terminate", "back"];
-            camDestroy _cam;
-            missionNamespace setVariable ["sg2_pov_camera", objNull];
-        };
+    [false] call SG2_fnc_setPovCombatFreeze;
+    missionNamespace setVariable ["sg2_pov_active", false];
+    missionNamespace setVariable ["sg2_pov_unit_id", ""];
+    missionNamespace setVariable ["sg2_pov_speaker_id", ""];
+    missionNamespace setVariable ["sg2_pov_context_label", ""];
 
-        [false] call SG2_fnc_setPovCombatFreeze;
-        missionNamespace setVariable ["sg2_pov_active", false];
-        missionNamespace setVariable ["sg2_pov_unit_id", ""];
-        missionNamespace setVariable ["sg2_pov_speaker_id", ""];
-        missionNamespace setVariable ["sg2_pov_context_label", ""];
-        missionNamespace setVariable ["sg2_pov_ending", false];
-
-        if (isNull (findDisplay 5200) && {isNull (findDisplay 5300)}) then {
-            [false] call SG2_fnc_setDialogueCeasefire;
-        };
+    if (isNull (findDisplay 5200) && {isNull (findDisplay 5300)}) then {
+        [false] call SG2_fnc_setDialogueCeasefire;
     };
-
-    if (_skipExitBeat || {!hasInterface}) exitWith {
-        [] call _finishTeardown;
-        true
-    };
-
-    if (missionNamespace getVariable ["sg2_pov_ending", false]) exitWith {true};
-    missionNamespace setVariable ["sg2_pov_ending", true];
-    private _endToken = (missionNamespace getVariable ["sg2_pov_end_token", 0]) + 1;
-    missionNamespace setVariable ["sg2_pov_end_token", _endToken];
-
-    [_finishTeardown, _endToken] spawn {
-        params ["_teardownCode", "_tok"];
-        uiSleep 1.5;
-        if ((missionNamespace getVariable ["sg2_pov_end_token", -1]) != _tok) exitWith {};
-        [] call _teardownCode;
-    };
-
     true
 };
 
@@ -357,9 +290,7 @@ SG2_fnc_onPortraitDialogueUnload = {
 
     [] call SG2_fnc_stopLineAudio;
     if (missionNamespace getVariable ["sg2_pov_active", false]) then {
-        if !(missionNamespace getVariable ["sg2_pov_ending", false]) then {
-            [false] call SG2_fnc_endPovCamera;
-        };
+        [] call SG2_fnc_endPovMode;
     } else {
         if (isNull (findDisplay 5300)) then {
             [false] call SG2_fnc_setDialogueCeasefire;
@@ -845,7 +776,6 @@ SG2_fnc_openDialogueNode = {
     private _nodeKind = _node getOrDefault ["kind", "narrative"];
     private _nodePortraitId = _node getOrDefault ["portraitId", "portrait_mercer"];
 
-    private _deferPovOpen = false;
     if (_isAlternatePov) then {
         private _povLabel = [_node, _nodePovId, _nodeZoneId] call SG2_fnc_resolvePovContextLabel;
         missionNamespace setVariable ["sg2_pov_context_label", _povLabel];
@@ -854,28 +784,13 @@ SG2_fnc_openDialogueNode = {
             {(missionNamespace getVariable ["sg2_pov_unit_id", ""]) != _nodePovId};
         if (_needsPovStart) then {
             private _speakerUnitId = _node getOrDefault ["speakerUnitId", _node getOrDefault ["speaker", ""]];
-            [_nodePovId, _speakerUnitId] call SG2_fnc_startPovCamera;
-        };
-
-        if (!_skipPovEstablish && {isNull (findDisplay 5200)} && {hasInterface}) then {
-            private _openToken = (missionNamespace getVariable ["sg2_pov_open_token", 0]) + 1;
-            missionNamespace setVariable ["sg2_pov_open_token", _openToken];
-            missionNamespace setVariable ["sg2_pov_establishing", true];
-            [_nodeId, _openToken] spawn {
-                params ["_targetNodeId", "_tok"];
-                uiSleep 1.5;
-                if ((missionNamespace getVariable ["sg2_pov_open_token", -1]) != _tok) exitWith {};
-                missionNamespace setVariable ["sg2_pov_establishing", false];
-                [_targetNodeId, true] call SG2_fnc_openDialogueNode;
-            };
-            _deferPovOpen = true;
+            [_nodePovId, _speakerUnitId] call SG2_fnc_startPovMode;
         };
     } else {
         if (missionNamespace getVariable ["sg2_pov_active", false]) then {
-            [true] call SG2_fnc_endPovCamera;
+            [] call SG2_fnc_endPovMode;
         };
     };
-    if (_deferPovOpen) exitWith {true};
 
     missionNamespace setVariable ["sg2_active_dialogue_node_id", _nodeId];
     if (!_nodeIsTerminal && {_nodeZoneId != ""} && {_nodeTriggerId != "trig_gate_transit_abydos"}) then {
@@ -1001,8 +916,8 @@ SG2_fnc_selectDialogueChoice = {
             if (!isNull (findDisplay 5200)) then {
                 closeDialog 0;
             };
-            if (_wasPovActive && {!(missionNamespace getVariable ["sg2_pov_ending", false])}) then {
-                [false] call SG2_fnc_endPovCamera;
+            if (_wasPovActive) then {
+                [] call SG2_fnc_endPovMode;
             };
         };
         true

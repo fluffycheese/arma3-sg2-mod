@@ -71,36 +71,36 @@ describe('ep01 Narrative and Tactical SQF Runtime', () => {
     assert.equal(sqf.includes('createDialog'), false, 'Field Banter must remain non-blocking');
   });
 
-  it('validates fn_portraitDialogue.sqf banter preemption and camera-anchored povUnitId contracts', () => {
+  it('validates fn_portraitDialogue.sqf banter preemption and pure 2D povUnitId contracts', () => {
     const sqf = readRuntimeFile('src/runtime/functions/fn_portraitDialogue.sqf');
 
     for (const sym of [
       'SG2_fnc_stopFieldBanter',
       'SG2_fnc_setPovCombatFreeze',
       'SG2_fnc_resolvePovContextLabel',
-      'SG2_fnc_startPovCamera',
-      'SG2_fnc_endPovCamera',
+      'SG2_fnc_startPovMode',
+      'SG2_fnc_endPovMode',
       'povUnitId',
       'disableAI "ALL"',
       'enableSimulation false',
-      'camCreate',
-      'cameraEffect ["internal", "back"]',
-      'cameraEffect ["terminate", "back"]',
-      'camDestroy',
       'sg2_pov_active',
       'sg2_pov_context_label',
       'POV: %1 - %2',
       'Dr. Julian Sterling',
       'Abydos DHD',
-      'uiSleep 1.5;',
     ]) {
       assert.ok(sqf.includes(sym), `fn_portraitDialogue.sqf missing ${sym}`);
     }
 
     assert.equal(
+      sqf.includes('camCreate'),
+      false,
+      'POV dialogue must use pure 2D Portrait Dialogue without 3D engine camera cuts',
+    );
+    assert.equal(
       /\bselectPlayer\b/.test(sqf),
       false,
-      'POV camera vignette must not swap units with selectPlayer',
+      'POV dialogue must not swap units with selectPlayer',
     );
 
     assert.match(sqf, /if\s*\(_dikCode\s*==\s*1\)\s*exitWith\s*\{\s*missionNamespace getVariable \["sg2_pov_active", false\]/);
@@ -161,18 +161,22 @@ describe('ep01 Narrative and Tactical SQF Runtime', () => {
     }
   });
 
-  it('validates fn_ep01WorldFx.sqf Sandstorm, Quarry Rockfall, and Slot-4 swap contracts', () => {
+  it('validates fn_ep01WorldFx.sqf Sandstorm, Quarry Rockfall, anchor helper, and Slot-4 swap contracts', () => {
     const sqf = readRuntimeFile('src/runtime/functions/fn_ep01WorldFx.sqf');
 
     for (const sym of [
       'SG2_fnc_setSandstormActive',
       'SG2_fnc_triggerQuarryRockfall',
       'SG2_fnc_swapSlot4SterlingToTalia',
-      '[0.45, 0.04, 15]',
+      'SG2_fnc_anchorPropToSurface',
+      '[0.92, 0.0, 0]',
+      'setWind',
       'ColorCorrections',
+      'FilmGrain',
       '#particlesource',
+      'sg2_sandstorm_emitter_near',
       'spotDistance',
-      '0.14',
+      '0.08',
       'sg2_fx_sandstorm_wind',
       'hideObjectGlobal false',
       'addCamShake [4, 2.2, 18]',

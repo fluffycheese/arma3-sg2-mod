@@ -125,11 +125,12 @@ test('abydos sandbox SQM and description.ext have clean hygiene, balanced braces
   assert.equal(new Set(ids).size, ids.length, 'duplicate entity IDs in mission.sqm');
 });
 
-test('abydos sandbox uses sga_dhd_simple and stamps above-terrain ASL elevations', () => {
+test('abydos sandbox uses sga_dhd_simple, drops Single_block_nq_wl, clears Pyramid hull, and stamps ASL elevations', () => {
   const sqm = buildAbydosSandboxMissionSqm();
 
   assert.match(sqm, /type="sga_dhd_simple";/);
   assert.doesNotMatch(sqm, /type="sga_dhd_static";/);
+  assert.doesNotMatch(sqm, /type="Single_block_nq_wl";/);
 
   const positions = [...sqm.matchAll(/position\[\]=\{([^,]+),([^,]+),([^}]+)\};/g)];
   assert.ok(positions.length >= 100, `expected >= 100 position[] entries, got ${positions.length}`);
@@ -137,6 +138,20 @@ test('abydos sandbox uses sga_dhd_simple and stamps above-terrain ASL elevations
     const y = Number(yRaw);
     assert.ok(y >= 60, `entity buried below Great Dunes terrain: [${xRaw}, ${yRaw}, ${zRaw}]`);
   }
+
+  const getNamedPos = (name: string): [number, number, number] => {
+    const idx = sqm.indexOf(`name="${name}";`);
+    assert.ok(idx !== -1, `missing ${name}`);
+    const before = sqm.slice(Math.max(0, idx - 360), idx);
+    const matches = [...before.matchAll(/position\[\]=\{([^,]+),([^,]+),([^}]+)\};/g)];
+    const last = matches.at(-1);
+    assert.ok(last, `missing position[] before ${name}`);
+    return [Number(last[1]), Number(last[2]), Number(last[3])];
+  };
+  const pyr = getNamedPos('sg2_abydos_pyramid');
+  const gate = getNamedPos('sg2_gate_offworld');
+  const dist = Math.hypot(gate[0] - pyr[0], gate[2] - pyr[2]);
+  assert.ok(dist >= 120, `offworld gate (${dist.toFixed(1)}m) must sit outside 160x237m Pyramid hull`);
 
   const camMatch = sqm.match(/class Camera[\s\S]*?pos\[\]=\{[^,]+,([^,]+),[^}]+\};/);
   assert.ok(camMatch, 'missing EditorData Camera pos[]');

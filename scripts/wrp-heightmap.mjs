@@ -220,6 +220,8 @@ export function createFlatFallbackHeightmap(baseHeight = 100) {
     maxElev: baseHeight,
     getHeight: () => baseHeight,
     getMaxHeightInRect: () => baseHeight,
+    getMinHeightInRect: () => baseHeight,
+    getSurfacePitchRoll: (_x, _z, yawRad = 0) => [0, yawRad, 0],
   };
 }
 
@@ -293,6 +295,30 @@ export function loadWrpHeightmapFromPbo(pboPath) {
     return maxH;
   }
 
+  function getMinHeightInRect(cx, cz, halfRadius, step = 4) {
+    let minH = Infinity;
+    for (let dx = -halfRadius; dx <= halfRadius; dx += step) {
+      for (let dz = -halfRadius; dz <= halfRadius; dz += step) {
+        const h = getHeight(cx + dx, cz + dz);
+        if (h < minH) minH = h;
+      }
+    }
+    return minH;
+  }
+
+  function getSurfacePitchRoll(x, z, yawRad = 0, sampleDist = 2) {
+    const sinY = Math.sin(yawRad);
+    const cosY = Math.cos(yawRad);
+    // Forward vector in SQM (X east, Z north) is [sin(yaw), cos(yaw)]; right vector is [cos(yaw), -sin(yaw)].
+    const hFwd = getHeight(x + sinY * sampleDist, z + cosY * sampleDist);
+    const hBack = getHeight(x - sinY * sampleDist, z - cosY * sampleDist);
+    const hRight = getHeight(x + cosY * sampleDist, z - sinY * sampleDist);
+    const hLeft = getHeight(x - cosY * sampleDist, z + sinY * sampleDist);
+    const pitchRad = Math.atan2(hFwd - hBack, sampleDist * 2);
+    const rollRad = Math.atan2(hLeft - hRight, sampleDist * 2);
+    return [Number(pitchRad.toFixed(4)), Number(yawRad.toFixed(4)), Number(rollRad.toFixed(4))];
+  }
+
   const result = {
     mapX,
     mapY,
@@ -301,6 +327,8 @@ export function loadWrpHeightmapFromPbo(pboPath) {
     maxElev,
     getHeight,
     getMaxHeightInRect,
+    getMinHeightInRect,
+    getSurfacePitchRoll,
   };
   heightmapCache.set(resolved, result);
   return result;
