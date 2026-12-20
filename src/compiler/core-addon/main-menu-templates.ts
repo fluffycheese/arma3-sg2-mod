@@ -9,18 +9,29 @@ import type { EpisodeManifest } from '../manifest-loader.ts';
 import { escapeSqfString } from '../sqf-codegen.ts';
 import type { EpisodeAddonRequirement } from './catalog-probes.ts';
 
-export function generateModCpp(): string {
+export interface ModCppOptions {
+  name?: string;
+  tooltip?: string;
+  overview?: string;
+}
+
+export function generateModCpp(options: ModCppOptions = {}): string {
+  const name = options.name ?? 'Stargate SG-2 Core (@SG2_Core)';
+  const tooltip = options.tooltip ?? name;
+  const overview =
+    options.overview ??
+    'Stargate SG-2 Season Core UI, Startup Splash, Title Screen & Shared Episodic Runtime.';
   return [
-    'name = "Stargate SG-2 Core (@SG2_Core)";',
+    `name = ${escapeSqfString(name)};`,
     'picture = "logo.paa";',
     'logoSmall = "logo_small.paa";',
     'logo = "logo.paa";',
     'logoOver = "logoOver.paa";',
     'actionName = "Website";',
     'action = "https://github.com/stevej/arma3-sg2-mod";',
-    'tooltip = "Stargate SG-2 Core (@SG2_Core)";',
+    `tooltip = ${escapeSqfString(tooltip)};`,
     'tooltipOwned = "Stargate SG-2";',
-    'overview = "Stargate SG-2 Season Core UI, Startup Splash, Title Screen & Shared Episodic Runtime.";',
+    `overview = ${escapeSqfString(overview)};`,
     'author = "Stargate SG-2";',
     'hideName = 0;',
     'hidePicture = 0;',
@@ -28,11 +39,14 @@ export function generateModCpp(): string {
   ].join('\n');
 }
 
-export function generateMetaCpp(publishedId = '0'): string {
+export function generateMetaCpp(
+  publishedId = '0',
+  name = 'Stargate SG-2 Core (@SG2_Core)',
+): string {
   return [
     'protocol = 1;',
     `publishedid = ${publishedId};`,
-    'name = "Stargate SG-2 Core (@SG2_Core)";',
+    `name = ${escapeSqfString(name)};`,
     '',
   ].join('\n');
 }

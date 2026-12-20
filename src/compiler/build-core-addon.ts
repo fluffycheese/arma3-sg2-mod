@@ -139,6 +139,10 @@ export interface BuildCoreAddonOptions {
   storyRepoDir?: string;
   vaultDir?: string;
   episodeIds?: string[];
+  outputDir?: string;
+  includeEdenTools?: boolean;
+  modDisplayName?: string;
+  publishedId?: string;
   syncArmaMod?: boolean;
   armaInstallDir?: string;
 }
@@ -150,8 +154,11 @@ export interface BuildCoreAddonSummary {
   syncedToArmaMod: boolean;
   armaModTargetDir: string | null;
   usedVaultSplash: boolean;
+  usedVaultMenuBg: boolean;
   usedVaultVideo: boolean;
   usedVaultMusic: boolean;
+  usedVaultIntroVideos: boolean;
+  usedVaultSpotlightThumbs: boolean;
 }
 
 function runFfmpegStdout(ffmpegBin: string, args: string[]): Buffer | null {
@@ -377,7 +384,12 @@ export async function buildCoreAddon(
   const coreCacheDir = path.join(rootDir, 'build', 'core-cache');
   const videoCacheDir = path.join(rootDir, 'build', 'video-cache');
   const ttsCacheDir = path.join(rootDir, 'build', 'tts-cache');
-  const modBuildDir = path.join(rootDir, 'build', 'mod', '@SG2_Core');
+  const modBuildDir = options.outputDir
+    ? path.resolve(rootDir, options.outputDir)
+    : path.join(rootDir, 'build', 'mod', '@SG2_Core');
+  const includeEdenTools = options.includeEdenTools ?? true;
+  const modDisplayName = options.modDisplayName ?? 'Stargate SG-2 Core (@SG2_Core)';
+  const publishedId = options.publishedId ?? '0';
   const addonsDir = path.join(modBuildDir, 'addons');
   const ffmpegBin = resolveFfmpegBinary();
 
@@ -521,6 +533,7 @@ export async function buildCoreAddon(
     resolveVaultPath(vaultDir, 'backdrops/intro/intro_s01_gate_chevron_04.png'),
     resolveVaultPath(vaultDir, 'backdrops/intro/intro_s01_gate_glyphs_01.png'),
   ];
+  let usedVaultMenuBg = false;
   let menuStargateBgPaa: Buffer | null = null;
   for (const bgPng of gateBgCandidates) {
     if (!fs.existsSync(bgPng) || !fs.statSync(bgPng).isFile()) continue;
@@ -528,6 +541,7 @@ export async function buildCoreAddon(
     const bgCache = path.join(coreCacheDir, `${bgSha}_menu_bg_2048x1024_${CORE_ASSET_CACHE_VERSION}.paa`);
     if (fs.existsSync(bgCache) && validatePaaBuffer(fs.readFileSync(bgCache)).valid) {
       menuStargateBgPaa = fs.readFileSync(bgCache);
+      usedVaultMenuBg = true;
       break;
     }
     const rawBg = runFfmpegStdout(ffmpegBin, [
@@ -549,6 +563,7 @@ export async function buildCoreAddon(
       menuStargateBgPaa = readOrBuildCachedPaa(bgCache, () =>
         encodeRgbaToPaa(rawBg, 2048, 1024, 'dxt1'),
       );
+      usedVaultMenuBg = true;
       break;
     }
   }
@@ -669,6 +684,7 @@ export async function buildCoreAddon(
 
   // Transcode clean textless 60s opening intro .ogv masters once into sg2_main_menu.pbo (B-008)
   const sharedCreditsPboFiles: PboInputFile[] = [];
+  let usedVaultIntroVideos = requiredVariants.size > 0;
   for (const variant of [...requiredVariants].sort()) {
     const variantMp4Path = resolveVaultPath(vaultDir, `video/intro_s01_${variant}.mp4`);
     let variantOgvBuf: Buffer;
@@ -708,9 +724,11 @@ export async function buildCoreAddon(
         variantOgvBuf = fs.readFileSync(cachedIntroOgv);
       } else {
         variantOgvBuf = createMinimalOggStub(`intro_s01_${variant}`);
+        usedVaultIntroVideos = false;
       }
     } else {
       variantOgvBuf = createMinimalOggStub(`intro_s01_${variant}`);
+      usedVaultIntroVideos = false;
     }
     sharedCreditsPboFiles.push({
       relativePath: `video\\intro_s01_${variant}.ogv`,
@@ -731,11 +749,12 @@ export async function buildCoreAddon(
       content: paaBuf,
     });
   }
+  let usedVaultSpotlightThumbs = true;
   const buildSpotlightPaa = (
     candidates: string[],
     vfFilter: string,
     cacheSuffix: string,
-  ): Buffer => {
+  ): { paa: Buffer; usedVault: boolean } => {
     for (const candidatePng of candidates) {
       if (!fs.existsSync(candidatePng) || !fs.statSync(candidatePng).isFile()) continue;
       const thumbSha = computeSha256(fs.readFileSync(candidatePng));
@@ -744,7 +763,7 @@ export async function buildCoreAddon(
         `${thumbSha}_${cacheSuffix}_${CORE_ASSET_CACHE_VERSION}.paa`,
       );
       if (fs.existsSync(thumbCache) && validatePaaBuffer(fs.readFileSync(thumbCache)).valid) {
-        return fs.readFileSync(thumbCache);
+        return { paa: fs.readFileSync(thumbCache), usedVault: true };
       }
       const rawThumb = runFfmpegStdout(ffmpegBin, [
         '-v',
@@ -762,15 +781,21 @@ export async function buildCoreAddon(
         'pipe:1',
       ]);
       if (rawThumb && rawThumb.length === 1024 * 512 * 4) {
-        return readOrBuildCachedPaa(thumbCache, () =>
-          encodeRgbaToPaa(rawThumb, 1024, 512, 'dxt1'),
-        );
+        return {
+          paa: readOrBuildCachedPaa(thumbCache, () =>
+            encodeRgbaToPaa(rawThumb, 1024, 512, 'dxt1'),
+          ),
+          usedVault: true,
+        };
       }
     }
-    return readOrBuildCachedPaa(
-      path.join(coreCacheDir, `offline_${cacheSuffix}_256x128_${CORE_ASSET_CACHE_VERSION}.paa`),
-      () => encodeRgbaToPaa(renderOfflineSplashRgba(256, 128), 256, 128, 'dxt1'),
-    );
+    return {
+      paa: readOrBuildCachedPaa(
+        path.join(coreCacheDir, `offline_${cacheSuffix}_256x128_${CORE_ASSET_CACHE_VERSION}.paa`),
+        () => encodeRgbaToPaa(renderOfflineSplashRgba(256, 128), 256, 128, 'dxt1'),
+      ),
+      usedVault: false,
+    };
   };
 
   const upcomingPreviews: UpcomingEpisodePreview[] = [];
@@ -778,12 +803,13 @@ export async function buildCoreAddon(
   for (const preview of DEFAULT_UPCOMING_PREVIEWS) {
     if (episodeIds.includes(preview.episodeId)) continue;
     const relTex = `data\\spotlight_${preview.episodeId}_preview_co.paa`;
-    const previewPaa = buildSpotlightPaa(
+    const previewRes = buildSpotlightPaa(
       [resolveVaultPath(vaultDir, preview.vaultRelPath), khnumPngPath],
       'scale=1024:512:flags=lanczos,hue=s=0.14,eq=brightness=-0.06:contrast=0.92',
       `spotlight_${preview.episodeId}_preview_1024x512`,
     );
-    previewPboFiles.push({ relativePath: relTex, content: previewPaa });
+    if (!previewRes.usedVault) usedVaultSpotlightThumbs = false;
+    previewPboFiles.push({ relativePath: relTex, content: previewRes.paa });
     upcomingPreviews.push({
       episodeId: preview.episodeId,
       order: preview.order,
@@ -824,43 +850,46 @@ export async function buildCoreAddon(
   fs.writeFileSync(path.join(addonsDir, 'sg2_main_menu.pbo'), sg2MainMenuPbo);
 
   // 6. Pack sg2_eden_tools.pbo (Cfg3DEN OnMissionLoad + Tools menu + terrain/audit runtime)
-  const edenToolsConfigCpp = generateEdenToolsConfigCpp();
-  const initEdenToolsSqf = generateInitEdenToolsSqf();
-  const repoTerrainPadsSqfPath = path.resolve(
-    path.dirname(fileURLToPath(import.meta.url)),
-    '..',
-    'runtime',
-    'functions',
-    'fn_terrainPads.sqf',
-  );
-  const candidateTerrainPadsSqfPath = path.join(
-    rootDir,
-    'src',
-    'runtime',
-    'functions',
-    'fn_terrainPads.sqf',
-  );
-  const terrainPadsSqfPath = fs.existsSync(candidateTerrainPadsSqfPath)
-    ? candidateTerrainPadsSqfPath
-    : repoTerrainPadsSqfPath;
-  const terrainPadsSqf = fs.readFileSync(terrainPadsSqfPath, 'utf8');
+  const pbosBuilt = ['addons/sg2_main_menu.pbo'];
+  if (includeEdenTools) {
+    const edenToolsConfigCpp = generateEdenToolsConfigCpp();
+    const initEdenToolsSqf = generateInitEdenToolsSqf();
+    const repoTerrainPadsSqfPath = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      '..',
+      'runtime',
+      'functions',
+      'fn_terrainPads.sqf',
+    );
+    const candidateTerrainPadsSqfPath = path.join(
+      rootDir,
+      'src',
+      'runtime',
+      'functions',
+      'fn_terrainPads.sqf',
+    );
+    const terrainPadsSqfPath = fs.existsSync(candidateTerrainPadsSqfPath)
+      ? candidateTerrainPadsSqfPath
+      : repoTerrainPadsSqfPath;
+    const terrainPadsSqf = fs.readFileSync(terrainPadsSqfPath, 'utf8');
 
-  assertCleanSqfOrConfig(edenToolsConfigCpp, 'sg2_eden_tools/config.cpp');
-  assertCleanSqfOrConfig(initEdenToolsSqf, 'sg2_eden_tools/functions/fn_initEdenTools.sqf');
-  assertCleanSqfOrConfig(terrainPadsSqf, 'sg2_eden_tools/functions/fn_terrainPads.sqf');
+    assertCleanSqfOrConfig(edenToolsConfigCpp, 'sg2_eden_tools/config.cpp');
+    assertCleanSqfOrConfig(initEdenToolsSqf, 'sg2_eden_tools/functions/fn_initEdenTools.sqf');
+    assertCleanSqfOrConfig(terrainPadsSqf, 'sg2_eden_tools/functions/fn_terrainPads.sqf');
 
-  const sg2EdenToolsPbo = packPbo({
-    prefix: 'sg2_eden_tools',
-    files: [
-      { relativePath: 'config.cpp', content: edenToolsConfigCpp },
-      { relativePath: 'functions\\fn_initEdenTools.sqf', content: initEdenToolsSqf },
-      { relativePath: 'functions\\fn_terrainPads.sqf', content: terrainPadsSqf },
-    ],
-  });
-  fs.writeFileSync(path.join(addonsDir, 'sg2_eden_tools.pbo'), sg2EdenToolsPbo);
+    const sg2EdenToolsPbo = packPbo({
+      prefix: 'sg2_eden_tools',
+      files: [
+        { relativePath: 'config.cpp', content: edenToolsConfigCpp },
+        { relativePath: 'functions\\fn_initEdenTools.sqf', content: initEdenToolsSqf },
+        { relativePath: 'functions\\fn_terrainPads.sqf', content: terrainPadsSqf },
+      ],
+    });
+    fs.writeFileSync(path.join(addonsDir, 'sg2_eden_tools.pbo'), sg2EdenToolsPbo);
+    pbosBuilt.push('addons/sg2_eden_tools.pbo');
+  }
 
   // 7. Pack sg2_missions_<epId>.pbo for each target Episode
-  const pbosBuilt = ['addons/sg2_main_menu.pbo', 'addons/sg2_eden_tools.pbo'];
   const episodesRegistered: string[] = [];
 
   loadedManifests.forEach((manifest, index) => {
@@ -883,11 +912,13 @@ export async function buildCoreAddon(
       resolveVaultPath(vaultDir, 'backdrops/scenes/sgc_gate_hero_sterling.png'),
       khnumPngPath,
     ];
-    const spotlightThumbPaa = buildSpotlightPaa(
+    const spotlightThumbRes = buildSpotlightPaa(
       heroCandidates,
       'scale=1024:512:flags=lanczos',
       `spotlight_${manifest.episodeId}_1024x512`,
     );
+    if (!spotlightThumbRes.usedVault) usedVaultSpotlightThumbs = false;
+    const spotlightThumbPaa = spotlightThumbRes.paa;
 
     const compiledMissionDir = path.join(
       rootDir,
@@ -924,9 +955,17 @@ export async function buildCoreAddon(
     episodesRegistered.push(manifest.episodeId);
   });
 
-  // 7. Write @SG2_Core top-level mod metadata & Launcher logos
-  fs.writeFileSync(path.join(modBuildDir, 'mod.cpp'), generateModCpp(), 'utf8');
-  fs.writeFileSync(path.join(modBuildDir, 'meta.cpp'), generateMetaCpp(), 'utf8');
+  // 8. Write @SG2_Core top-level mod metadata & Launcher logos
+  fs.writeFileSync(
+    path.join(modBuildDir, 'mod.cpp'),
+    generateModCpp({ name: modDisplayName, tooltip: modDisplayName }),
+    'utf8',
+  );
+  fs.writeFileSync(
+    path.join(modBuildDir, 'meta.cpp'),
+    generateMetaCpp(publishedId, modDisplayName),
+    'utf8',
+  );
   fs.writeFileSync(path.join(modBuildDir, 'logo.paa'), logoNormalPaa);
   fs.writeFileSync(path.join(modBuildDir, 'logoOver.paa'), logoOverPaa);
   fs.writeFileSync(path.join(modBuildDir, 'logo_small.paa'), logoSmallPaa);
@@ -951,8 +990,11 @@ export async function buildCoreAddon(
     syncedToArmaMod,
     armaModTargetDir,
     usedVaultSplash,
+    usedVaultMenuBg,
     usedVaultVideo,
     usedVaultMusic,
+    usedVaultIntroVideos,
+    usedVaultSpotlightThumbs,
   };
 }
 

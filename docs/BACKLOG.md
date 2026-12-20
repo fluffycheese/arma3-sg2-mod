@@ -25,13 +25,22 @@ This document captures deferred feature ideas, core mod polish items, and archit
 ## 2. Packaging, Media Asset Vault & Voice Pipeline (Pending Upstream Story Sync)
 
 ### `B-002` · Dual-Target Build (`Season Core Modpack` `@SG2_Core` + Lean Episode `.pbo` Missions) & Catalog Safety
-- **Status**: Unblocked / Ready (`ADR-0006` amended and `workshopDependencies` schema + Gate 3 catalog cross-validation synced)
+- **Status**: Unblocked / Ready (`ADR-0006` amended and `workshopDependencies` schema + Gate 3 catalog cross-validation synced; `ep00` bundling rule locked)
 - **Target Slice**: Core Mod Packaging & Steam Workshop Release Pipeline
 - **Context & Design**:
   - Refactor `src/compiler/build-episodes.ts` to emit two targets matching `ADR-0006` canonical terms:
     1. Persistent **`@SG2_Core`** addon inside the **Season Core Modpack** (shared SQF runtime via `CfgFunctions`, custom unit subclasses so Arma's vanilla Friendly Tags display character names/roles instead of `"Rifleman"`, optional `< 2 MB` USAF Service Dress retexture fallback, 2D **Portrait Dialogue** / **Recap Selector** UI, recurring **SG-2** and **SGC Hub** portraits, shared **SGC Research Unlock** configs).
     2. Lean, disposable per-**Episode** `.pbo` missions paired with that Episode's **Episode Add-On Modpack** (containing only that Episode's **Thin Spatial Map**, compiled **Dialogue Graph**, Episode `.ogg` voice lines, and guest NPC portraits/backdrops).
+  - **Locked `ep00` Prologue Exception**: Because `ep00` runs on vanilla `VR` with zero **Episode Add-On Modpack** dependencies, `sg2_missions_ep00.pbo` stays bundled inside `@SG2_Core` so subscribers always get a playable entry point. Starting with `ep01`, off-world **Episodes** ship as separate lean `.pbo` Workshop Mod addons (`@SG2_Ep01`, etc.). *(Optional upstream note: clarify this exception in `arma3-sg2-story` `ADR-0006`.)*
   - Enforce at build/gate validation time against [`docs/mod-catalog.json`](mod-catalog.json) (`armoryMustUseSeasonCoreOnly: true`) that **SGC Research Unlocks** and recurring **SG-2** loadouts only reference vanilla Arma 3 or **Season Core Modpack** assets, never disposable **Episode Add-On Modpack** mods, so players can safely unsubscribe from past Episodes without breaking their **Season Dossier**.
+
+### `B-013` · Steam Workshop Playtest & Release Packaging Pipeline (`npm run package:workshop`)
+- **Status**: Implemented (Ready for First Unlisted `steamcmd` Upload; see [`docs/workshop-publishing.md`](workshop-publishing.md))
+- **Target Slice**: `@SG2_Core` Playtest & Public Steam Workshop Release Pipeline
+- **Context & Design**:
+  - Dedicated `playtest` (`Stargate SG-2 Core [Playtest]`, **Unlisted**) and `public` (`Stargate SG-2 Core (@SG2_Core)`) Workshop channels tracked in [`docs/workshop-channels.json`](workshop-channels.json).
+  - Clean staging strips dev-only `sg2_eden_tools.pbo`, enforces strict zero-stub media/audio guardrails (`--allow-text-only-audio` permitted on `playtest` only), renders a `< 1 MB` `preview.jpg`, and generates `workshop.vdf` (native Linux `steamcmd`), an Arma 3 Launcher `.html` preset, and a Required Items checklist for all verified **Season Core Modpack** mods in [`docs/mod-catalog.json`](mod-catalog.json).
+  - PBO signing (`.bikey` / `.bisign`) is deferred while **Stargate SG-2** remains singleplayer-only; Arma 3 Tools Publisher via Proton is kept strictly as a one-time tag fallback.
 
 ### `B-011` · `@SG2_Core` Startup Splash, Stargate Title Screen Loop & Dynamic Multi-Episode Spotlight
 - **Status**: Implemented in `@SG2_Core` (`sg2_main_menu.pbo` & `sg2_missions_ep00.pbo` synced to `Arma 3/@SG2_Core`; Ready for In-Game Verification)

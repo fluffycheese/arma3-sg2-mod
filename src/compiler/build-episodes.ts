@@ -13,7 +13,7 @@ import {
   computeSha256,
   resolveVaultPath,
 } from '../assets/vault.ts';
-import { resolveFfmpegBinary } from '../tts/audio-transcode.ts';
+import { isOggVorbisBuffer, resolveFfmpegBinary } from '../tts/audio-transcode.ts';
 import { syncEpisodeTtsAssets } from '../tts/synthesize-tts.ts';
 import {
   collectEpisodeTileSpecs,
@@ -70,6 +70,9 @@ export interface BuildEpisodeSummary {
   videoFilesCopied: string[];
   portraitsFromVault: number;
   portraitsStubbed: number;
+  compositesStubbed: number;
+  scenePlatesStubbed: number;
+  audioStubbedLines: number;
   missionSqmCopied: boolean;
   syncedToArmaDocs: boolean;
   lineCount: number;
@@ -447,6 +450,9 @@ export async function buildEpisode(
   const copiedPortraits: string[] = [];
   let portraitsFromVault = 0;
   let portraitsStubbed = 0;
+  let compositesStubbed = 0;
+  let scenePlatesStubbed = 0;
+  let audioStubbedLines = 0;
   const compositesCopied: string[] = [];
   const scenePlatesCopied: string[] = [];
   const videoFilesCopied: string[] = [];
@@ -460,6 +466,17 @@ export async function buildEpisode(
       vaultDir,
       rootDir,
     });
+
+    const stagedSoundDir = path.join(stagingDir, 'sound');
+    if (fs.existsSync(stagedSoundDir)) {
+      for (const entry of fs.readdirSync(stagedSoundDir, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith('.ogg')) continue;
+        const oggBuf = fs.readFileSync(path.join(stagedSoundDir, entry.name));
+        if (!isOggVorbisBuffer(oggBuf)) {
+          audioStubbedLines += 1;
+        }
+      }
+    }
 
     const catalogPath = path.join(rootDir, 'docs', 'mod-catalog.json');
     const generatedMap = compileEpisodeToFiles(manifest, {
@@ -586,6 +603,7 @@ export async function buildEpisode(
       }
       if (!tileBuf) {
         tileBuf = createPortraitStubJpeg512(spec.compId);
+        compositesStubbed += 1;
       }
 
       fs.writeFileSync(destTile, tileBuf);
@@ -610,6 +628,7 @@ export async function buildEpisode(
       }
       if (!sceneBuf) {
         sceneBuf = createSceneStubJpeg1024x576(backdropId);
+        scenePlatesStubbed += 1;
       }
 
       fs.writeFileSync(destScene, sceneBuf);
@@ -638,6 +657,7 @@ export async function buildEpisode(
       }
       if (!splashBuf) {
         splashBuf = createSceneStubJpeg1024x576('splash_khnum');
+        scenePlatesStubbed += 1;
       }
       fs.writeFileSync(destSplash, splashBuf);
       const splashErrors = validateBaselineJpegDimensions(splashBuf, 1024, 576, relSplash);
@@ -711,6 +731,9 @@ export async function buildEpisode(
     videoFilesCopied: videoFilesCopied.sort(),
     portraitsFromVault,
     portraitsStubbed,
+    compositesStubbed,
+    scenePlatesStubbed,
+    audioStubbedLines,
     missionSqmCopied,
     syncedToArmaDocs,
     lineCount: ttsResult.totalLines || collectManifestLines(manifest).length,

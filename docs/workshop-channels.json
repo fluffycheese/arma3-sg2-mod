@@ -1,0 +1,42 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "107410",
+  "channels": {
+    "playtest": {
+      "visibility": "unlisted",
+      "core": {
+        "modFolderName": "@SG2_Core",
+        "displayName": "Stargate SG-2 Core [Playtest]",
+        "publishedId": "0",
+        "description": "Private playtest channel for Stargate SG-2 Season Core runtime, custom Title Screen, and Episode 0 (Prologue: The Second Chance).",
+        "tags": [
+          "Mod",
+          "Singleplayer",
+          "Sci-Fi"
+        ],
+        "bundledEpisodes": [
+          "ep00"
+        ]
+      },
+      "episodes": {}
+    },
+    "public": {
+      "visibility": "public",
+      "core": {
+        "modFolderName": "@SG2_Core",
+        "displayName": "Stargate SG-2 Core (@SG2_Core)",
+        "publishedId": "0",
+        "description": "Stargate SG-2 Season Core UI, Startup Splash, Title Screen, shared episodic runtime, and Episode 0 (Prologue: The Second Chance).",
+        "tags": [
+          "Mod",
+          "Singleplayer",
+          "Sci-Fi"
+        ],
+        "bundledEpisodes": [
+          "ep00"
+        ]
+      },
+      "episodes": {}
+    }
+  }
+}
