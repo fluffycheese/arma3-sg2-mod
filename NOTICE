@@ -1,0 +1,60 @@
+NOTICE
+Stargate SG-2 Arma 3 Compiler & Runtime (arma3-sg2-mod)
+Copyright (c) 2026 Fluffy Cheese
+
+==============================================================================
+1. Unofficial Stargate Fan Project Disclaimer
+==============================================================================
+Stargate SG-2 is an unofficial, non-commercial fan project created out of
+appreciation for the Stargate universe.
+
+"Stargate", "Stargate SG-1", and all related names, symbols, characters,
+species, locations, and trademarks are the property of Metro-Goldwyn-Mayer
+Studios Inc. / Amazon MGM Studios. This project is not affiliated with,
+endorsed by, sponsored by, or approved by MGM, Amazon, or any rightsholder.
+
+Nothing in LICENSE, LICENSE-APL-SA, or LICENSE-MIT grants any rights to
+trademarks, copyrights, or other intellectual property owned by third
+parties.
+
+==============================================================================
+2. Bohemia Interactive / Arma 3 Notice
+==============================================================================
+This mod and its missions are created for Arma 3 under Bohemia Interactive's
+modding terms and the Arma Public License Share Alike (APL-SA). "Arma",
+"Arma 3", and "Bohemia Interactive" are trademarks of Bohemia Interactive a.s.
+This project is not affiliated with, endorsed by, or supported by Bohemia
+Interactive a.s.
+
+==============================================================================
+3. Third-Party Steam Workshop Dependencies (Not Redistributed)
+==============================================================================
+arma3-sg2-mod does NOT bundle, repack, or redistribute third-party Steam
+Workshop mods. External mods are required separately via Steam Workshop as
+tracked in docs/mod-catalog.json (ADR-0002, ADR-0006) and remain the property
+of their respective authors under their own licenses:
+
+- CBA_A3 (Workshop ID: 450814997)
+- Stargate ARMA Beta (Workshop ID: 1100647027)
+- MH Female Heads (Workshop ID: 3840043520)
+- Female Base (Workshop ID: 3512123477)
+- Tryk's Multi-play Uniforms Pack 0.9.4b (Workshop ID: 684872545)
+- TRYK Multiplay-Uniform Fix (Workshop ID: 741196544)
+- US Equipment Pack by Abb0tt (Workshop ID: 2285031150)
+- RDS Civilian Pack (Workshop ID: 612930542)
+- CUP Weapons (Workshop ID: 497660133)
+- Hide Among The Grass - HATG (Workshop ID: 3346427969)
+- Enhanced Movement (Workshop ID: 333310405)
+- Enhanced Movement Rework (Workshop ID: 2034363662)
+- LAMBS_Suppression (Workshop ID: 1808238502)
+- DUI - Squad Radar (Workshop ID: 1638341685)
+- Great Dunes (Abydos Terrain) (Workshop ID: 2649072767)
+- JBAD (Workshop ID: 520618345)
+
+==============================================================================
+4. Media & TTS Pipeline Notice
+==============================================================================
+Media hydrated from .sg2-vault/ / Cloudflare R2 or synthesized via TTS is
+excluded from Git (ADR-0008). Such assets are intended solely for
+non-commercial fan-project use and remain subject to any applicable provider
+terms of service, attribution requirements, and distribution policies.

@@ -1,0 +1,48 @@
+Stargate SG-2 Arma 3 Compiler & Runtime (arma3-sg2-mod) - Licensing
+
+Copyright (c) 2026 Fluffy Cheese
+
+This repository uses a multi-scope license structure so that Arma 3 addon
+content follows standard Bohemia Interactive community terms while standalone
+Node.js/TypeScript tooling can be reused freely.
+
+1. Arma 3 Addon, Runtime, Missions & Mod Docs - APL-SA
+   All Arma 3 SQF runtime scripts, UI dialog .hpp definitions, mission spatial
+   maps, Arma 3 addon configs, compiled @SG2_Core and mission PBO outputs, and
+   mod-specific documentation in:
+     - src/runtime/
+     - src/episodes/
+     - docs/episodes/
+     - docs/armory-loadouts.md
+     - docs/mod-catalog.json
+     - docs/BACKLOG.md
+     - Compiled build/ outputs emitted for Arma 3
+   are licensed under Bohemia Interactive's Arma Public License Share Alike
+   (APL-SA): NonCommercial, ArmaOnly, Attribution, ShareAlike.
+   See: LICENSE-APL-SA
+
+2. Node.js / TypeScript Compiler & Tooling - MIT License
+   All original pure Node.js/TypeScript compiler pipelines, .paa encoder,
+   .pbo packer, browser Portrait Dialogue preview simulator, TTS and Media
+   Asset Vault CLIs, build/gate scripts, git hooks, and unit tests in:
+     - src/compiler/
+     - src/preview/
+     - src/tts/
+     - src/assets/
+     - scripts/
+     - tests/
+     - .githooks/
+   are licensed under the MIT License.
+   See: LICENSE-MIT
+   (Note: generated Arma 3 configs, missions, and PBO assets emitted into
+   build/ remain governed by APL-SA.)
+
+3. Mirrored Upstream Narrative Docs - CC BY-NC-SA 4.0
+   CONTEXT.md and docs/adr/ are byte-for-byte one-way mirrors of
+   arma3-sg2-story and remain licensed under Creative Commons
+   Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0).
+
+4. Third-Party IP, Arma 3 & Workshop Mod Notices
+   This is an unofficial, non-commercial fan project. For trademark, franchise,
+   Bohemia Interactive, and external Steam Workshop dependency notices, see:
+   NOTICE

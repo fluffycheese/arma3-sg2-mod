@@ -134,3 +134,14 @@ npm test
 # Full combined verification gate prior to committing or promoting
 npm run check
 ```
+
+---
+
+## License & Legal Notice
+
+Copyright (c) 2026 Fluffy Cheese. This repository uses a multi-scope license (see [`LICENSE`](LICENSE) for exact directory scopes):
+
+- **Arma 3 Addon, Runtime, Missions & Mod Docs:** [`APL-SA`](LICENSE-APL-SA)
+- **Node.js / TypeScript Compiler & Tooling (`src/compiler/`, `src/preview/`, `src/tts/`, `src/assets/`, `scripts/`, `tests/`, `.githooks/`):** [`MIT`](LICENSE-MIT)
+- **Mirrored Upstream Narrative Docs (`CONTEXT.md`, `docs/adr/`):** CC BY-NC-SA 4.0 (from `arma3-sg2-story`)
+- **Unofficial Fan Project, Arma 3 & Third-Party Workshop Mod Notices:** [`NOTICE`](NOTICE)
