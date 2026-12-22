@@ -224,6 +224,12 @@ SG2_fnc_finishObservationFinalePostDialog = {
         }
     };
     if (hasInterface && {fileExists _resolvedVideo || {fileExists _relVideo}} && {!isNil "BIS_fnc_playVideo"}) then {
+        if (
+            !isNil "SG2_fnc_stopMusicCue" &&
+            {(missionNamespace getVariable ["sg2_music_active_class", ""]) != ""}
+        ) then {
+            [0] call SG2_fnc_stopMusicCue;
+        };
         private _videoScript = [_resolvedVideo] spawn BIS_fnc_playVideo;
         if (!isNil "_videoScript" && {_videoScript isEqualType scriptNull}) then {
             waitUntil {
@@ -253,6 +259,9 @@ SG2_fnc_onObservationFinale = {
 
     if (!isNil "SG2_fnc_stopLineAudio") then {
         [] call SG2_fnc_stopLineAudio;
+    };
+    if (!isNil "SG2_fnc_stopMusicCue") then {
+        [1.25] call SG2_fnc_stopMusicCue;
     };
     uiNamespace setVariable ["sg2_auto_advance_at", -1];
 

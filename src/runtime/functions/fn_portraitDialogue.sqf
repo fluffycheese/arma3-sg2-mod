@@ -258,6 +258,9 @@ SG2_fnc_onPortraitDialogueLoad = {
     if (!isNil "SG2_fnc_stopFieldBanter") then {
         [true] call SG2_fnc_stopFieldBanter;
     };
+    if (!isNil "SG2_fnc_setMusicDucked") then {
+        [true, 0.55] call SG2_fnc_setMusicDucked;
+    };
 
     uiNamespace setVariable ["sg2_dialogue_opened_at", diag_tickTime];
     uiNamespace setVariable ["sg2_auto_advance_at", -1];
@@ -289,6 +292,9 @@ SG2_fnc_onPortraitDialogueUnload = {
     };
 
     [] call SG2_fnc_stopLineAudio;
+    if (!isNil "SG2_fnc_setMusicDucked") then {
+        [false, 0.85] call SG2_fnc_setMusicDucked;
+    };
     if (missionNamespace getVariable ["sg2_pov_active", false]) then {
         [] call SG2_fnc_endPovMode;
     } else {
@@ -843,6 +849,15 @@ SG2_fnc_openDialogueNode = {
     private _display = findDisplay 5200;
     if (isNull _display) exitWith {false};
 
+    if (
+        (_meta getOrDefault ["episodeId", ""]) == "ep00" &&
+        {_nodeId == "ep00_briefing_private_hammond" || {(_node getOrDefault ["sceneId", ""]) == "scene_4_observation_finale"}} &&
+        {!(missionNamespace getVariable ["sg2_observation_finale_fired", false])} &&
+        {!isNil "SG2_fnc_playMusicCue"}
+    ) then {
+        ["SG2_Cue_Debrief_Resolve", true, 1.2, 1.8] call SG2_fnc_playMusicCue;
+    };
+
     private _visitedHubs = missionNamespace getVariable ["sg2_visited_hubs", []];
     private _isQuietHubReturn = (_nodeKind == "inquiry_hub" && {_nodeId in _visitedHubs});
     if (_nodeKind == "inquiry_hub" && {!_isQuietHubReturn}) then {
@@ -940,6 +955,14 @@ SG2_fnc_selectDialogueChoice = {
         };
         if (!isNull (findDisplay 5200)) then {
             closeDialog 0;
+        };
+        private _meta = missionNamespace getVariable ["SG2_EP_MANIFEST_META", createHashMap];
+        if (
+            (_meta getOrDefault ["episodeId", ""]) == "ep00" &&
+            {_currentZone == "zone_sgc_armory"} &&
+            {!isNil "SG2_fnc_playMusicCue"}
+        ) then {
+            ["SG2_Cue_Sgc_Hub_Ambient", true, 0.8, 2.0] call SG2_fnc_playMusicCue;
         };
         private _destLabel = switch (_nextZone) do {
             case "zone_sgc_armory": {"the Level 28 SGC Armory"};

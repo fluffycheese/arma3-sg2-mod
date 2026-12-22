@@ -93,9 +93,11 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
     assert.ok(dialogueGraphSqf.includes('["povUnitId", ""]'));
     assert.ok(dialogueGraphSqf.includes('SG2_EP_FIELD_BANTER = createHashMapFromArray [];'));
     assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initStagedState;'));
+    assert.ok(files['init.sqf'].includes('[] call SG2_fnc_initMusicDirector;'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcHub.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_interiorManager.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_sgcAmbientCrew.sqf'));
+    assert.ok(files['init.sqf'].includes('functions\\fn_musicDirector.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_openingCredits.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_armory.sqf'));
     assert.ok(files['init.sqf'].includes('functions\\fn_fieldBanter.sqf'));
@@ -210,6 +212,7 @@ describe('Manifest loader and SQF/HPP compiler on ep00', () => {
       'src/runtime/functions/fn_engagementPosture.sqf',
       'src/runtime/functions/fn_gateTransit.sqf',
       'src/runtime/functions/fn_sgcHub.sqf',
+      'src/runtime/functions/fn_musicDirector.sqf',
       'src/runtime/functions/fn_interiorManager.sqf',
     ];
     for (const relPath of runtimeFiles) {

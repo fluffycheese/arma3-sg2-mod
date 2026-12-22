@@ -628,43 +628,48 @@ export async function buildCoreAddon(
     menuVideoBuf = createMinimalOggStub('menu_stargate_pans');
   }
 
-  // 4. SG-2 Opening Theme Track (theme_sg2_opening.mp3 -> Ogg Vorbis)
-  const themeMp3Path = resolveVaultPath(vaultDir, 'music/theme_sg2_opening.mp3');
-  let usedVaultMusic = false;
-  let menuMusicBuf: Buffer;
-  if (fs.existsSync(themeMp3Path) && fs.statSync(themeMp3Path).isFile()) {
-    const mp3Sha = computeSha256(fs.readFileSync(themeMp3Path));
-    const cachedThemeOgg = path.join(coreCacheDir, `${mp3Sha}_theme_sg2_opening.ogg`);
-    if (
-      runFfmpegToFile(
-        ffmpegBin,
-        [
-          '-v',
-          'error',
-          '-y',
-          '-i',
-          themeMp3Path,
-          '-vn',
-          '-ar',
-          '48000',
-          '-ac',
-          '2',
-          '-c:a',
-          'libvorbis',
-          '-q:a',
-          '6',
-        ],
-        cachedThemeOgg,
-      )
-    ) {
-      menuMusicBuf = fs.readFileSync(cachedThemeOgg);
-      usedVaultMusic = true;
-    } else {
-      menuMusicBuf = createMinimalOggStub('theme_sg2_opening');
+  // 4. Core Music Tracks (theme_sg2_opening, cue_sgc_hub_ambient, cue_debrief_resolve -> Ogg Vorbis)
+  const transcodeCoreMusicCue = (cueId: string): { buf: Buffer; usedVault: boolean } => {
+    const mp3Path = resolveVaultPath(vaultDir, `music/${cueId}.mp3`);
+    if (fs.existsSync(mp3Path) && fs.statSync(mp3Path).isFile()) {
+      const mp3Sha = computeSha256(fs.readFileSync(mp3Path));
+      const cachedOgg = path.join(coreCacheDir, `${mp3Sha}_${cueId}.ogg`);
+      if (
+        runFfmpegToFile(
+          ffmpegBin,
+          [
+            '-v',
+            'error',
+            '-y',
+            '-i',
+            mp3Path,
+            '-vn',
+            '-ar',
+            '48000',
+            '-ac',
+            '2',
+            '-c:a',
+            'libvorbis',
+            '-q:a',
+            '6',
+          ],
+          cachedOgg,
+        )
+      ) {
+        return { buf: fs.readFileSync(cachedOgg), usedVault: true };
+      }
     }
-  } else {
-    menuMusicBuf = createMinimalOggStub('theme_sg2_opening');
-  }
+    return { buf: createMinimalOggStub(cueId), usedVault: false };
+  };
+
+  const openingThemeRes = transcodeCoreMusicCue('theme_sg2_opening');
+  const sgcAmbientRes = transcodeCoreMusicCue('cue_sgc_hub_ambient');
+  const debriefResolveRes = transcodeCoreMusicCue('cue_debrief_resolve');
+  const menuMusicBuf = openingThemeRes.buf;
+  const sgcAmbientMusicBuf = sgcAmbientRes.buf;
+  const debriefResolveMusicBuf = debriefResolveRes.buf;
+  const usedVaultMusic =
+    openingThemeRes.usedVault && sgcAmbientRes.usedVault && debriefResolveRes.usedVault;
 
   // 5. Prepare Upcoming Preview Cards, Shared Opening Credits Media & Pack sg2_main_menu.pbo
   const episodeIds = options.episodeIds ?? ['ep00'];
@@ -843,6 +848,8 @@ export async function buildCoreAddon(
       { relativePath: 'data\\empty_ca.paa', content: emptyCaPaa },
       { relativePath: 'video\\menu_stargate_pans.ogv', content: menuVideoBuf },
       { relativePath: 'music\\theme_sg2_opening.ogg', content: menuMusicBuf },
+      { relativePath: 'music\\cue_sgc_hub_ambient.ogg', content: sgcAmbientMusicBuf },
+      { relativePath: 'music\\cue_debrief_resolve.ogg', content: debriefResolveMusicBuf },
       ...sharedCreditsPboFiles,
       ...previewPboFiles,
     ],

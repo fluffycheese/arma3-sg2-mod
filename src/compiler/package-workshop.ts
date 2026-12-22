@@ -245,7 +245,9 @@ export async function packageWorkshopCore(
     violations.push('@SG2_Core menu_stargate_pans.ogv loop fell back to offline stub');
   }
   if (!coreSummary.usedVaultMusic) {
-    violations.push('@SG2_Core theme_sg2_opening.ogg fell back to offline stub');
+    violations.push(
+      '@SG2_Core music track(s) (theme_sg2_opening, cue_sgc_hub_ambient, cue_debrief_resolve) fell back to offline stub',
+    );
   }
   if (!coreSummary.usedVaultIntroVideos) {
     violations.push('@SG2_Core opening credits intro_s01_*.ogv video fell back to offline stub');

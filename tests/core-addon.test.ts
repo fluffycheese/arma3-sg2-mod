@@ -147,6 +147,8 @@ describe('@SG2_Core PAA Encoder, PBO Packer & Main Menu Addon Build', () => {
         'splash_khnum_co.paa',
         'menu_stargate_bg_co.paa',
         'SG2_Theme_Opening',
+        'SG2_Cue_Sgc_Hub_Ambient',
+        'SG2_Cue_Debrief_Resolve',
         'sg2_menuscene.VR',
         '0.31 * safezoneH',
         'class ep01',
@@ -175,6 +177,8 @@ describe('@SG2_Core PAA Encoder, PBO Packer & Main Menu Addon Build', () => {
       assert.ok(mainMenuUnpacked.files.has('data\\spotlight_ep01_preview_co.paa'));
       assert.ok(mainMenuUnpacked.files.has('video\\menu_stargate_pans.ogv'));
       assert.ok(mainMenuUnpacked.files.has('music\\theme_sg2_opening.ogg'));
+      assert.ok(mainMenuUnpacked.files.has('music\\cue_sgc_hub_ambient.ogg'));
+      assert.ok(mainMenuUnpacked.files.has('music\\cue_debrief_resolve.ogg'));
       assert.ok(initIntroSqf.includes('playMusic "SG2_Theme_Opening"'));
       assert.ok(initIntroSqf.includes('MusicStop'));
       assert.ok(fnLoadSqf.includes('CfgSG2Episodes'));

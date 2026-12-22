@@ -15,6 +15,7 @@ describe('SGC Hub in-engine routing, walk mode, breadcrumbs & Beat 3 contracts',
     for (const fileName of [
       'fn_sgcHub.sqf',
       'fn_sgcAmbientCrew.sqf',
+      'fn_musicDirector.sqf',
       'fn_portraitDialogue.sqf',
       'fn_gateTransit.sqf',
     ]) {
@@ -114,5 +115,44 @@ describe('SGC Hub in-engine routing, walk mode, breadcrumbs & Beat 3 contracts',
     assert.ok(transitSqf.includes('SG2_fnc_clearSgcWalkMode'));
     assert.ok(transitSqf.includes('sg2_in_sgc_walk_mode'));
     assert.ok(transitSqf.includes('player forceWalk false'));
+  });
+
+  it('wires ep00 SGC ambient music loop, dialogue ducking, debrief crossfade, and finale fade-out', () => {
+    const musicSqf = readRuntimeSqf('fn_musicDirector.sqf');
+    const dialogueSqf = readRuntimeSqf('fn_portraitDialogue.sqf');
+    const transitSqf = readRuntimeSqf('fn_gateTransit.sqf');
+
+    for (const token of [
+      'SG2_fnc_initMusicDirectorSettings',
+      'SG2_fnc_initMusicDirector',
+      'SG2_fnc_computeTargetMusicVolume',
+      'SG2_fnc_fadeMusicTo',
+      'SG2_fnc_setMusicDucked',
+      'SG2_fnc_refreshMusicVolume',
+      'SG2_fnc_playMusicCue',
+      'SG2_fnc_stopMusicCue',
+      'SG2_MUS_enabled',
+      'SG2_MUS_volumeScale',
+      'CBA_fnc_addSetting',
+      'addMusicEventHandler ["MusicStop"',
+      'diag_tickTime',
+      'uiSleep',
+      '0 fadeMusic',
+      '0.45',
+      '0.22',
+    ]) {
+      assert.ok(musicSqf.includes(token), `fn_musicDirector.sqf missing "${token}"`);
+    }
+
+    assert.ok(dialogueSqf.includes('[true, 0.55] call SG2_fnc_setMusicDucked'));
+    assert.ok(dialogueSqf.includes('[false, 0.85] call SG2_fnc_setMusicDucked'));
+    assert.ok(dialogueSqf.includes('zone_sgc_armory'));
+    assert.ok(dialogueSqf.includes('["SG2_Cue_Sgc_Hub_Ambient", true, 0.8, 2.0] call SG2_fnc_playMusicCue'));
+    assert.ok(dialogueSqf.includes('ep00_briefing_private_hammond'));
+    assert.ok(dialogueSqf.includes('scene_4_observation_finale'));
+    assert.ok(dialogueSqf.includes('["SG2_Cue_Debrief_Resolve", true, 1.2, 1.8] call SG2_fnc_playMusicCue'));
+
+    assert.ok(transitSqf.includes('[1.25] call SG2_fnc_stopMusicCue'));
+    assert.ok(transitSqf.includes('[0] call SG2_fnc_stopMusicCue'));
   });
 });
